@@ -35,6 +35,9 @@ SPRITES = {
     "knight_dash": (16, 16, 2), "knight_death": (16, 16, 6),
     "wisp_idle": (16, 16, 4), "wisp_pulse": (16, 16, 3), "wisp_dash": (16, 16, 2), "wisp_death": (16, 16, 6),
     "hero_shadow": (12, 6, 1),
+    # the Mage skin (tools/nglib/mage.py): her set, then the glyph her parry leaves and the motes of her blink
+    **hero_set("mage", 16, 24, {"idle": 6, "run": 8, "cast": 4, "blink": 3, "death": 8}),
+    "mage_ward": (24, 24, 4), "mage_blink_flash": (16, 16, 3),
     # threats
     "orb_small": (6, 6, 2), "orb_large": (10, 10, 2), "rune_shard": (8, 8, 2),
     "blade": (16, 16, 4), "wraith": (16, 16, 4), "wraith_fade": (16, 16, 4),
@@ -80,6 +83,9 @@ BACKGROUNDS = {
     "arena_ground": (480, 270), "forest_far": (480, 270), "forest_mid": (480, 270), "forest_mist": (480, 270),
     "forest_near": (480, 270), "forest_overhang": (480, 270), "fog_overlay": (480, 270), "vignette": (480, 270), "vignette_outer": (480, 270),
 }
+
+# A skin's effect sprites that the review sheet shows below its body rows (tools/hero_sheet.py).
+HERO_EXTRAS = {"mage": ("mage_ward", "mage_blink_flash")}
 
 # The phone-portrait shell (tools/nglib/shell.py): small tiles assembled at runtime (src/render/shellParts.ts).
 # Own colour rule (validate_palette.py): body colours + amber / gold / teal lamps only, never red, ember or violet.

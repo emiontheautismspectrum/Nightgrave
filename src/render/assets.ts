@@ -36,6 +36,11 @@ const ANIM: Partial<Record<SpriteName, { fps: number; loop: boolean }>> = {
   wisp_pulse: { fps: 20, loop: false },
   wisp_dash: { fps: 10, loop: true },
   wisp_death: { fps: 10, loop: false },
+  // the Mage skin: her idle and death play at the default rates; a blink is 3 frames in the 0.2 s of a dash
+  mage_run: { fps: 10, loop: true },
+  mage_blink: { fps: 15, loop: false },
+  mage_blink_flash: { fps: 15, loop: false },
+  mage_ward: { fps: 4, loop: true },
   orb_small: { fps: 6, loop: true },
   orb_large: { fps: 4, loop: true },
   orb_armored: { fps: 4, loop: true },
