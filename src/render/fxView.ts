@@ -67,6 +67,20 @@ export class FxView {
   private dash: { x: number; y: number; at: number; end: number; flip: boolean } | null = null;
   private readonly ghosts: { img: Img; at: number }[] = [];
   private ghostNext = 0;
+  /** The boss moves: the run has the new bosses' art, the boss's last spot, the ring's frame and cut, the chain's kind. */
+  private flagged = false;
+  private bossX = 0;
+  private bossY = 0;
+  private cueTick = -1;
+  private frameAt = -1000;
+  private frameLines = 1;
+  private cutAt = -1000;
+  private cutId = -1;
+  private chainKind: 'iron' | 'break' = 'iron';
+  private readonly tips: Img[] = [];
+  private readonly fissures: Img[] = [];
+  private readonly scars = Array.from({ length: 6 }, () => ({ x: 0, y: 0, at: -1000 }));
+  private scarNext = 0;
   /** Expanding rings (a fixed pool). */
   private readonly rings = Array.from({ length: FX.rings }, () => ({ at: -1, ticks: 1, x: 0, y: 0, r0: 0, r1: 0, col: 0, step: 1, top: false }));
 
@@ -79,6 +93,8 @@ export class FxView {
     this.heroGlow = img('fx_glow_hero', FX_DEPTH.hero);
     for (let i = 0; i < FX.glows; i++) this.glows.push(img('fx_glow_violet', FX_DEPTH.glow));
     for (let i = 0; i < 5; i++) this.ghosts.push({ img: img('fx_ghost_knight', FX_DEPTH.ghost), at: -1000 });
+    for (let i = 0; i < TIPS.length; i++) this.tips.push(img('fx_root_tip', FX_DEPTH.ghost));
+    for (let i = 0; i < 8; i++) this.fissures.push(img('fx_ground_crack', FX_DEPTH.ghost));
     // two fog layers: banks on fixed rows, one layer drifting right, the other left and slower
     for (const [row, y] of [40, 92, 178, 228].entries())
       for (let k = 0; k < 2; k++) {
@@ -101,7 +117,9 @@ export class FxView {
     this.windSeen = -1;
     this.waveAt = -1;
     this.dash = null;
-    for (const g of this.ghosts) g.at = -1000;
+    for (const g of [...this.ghosts, ...this.scars]) g.at = -1000;
+    this.frameAt = this.cutAt = -1000;
+    this.cueTick = -1;
     this.g.clear();
     this.top.clear();
     this.edge.clear();
@@ -142,6 +160,14 @@ export class FxView {
         break;
       case 'boss_defeated':
         if (m.boss !== 'off') this.flourish(e.x, e.y + 4, true, m.boss === 'full');
+        break;
+      case 'boss_teleport':
+      case 'boss_ring':
+      case 'ring_cut':
+      case 'chain_bind':
+      case 'chain_free':
+      case 'boss_grasp':
+        this.cueEvent(e, st);
         break;
       case 'pickup_spawn':
         // the pickup draws itself together: a dotted ring closes on its spot, motes fall in
@@ -195,6 +221,162 @@ export class FxView {
     this.ring(x, y, 14, 96, 44, a);
     this.ring(x, y, 14, 74, 44, b, 2, 9);
   }
+
+  // ---------------------------------------------------------------- the new bosses' moves
+
+  /** Cues of the boss moves (FEATURES.bosses / bossMoves runs only: production emits none of these but the Lich's teleport). */
+  private cueEvent(e: SimEvent, st: SimState): void {
+    const b = st.boss;
+    if (!b || !this.flagged) return;
+    const h = st.hero;
+    const full = this.modes.cue === 'full';
+    switch (e.type) {
+      case 'boss_teleport': {
+        // the Lich King scatters into pale motes where he left and gathers from them where he appears (the Toller too)
+        if (!full) break;
+        for (let i = 0; i < 14; i++) {
+          const a = (2 * Math.PI * i) / 14;
+          const [cx, cy] = [Math.cos(a), Math.sin(a)];
+          this.parts.add(this.bossX + cx * 18, this.bossY - 8 + cy * 26, cx * 0.7, cy * 0.5 - 0.3, this.dice.span(20, 34), i & 1 ? FX_COL.moon : FX_COL.bone, 1, P_FADE);
+          this.parts.add(e.x + cx * 40, e.y - 6 + cy * 44, -cx * 1.1, -cy * 1.1, 24, i & 1 ? FX_COL.moon : FX_COL.bone);
+        }
+        break;
+      }
+      case 'boss_ring':
+        // the peal: the edge of the view answers with a pale frame that crumbles; the echo with a double one
+        this.frameAt = this.now;
+        this.frameLines = e.echo ? 2 : 1;
+        break;
+      case 'ring_cut':
+        this.cutAt = this.now;
+        this.cutId = e.id;
+        if (full) this.sparks(e.x, e.y, 12, FX_COL.gold, FX_COL.bone, 2.2);
+        break;
+      case 'chain_bind': {
+        // the chain closes: rings tighten round the hero (IRON grey, PARRY-BREAK violet)
+        const [a, c] = e.kind === 'iron' ? [FX_COL.moon, FX_COL.stone] : [FX_COL.violet, FX_COL.violetDark];
+        this.chainKind = e.kind;
+        if (full) {
+          this.ring(h.x, h.y - 3, 34, 12, 14, a);
+          this.ring(h.x, h.y - 3, 40, 13, 20, c, 1, 3);
+        } else this.ring(h.x, h.y - 3, 13, 13, 24, a, 2);
+        break;
+      }
+      case 'chain_free': {
+        const [a, c] = this.chainKind === 'iron' ? [FX_COL.moon, FX_COL.bone] : [FX_COL.violet, FX_COL.violetDark];
+        // the links fly apart; a chain that merely ran out just drops
+        if (full) this.sparks(h.x, h.y - 3, e.how === 'time' ? 6 : 16, a, c, e.how === 'time' ? 1 : 2.6);
+        if (e.how !== 'time') this.ring(h.x, h.y - 3, full ? 9 : 14, full ? 30 : 14, 18, a, full ? 1 : 2);
+        break;
+      }
+      case 'boss_grasp':
+        // the burst leaves its fissures for a moment
+        this.scars[this.scarNext++ % this.scars.length] = { x: e.x, y: e.y, at: this.now };
+        break;
+      default:
+        break;
+    }
+  }
+
+  /** The still and moving cues of the current boss move, from sim state alone. */
+  private drawCues(st: SimState, p: SimParams, m: FxModes): void {
+    let tips = 0;
+    let cracks = 0;
+    const b = st.boss;
+    const t = st.tick;
+    const full = m.cue === 'full';
+    this.flagged = useNewBossArt(p);
+    const crack = (x: number, y: number, f: number): void => {
+      if (cracks < this.fissures.length) this.fissures[cracks++]!.setVisible(true).setPosition(Math.round(x), Math.round(y) + 2).setFrame(FISSURE[f]!);
+    };
+    if (b && this.flagged) {
+      const a = b.attack;
+      const fresh = this.now !== this.cueTick; // one helping of particles per tick, not per frame
+      if (b.kind === 'thorn' && b.deathTick < 0) {
+        // the ground opens round her hem while she sinks (tips grow), and before she stands again (they go back)
+        const moving = a && a.tpIn > a.tpOut && t < a.windStart;
+        const intro = t < b.introEnd;
+        if (moving || intro) {
+          const k = intro ? 1 - (t - b.start) / Math.max(1, b.introEnd - b.start) : t <= a!.tpIn ? (t - a!.tpOut) / (a!.tpIn - a!.tpOut) : 1 - (t - a!.tpIn) / Math.max(1, a!.windStart - a!.tpIn);
+          const f = Math.max(0, Math.min(3, Math.floor(k * 4)));
+          for (const [i, [dx, dy]] of TIPS.entries()) {
+            this.tips[tips++]!.setVisible(true).setPosition(Math.round(b.x) + dx, Math.round(b.y) + 34 + dy).setFrame(TIP[Math.max(0, f - (i & 1))]!).setFlipX(dx > 0);
+          }
+          if (full && fresh && t % 2 === 0) {
+            const s = this.dice.next() < 0.5 ? -1 : 1;
+            this.parts.add(b.x + s * this.dice.span(20, 34), b.y + 40, s * this.dice.span(0.2, 0.9), this.dice.span(-1.5, -0.7), 34, this.dice.next() < 0.5 ? FX_COL.dry : FX_COL.stone, 1 + (t & 2) / 2, P_FALL);
+          }
+        }
+      }
+      if (b.kind === 'lich' && a && b.deathTick < 0) {
+        if (a.pattern === 'soulfire' && t >= a.windStart && t <= a.fire && full && fresh && t % 2 === 0) {
+          // embers of the violet fire are drawn in from all sides (they stop short of its own flames)
+          const q = this.dice.span(0, Math.PI * 2);
+          const [cx, cy] = [Math.cos(q), Math.sin(q)];
+          this.parts.add(b.x + cx * 52, b.y - 15 + cy * 46, -cx * 1.3, -cy * 1.15, 22, t & 2 ? FX_COL.violet : FX_COL.violetDark);
+        }
+        if (a.pattern === 'grasp' && t >= a.windStart && t <= a.fire) for (const [x, y] of a.points) crack(x, y, Math.min(2, Math.floor(((t - a.windStart) / Math.max(1, a.fire - a.windStart)) * 3)));
+      }
+      if (b.pending) for (const e of b.pending) if (e.op === 'grasp') crack(e.x, e.y, 2);
+      for (const s of this.scars) if (this.now - s.at < 40) crack(s.x, s.y, 3);
+      this.cueTick = this.now;
+      this.bossX = b.x;
+      this.bossY = b.y;
+    }
+    for (let i = tips; i < this.tips.length; i++) this.tips[i]!.setVisible(false);
+    for (let i = cracks; i < this.fissures.length; i++) this.fissures[i]!.setVisible(false);
+    if (!this.flagged) return;
+    this.drawFrame(m);
+    this.drawCut(st, full);
+  }
+
+  /** The peal / echo: a pale line along the edge of the view that crumbles (quiet: one steady dotted line). */
+  private drawFrame(m: FxModes): void {
+    const age = this.now - this.frameAt;
+    if (age < 0 || age >= 30) return;
+    const { x0, y0, x1, y1 } = this.host.view();
+    const g = this.top;
+    const step = m.cue === 'full' ? (age < 10 ? 2 : age < 20 ? 4 : 7) : 4;
+    g.fillStyle(FX_COL.bone, 1);
+    for (let l = 0; l < this.frameLines; l++) {
+      const d = 1 + l * 4;
+      for (let x = x0 + d; x < x1 - d; x += 2 * step) {
+        this.px(g, x, y0 + d, 2);
+        this.px(g, x, y1 - d - 2, 2);
+      }
+      for (let y = y0 + d; y < y1 - d; y += 2 * step) {
+        this.px(g, x0 + d, y, 2);
+        this.px(g, x1 - d - 2, y, 2);
+      }
+    }
+  }
+
+  /** The opening a parry cut into the Toller's ring: bright posts on both of its sides that travel with the ring. */
+  private drawCut(st: SimState, full: boolean): void {
+    const age = this.now - this.cutAt;
+    const ring = age >= 0 && age < 60 ? st.rings?.find((q) => q.id === this.cutId) : undefined;
+    if (!ring) return;
+    const g = this.top;
+    g.fillStyle(full && age < 10 ? FX_COL.gold : FX_COL.amber, 1);
+    const post = Math.min(0.2, 5 / Math.max(8, ring.r)); // the posts stand just inside the opening
+    for (const q of ring.gaps) {
+      const half = Math.atan2(q.sin, q.cos);
+      const mid = Math.atan2(q.y, q.x);
+      if (half <= post) continue;
+      for (const s of [-1, 1]) {
+        const a = mid + s * (half - post);
+        for (let d = -5; d <= 5; d++) {
+          const x = Math.round(ring.x + Math.cos(a) * (ring.r + d));
+          const y = Math.round(ring.y + Math.sin(a) * (ring.r + d));
+          if (st.projectiles.some((o) => Math.abs(o.x - x) < 12 && Math.abs(o.y - y) < 12)) continue;
+          if (Math.abs(x - st.hero.x) < 10 && Math.abs(y - st.hero.y + 3) < 12) continue;
+          g.fillRect(x, y, full ? 2 : 1, full ? 2 : 1); // (the keep-out grid marks the whole circle, its openings too: checked by hand here)
+        }
+      }
+    }
+  }
+
+  // ---------------------------------------------------------------- pickups
 
   /** The pickup's cue: appearing (a ring closes, motes fall in) or taken (motes fly out; the gold ring is the game's). */
   private cue(x: number, y: number, col: number, appear: boolean, full: boolean): void {
@@ -344,6 +526,7 @@ export class FxView {
     this.drawGround(st, m);
     this.drawGlows(st, m);
     this.drawEdge(m);
+    this.drawCues(st, p, m);
     this.drawDash(st, m);
     this.drawRings(st);
     this.drawParticles(st);
@@ -517,6 +700,11 @@ export class FxView {
   }
 }
 
+const TIP = [0, 1, 2, 3].map((i) => frame('fx_root_tip', i));
+/** Three stages under a live hand, then the scar it leaves (no red: it is harmless). */
+const FISSURE = [0, 1, 2, 3].map((i) => frame('fx_ground_crack', i));
+/** The root tips round the Thorn Mother's hem [dx, dy]. */
+const TIPS: readonly (readonly [number, number])[] = [[-32, 0], [-24, 8], [-13, 12], [13, 12], [24, 8], [32, 0]];
 const GHOST_TICKS = 16;
 const GHOST_KNIGHT = [0, 1].map((i) => frame('fx_ghost_knight', i));
 const GHOST_WISP = [0, 1].map((i) => frame('fx_ghost_wisp', i));

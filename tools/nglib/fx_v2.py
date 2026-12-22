@@ -143,10 +143,11 @@ def root_tip():
 
 
 def ground_crack():
-    """The fissures running out from under a grasping hand (three stages): bg0 splits with a blood_dark glow in them."""
+    """The fissures running out from under a grasping hand (three stages): bg0 splits with a blood_dark glow in them.
+    The fourth frame is what stays when the hand is gone: a dead stone scar without any red (red means danger)."""
     frames = []
     arms = ((0.25, 15), (1.35, 10), (2.35, 14), (3.45, 15), (4.4, 10), (5.45, 13))
-    for stage in (0.45, 0.72, 1.0):
+    for stage, glow in ((0.45, "blood_dark"), (0.72, "blood_dark"), (1.0, "blood_dark"), (1.0, "stone_dark")):
         a = C.new(36, 26)
         for k, (ang, ln) in enumerate(arms):
             x, y = 18.0, 13.0
@@ -156,7 +157,7 @@ def ground_crack():
                 y += math.sin(ang + bend) * 0.62
                 if s < 4:  # under the hand itself: its own art (grasp_crack) is drawn there
                     continue
-                C.put(a, int(x), int(y), "blood_dark" if s % 3 else "bg0")
+                C.put(a, int(x), int(y), glow if s % 3 else "bg0")
                 C.put(a, int(x), int(y) + 1, "bg0")
         frames.append(a)
     return frames

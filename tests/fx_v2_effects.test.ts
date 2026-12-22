@@ -1,6 +1,7 @@
 // The FX_V2 layer on the real GameScene (tests/fake_phaser.ts): what it draws, where, and under which setting.
 import { beforeAll, describe, expect, it, vi } from 'vitest';
-import { FEATURES } from '../src/data/features';
+import { FEATURES, withFeatures } from '../src/data/features';
+import type { BossKind } from '../src/sim/state';
 import { dailySeed } from '../src/daily';
 import { fakeBrowser, type FakeObject } from './fake_phaser';
 import { describeObject, startScene, type LookRun, type Scene } from './look_tools';
@@ -138,5 +139,52 @@ describe('action feedback', () => {
     expect(embers()).toBeGreaterThan(10);
     for (let i = 0; i < 160; i++) run.tick();
     expect(embers()).toBe(0);
+  });
+});
+
+describe('cues of the new boss moves (flagged runs)', () => {
+  const features = withFeatures('bosses', 'bossOrder', 'bossMotion', 'bossMoves');
+  const fight = (kind: BossKind, date: string): LookRun => day(date, { startWave: 3, preview: { features, firstBoss: kind, fx: true } });
+  const keys = (s: Scene): string[] => s.drawList().map((o) => o.frame);
+
+  it('the Thorn Mother: root tips round her while the ground is open, never under the projectiles', async () => {
+    let tips = 0;
+    await play(fight('thorn', '2026-11-04'), 620, (s) => {
+      const b = s.sim.state.boss;
+      const n = keys(s).filter((k) => k.startsWith('fx_root_tip')).length;
+      if (n && b) tips++;
+      const a = b?.attack;
+      if (b && a && a.tpIn > a.tpOut && s.sim.state.tick >= a.windStart && s.sim.state.tick > b.introEnd) expect(n).toBe(0);
+    });
+    expect(tips).toBeGreaterThan(20);
+  });
+
+  it('the Toller: a pale frame at the peal, posts at a cut; the Lich King: fissures under the hands, a scar without red after them', async () => {
+    let frames = 0;
+    let posts = 0;
+    const top = (s: Scene): FakeObject => s.drawList().find((o) => o.type === 'Graphics' && Math.abs(o.depth - 996.9) < 0.001)!;
+    await play(fight('toller', '2026-11-25'), 700, (s) => {
+      const cmds = top(s)?.cmds ?? [];
+      const ring = (s.sim.state.rings ?? []).length > 0;
+      if (cmds.length > 200) frames++;
+      if (ring && s.sim.state.rings!.some((r) => r.gaps.length) && cmds.length > 5) posts++;
+    });
+    expect(frames).toBeGreaterThan(5);
+    expect(posts).toBeGreaterThan(5);
+    let live = 0;
+    let scars = 0;
+    await play(fight('lich', '2026-11-17'), 620, (s) => {
+      for (const k of keys(s)) {
+        if (/^fx_ground_crack_[012]/.test(k)) live++;
+        if (k.startsWith('fx_ground_crack_3')) scars++;
+      }
+      if (keys(s).some((k) => /^fx_ground_crack_[012]/.test(k))) expect(keys(s).some((k) => k.startsWith('grasp_crack'))).toBe(true); // red only with a live hand
+    });
+    expect(live).toBeGreaterThan(20);
+    expect(scars).toBeGreaterThan(20);
+  });
+
+  it('a production run emits none of them', async () => {
+    await play(day('2026-11-03', { startWave: 3 }), 700, (s) => expect(keys(s).filter((k) => /^fx_(root_tip|ground_crack)/.test(k))).toEqual([]));
   });
 });
