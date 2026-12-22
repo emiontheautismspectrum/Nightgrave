@@ -262,6 +262,11 @@ atlas so that no older frame moves (`ATLAS_FILL`), at most 6% of 512 x 1024 (the
 | `fx_crack`, `fx_dust` | 14x8x4, 10x6x3 | ground tones | ground details |
 | `fx_ghost_knight` | 16x16, 2 | moon, bone | the Knight's dash afterimages (the Wisp's dash is the game's own: no layer effect) |
 | `fx_root_tip` | 10x14, 4 | root tones | the Thorn Mother's sink and emerge |
+| `fx_vine_side`, `fx_vine_low` | 68x38x4, 48x40x4 | ground greens and browns | the Thorn Mother's vines, 4 stages of growth (boss scene) |
+| `fx_mist` | 100x18, 3 | mist (3: stone) | edge mist; the third is the Lich's cold mist (boss scene) |
+| `fx_eyes`, `fx_wisp`, `fx_ripple` | 11x4x3, 7x15x3, 46x7x3 | stone, moon, bone | the Eye's watchers, the Lich's wisps, the Toller's ripples (boss scene) |
+| `fx_bird`, `fx_bird_small` | 11x7x3, 5x3x3 | bg0 to stone, moon | the crows that leave and come back (boss scene) |
+| `fx_lamp_flare`, `fx_lamp_flame` | 56x26, 3x3x2 | dry / amber, gold | a lamp catching fire again (boss scene) |
 | `fx_ground_crack` | 36x26, 4 | bg0, stone_dark | the grasp: 3 stages under a live hand, then a scar (the red is the hand's own `grasp_crack`) |
 
 - Colours: red means "unparryable" and nothing else: the only red of the layer is the glow under a blade (no tint, no red ring,
@@ -290,6 +295,22 @@ atlas so that no older frame moves (`ATLAS_FILL`), at most 6% of 512 x 1024 (the
   drawn, or is stood for within 48 px on its edge by one of its colour and at least its size. On top: red over violet, a
   gap over all. The triangle, its angle and its colour are the old ones; a 1 px outline (violet_dark / blood_dark / stone) replaces the dark disc. Nothing pulses, so the
   settings change nothing. Numbers: `npx vite-node tools/bot/marker_report.ts`; sheet: `tests-e2e/marker_shots.cjs`.
+- The boss scene (stage U5D; `src/render/bossScene.ts` = the pure half with all numbers, `bossSceneView.ts` = the pictures): the
+  clearing reacts to a boss in four moments, a function of the boss and the break after it in the sim state and of nothing else.
+  `dread` (his intro): the lamps die one after the other from left to right to 15% of their pool, the floor and the forest
+  darken by 22% (a tint: it costs nothing; the hero, his light, the props and every threat keep their colours), the crows fly off, the tree line sways by 2 px, the fog thickens at
+  the edges only. `fight`: the same, lower and steady. `relief` (the 2 s after him): the lamps flare up in the same order, the
+  mist goes, the crows come home. Then `none`: every pixel is back.
+- One signature per boss, at the start of the dread and a small echo at each change of phase: the end of the intro and the fall (never on a wind-up): the
+  Thorn Mother's vines grow in from the edges and the forest leans to her; the Toller's strokes send straight ripples (never a ring)
+  through the fog and push it; the Lich brings cold mist and at most four pale wisps, the Lich King two wisps and two teal flame motes; the
+  Eye opens pairs of pale eyes in the tree line, which close in the relief. No red, no violet; teal for the King only.
+- Light carries mood, never information: nothing of the scene knows of a wind-up. A picture above the floor (crows, eyes, flames)
+  is left out where a threat, a telegraph or the hero is.
+- `lamps`, `clearing`, `signature` in `FX_RULES`: EFFECTS LOW = off; reduced flashes or motion = slow fades and a still picture (no
+  crows, flares, wisps, sway). Checks: `tools/check_readability.py` ("boss scene": the worst moment of each effect),
+  `tests/boss_scene.test.ts` (phases, places), `tests/boss_scene_view.test.ts` (whole fights, colours, all settings). Sheets:
+  `tests-e2e/boss_scene_shots.cjs` writes `docs/screenshots/fx_v2/boss_scene/`; frame time: `tests-e2e/perf.cjs <label> phone fx toller`.
 - Settings: `FX_RULES` says what EFFECTS LOW, REDUCED FLASHES and prefers-reduced-motion do to each effect (quiet or off).
 - Checks: `tools/check_readability.py` (section "effects v2"), `tests/fx_v2*.test.ts`, `tests/marker_*.test.ts`, `tests-e2e/fx_audit.cjs` (pixels and
   contrast round the threats, on against off), `tests-e2e/fx_compare.cjs` (off = `main`), `tests-e2e/fx_shots.cjs` (review

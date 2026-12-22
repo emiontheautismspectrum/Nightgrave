@@ -216,7 +216,11 @@ The title lives in ONE constant (`TITLE` in `src/config.ts`); it must be trivial
   threat, and none is centred on a rune stone (a pickup lying on one keeps only its glow). One render constant `FX_V2`
   (`src/render/fxV2.ts`: rules and numbers; `fxView.ts`: the layer), dev preview `?fx=2`. All FX code sits behind `FX_BUILD`,
   so a production bundle has none of it. Every effect obeys EFFECTS LOW, REDUCED FLASHES and prefers-reduced-motion
-  through `FX_RULES`; none may cover or tint a threat (`tests-e2e/fx_audit.cjs`).
+  through `FX_RULES`; none may cover or tint a threat (`tests-e2e/fx_audit.cjs`). Part of it is the BOSS SCENE (stage U5D,
+  `src/render/bossScene.ts` pure, `bossSceneView.ts`): dread / fight / relief from the sim state only: the lamps die and flare up
+  again, the floor darkens, the crows leave, the fog gathers at the edges, one signature per boss (vines, ripples, cold mist,
+  eyes). Mood, never information: it knows of no wind-up; no red, no violet, teal only for the Lich King. `&relief=1` (preview)
+  leaves a boss two attacks.
 - Light v2 (an experiment, DARK; docs/LIGHT_V2.md): smooth light on the floor (beams, pools at lamps, hero and boss), `LIGHT_V2`
   in `src/render/lightV2.ts`, dev preview `?light=1`. Everything it draws stays below depth 3 (under every telegraph); after
   changing a number run `tools/check_readability.py` and `LOOK=light=1 node tests-e2e/fx_audit.cjs`.
