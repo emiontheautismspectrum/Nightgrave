@@ -1,0 +1,235 @@
+/**
+ * Stage H0: the hero view table (src/render/heroViews.ts, pure): any even size, three facings, one feet line. The two
+ * existing heroes must land on exactly the pixels they always did.
+ */
+import { describe, expect, it } from 'vitest';
+import manifest from '../assets/atlas/manifest.json';
+import atlas from '../assets/atlas/nightgrave.json';
+import { HERO_IDS } from '../src/data/heroes';
+import {
+  FACING_HYSTERESIS, FEET_Y, flipSide, heroAnchor, heroBox, heroRate, HERO_VIEWS, MENU_BOX, menuSprite, pickFacing, poseKeys, resolveKey, SKIN_IDS,
+  type Facing, type HeroAnim,
+} from '../src/render/heroViews';
+import { CLIENT_VERSION, tuningFingerprint } from '../src/shared/version';
+import OLD from './fixtures/atlas_frames.json';
+
+const SPRITES = manifest.sprites as Record<string, { w: number; h: number; frames: number }>;
+const FRAMES = atlas.frames as Record<string, { sourceSize: { w: number; h: number } }>;
+const has = (key: string): boolean => key in SPRITES;
+const ANIMS: HeroAnim[] = ['idle', 'run', 'parry', 'dash', 'death'];
+const FACINGS: Facing[] = ['side', 'down', 'up'];
+/** The sizes of docs/HERO_ART_SPEC.md (the Knight's 24 x 24 is his FUTURE size). */
+const SIZES = [[16, 16], [24, 24], [16, 24], [20, 20]] as const;
+
+describe('the table', () => {
+  it('has a row per skin; the skins that are not heroes stay out of HERO_IDS (the replay byte order)', () => {
+    expect(SKIN_IDS).toEqual(['knight', 'wisp', 'mage', 'monk']);
+    expect(HERO_IDS).toEqual(['knight', 'wisp']);
+    for (const id of HERO_IDS) expect(HERO_VIEWS[id].available).toBe(true);
+  });
+
+  it('`available` says whether the frames are in the atlas, and the atlas has them in the size of the table', () => {
+    for (const s of SKIN_IDS) {
+      const v = HERO_VIEWS[s];
+      expect(has(`${s}_idle`), s).toBe(v.available);
+      expect(has(v.shadow) && has(v.dashTrail) && has(v.ghost), s).toBe(true);
+      if (!v.available) continue;
+      for (const a of ANIMS) {
+        if (!v.anims[a]) continue;
+        const side = SPRITES[`${s}_${v.anims[a]}`]!;
+        expect([side.w, side.h], `${s} ${a}`).toEqual(v.size);
+        // a turn keeps the frame index: a front / back set is as long as its side set
+        for (const d of ['_dn', '_up']) if (has(`${s}_${v.anims[a]}${d}`)) expect(SPRITES[`${s}_${v.anims[a]}${d}`], `${s} ${a}${d}`).toMatchObject({ w: side.w, h: side.h, frames: side.frames });
+      }
+    }
+  });
+
+  it('the Knight and the Wisp keep the numbers the game had before the table', () => {
+    const common = { size: [16, 16], shadow: 'hero_shadow', pipsY: -13, labelY: -18, chevronY: -2, menuScale: { row: 2, page: 3 } };
+    expect(HERO_VIEWS.knight).toMatchObject({ ...common, facings: 'dir3', hitPause: 60, dashTrail: 'knight_cloak_trail', dust: true, ghost: 'fx_ghost_knight' });
+    expect(HERO_VIEWS.wisp).toMatchObject({ ...common, facings: 'omni', hitPause: 0, dashTrail: 'dash_trail', dust: false, ghost: 'fx_ghost_wisp' });
+    expect(HERO_VIEWS.knight.anims).toEqual({ idle: 'idle', run: 'run', parry: 'parry', dash: 'dash', death: 'death' });
+    expect(HERO_VIEWS.wisp.anims).toEqual({ idle: 'idle', parry: 'pulse', dash: 'dash', death: 'death' });
+  });
+
+  it('pips, label and chevron follow the height by one rule; the sizes are even', () => {
+    for (const s of SKIN_IDS) {
+      const { size: [w, h], pipsY, labelY, chevronY } = HERO_VIEWS[s];
+      expect([w % 2, h % 2], s).toEqual([0, 0]);
+      expect([pipsY, labelY, chevronY], s).toEqual([3 - h, -2 - h, 6 - h / 2]);
+    }
+  });
+
+  it('menu scales are the largest whole ones that fit the boxes (32 and 48 px); the feet stay put', () => {
+    for (const s of SKIN_IDS) {
+      const v = HERO_VIEWS[s];
+      for (const box of ['row', 'page'] as const) {
+        const { scale, dy } = menuSprite(v, box);
+        expect(scale, `${s} ${box}`).toBe(Math.floor(MENU_BOX[box] / Math.max(...v.size)));
+        expect(Number.isInteger(dy)).toBe(true);
+        expect(dy + (v.size[1] * scale) / 2).toBe(MENU_BOX[box] / 2);
+        if (v.size[1] === 16) expect(dy).toBe(0);
+      }
+    }
+    expect(menuSprite(HERO_VIEWS.mage, 'row').scale).toBe(1);
+    expect(menuSprite(HERO_VIEWS.mage, 'page').scale).toBe(2);
+  });
+});
+
+describe('the feet line', () => {
+  /** The world pixels a Phaser sprite covers (its quad: the origin in frame px, mirrored round it when flipped). */
+  const quad = (x: number, y: number, w: number, h: number, ox: number, oy: number, flip: boolean): number[] => {
+    let left = -ox * w;
+    if (flip) left += -w + ox * w * 2;
+    const xs = flip ? [x - left - w, x - left] : [x + left, x + left + w];
+    return [xs[0]!, y - oy * h, xs[1]!, y - oy * h + h];
+  };
+
+  it('a 16 x 16 sprite covers exactly the pixels of the old formula, over a grid of positions and both flips', () => {
+    let n = 0;
+    for (let x = 48; x <= 432; x += 7.3)
+      for (let y = 27; y <= 243; y += 5.7)
+        for (const flip of [false, true]) {
+          const [hx, hy] = [Math.round(x), Math.round(y)];
+          const old = quad(hx, hy - 4, 16, 16, 0.5, 0.5, flip); // the old draw: setPosition(hx, hy - 4), centre origin
+          const [ax, ay] = heroAnchor(x, y);
+          expect(quad(ax, ay, 16, 16, 0.5, 1, flip)).toEqual(old);
+          n++;
+        }
+    expect(n).toBeGreaterThan(3000);
+  });
+
+  it('every size of the doc stands on y + 4, centred, on whole pixels', () => {
+    for (const [w, h] of SIZES)
+      for (const [x, y] of [[48, 27], [240.4, 135.6], [432, 243], [99.5, 100.5]] as const)
+        for (const flip of [false, true]) {
+          const [ax, ay] = heroAnchor(x, y);
+          const q = quad(ax, ay, w, h, 0.5, 1, flip);
+          expect(q.every(Number.isInteger)).toBe(true);
+          expect(q[3]).toBe(Math.round(y) + FEET_Y);
+          expect(q[0]! + q[2]!).toBe(2 * Math.round(x));
+          const b = heroBox({ size: [w, h] }, Math.round(x), Math.round(y));
+          expect([b.x0, b.y0, b.x1, b.y1]).toEqual(q);
+        }
+  });
+});
+
+describe('resolveKey', () => {
+  const all = (): boolean => true;
+  const none = (): boolean => false;
+
+  it('side, front and back names; a death is side-only; an omni skin has one set', () => {
+    expect(FACINGS.map((f) => resolveKey('knight', 'run', f, all))).toEqual(['knight_run', 'knight_run_dn', 'knight_run_up']);
+    expect(FACINGS.map((f) => resolveKey('mage', 'parry', f, all))).toEqual(['mage_cast', 'mage_cast_dn', 'mage_cast_up']);
+    for (const f of FACINGS) {
+      expect(resolveKey('knight', 'death', f, all)).toBe('knight_death');
+      expect(resolveKey('wisp', 'parry', f, all)).toBe('wisp_pulse');
+    }
+  });
+
+  it('falls back to the side set where a view is missing, one animation at a time; no run = the idle loop', () => {
+    for (const f of FACINGS) expect(resolveKey('monk', 'dash', f, none)).toBe('monk_dash');
+    const only = (k: string): boolean => k === 'monk_idle_up';
+    expect([resolveKey('monk', 'idle', 'up', only), resolveKey('monk', 'idle', 'down', only), resolveKey('monk', 'run', 'up', only)]).toEqual(['monk_idle_up', 'monk_idle', 'monk_run']);
+    expect(resolveKey('wisp', 'run', 'side', none)).toBe('wisp_idle');
+  });
+
+  it('with the atlas of today: every pose of both heroes, seen from anywhere, is the side sprite it always was', () => {
+    for (const s of HERO_IDS) {
+      const keys = poseKeys(s, has);
+      for (const a of ANIMS) for (const f of FACINGS) {
+        expect(keys[a][f]).toBe(keys[a].side);
+        expect(FRAMES[`${keys[a][f]}_0`]).toBeDefined();
+      }
+    }
+    expect(Object.values(poseKeys('knight', has)).map((k) => k.side)).toEqual(['knight_idle', 'knight_run', 'knight_parry', 'knight_dash', 'knight_death']);
+    expect(Object.values(poseKeys('wisp', has)).map((k) => k.side)).toEqual(['wisp_idle', 'wisp_idle', 'wisp_pulse', 'wisp_dash', 'wisp_death']);
+  });
+
+  it('only a side view is mirrored', () => {
+    expect([flipSide('mage_idle', -1), flipSide('mage_idle', 1), flipSide('mage_idle_dn', -1), flipSide('mage_idle_up', -1)]).toEqual([true, false, false, false]);
+  });
+
+  it('a front / back set plays at the rate of its side set, by rule; other sprites are not touched', () => {
+    const table = { knight_run: { fps: 99, loop: true } };
+    for (const n of ['knight_run', 'knight_run_dn', 'knight_run_up']) expect(heroRate(n, table)).toBe(table.knight_run);
+    expect(heroRate('mage_cast_up', table)).toEqual(heroRate('mage_cast', table));
+    expect(heroRate('mage_cast', table)).toMatchObject({ loop: false });
+    for (const n of ['knight_bash', 'knight_cloak_trail', 'orb_small', 'well_wisp', 'lich_mage_cast', 'fx_ghost_knight']) expect(heroRate(n, table)).toBeNull();
+  });
+});
+
+describe('pickFacing', () => {
+  const v = (deg: number): { x: number; y: number } => ({ x: Math.cos((deg * Math.PI) / 180), y: Math.sin((deg * Math.PI) / 180) });
+  const zero = { x: 0, y: 0 };
+
+  it('moving: along the movement (screen y grows downwards)', () => {
+    for (const prev of FACINGS) {
+      expect(pickFacing(prev, v(90), zero, 'move')).toBe('down');
+      expect(pickFacing(prev, v(-90), zero, 'move')).toBe('up');
+      expect(pickFacing(prev, v(0), zero, 'move')).toBe('side');
+      expect(pickFacing(prev, v(180), zero, 'move')).toBe('side');
+    }
+  });
+
+  it('idle keeps the last view, whatever the vectors say; so does a zero or NaN vector', () => {
+    for (const prev of FACINGS) {
+      for (const d of [0, 45, 90, 200, 270]) expect(pickFacing(prev, v(d), v(d + 90), 'idle')).toBe(prev);
+      for (const mode of ['move', 'parry', 'dash'] as const) {
+        expect(pickFacing(prev, zero, zero, mode)).toBe(prev);
+        expect(pickFacing(prev, { x: NaN, y: 1 }, { x: 1, y: NaN }, mode)).toBe(prev);
+      }
+    }
+  });
+
+  it('a parry looks along the aim, a dash along the dash', () => {
+    expect(pickFacing('side', v(0), v(90), 'parry')).toBe('down');
+    expect(pickFacing('down', v(90), v(180), 'parry')).toBe('side');
+    expect(pickFacing('side', v(-90), v(0), 'dash')).toBe('up');
+  });
+
+  it('never flickers on a diagonal: noise of +-5 degrees round 45 changes nothing', () => {
+    for (const base of [45, 135, 225, 315])
+      for (const start of ['side', base < 180 ? 'down' : 'up'] as Facing[]) {
+        let f = start;
+        for (let i = 0; i < 200; i++) {
+          f = pickFacing(f, v(base + ((i * 37) % 11) - 5), zero, 'move');
+          expect(f).toBe(start);
+        }
+      }
+  });
+
+  it('the hysteresis: each side must win by more than the factor', () => {
+    const k = FACING_HYSTERESIS;
+    expect(k).toBe(1.25);
+    expect(pickFacing('side', { x: 1, y: k }, zero, 'move')).toBe('side');
+    expect(pickFacing('side', { x: 1, y: k + 0.01 }, zero, 'move')).toBe('down');
+    expect(pickFacing('down', { x: k, y: 1 }, zero, 'move')).toBe('down');
+    expect(pickFacing('down', { x: k + 0.01, y: 1 }, zero, 'move')).toBe('side');
+    expect(pickFacing('down', { x: 1, y: -1 }, zero, 'move')).toBe('up'); // a real turn, not noise
+  });
+
+  it('is a pure function: the same walk gives the same views', () => {
+    const walk = (): Facing[] => {
+      let f: Facing = 'side';
+      return Array.from({ length: 300 }, (_, i) => (f = pickFacing(f, v(i * 13), v(i * 7), (['move', 'idle', 'parry', 'dash'] as const)[i % 4]!)));
+    };
+    expect(walk()).toEqual(walk());
+  });
+});
+
+describe('nothing else moved', () => {
+  it('the atlas still holds every frame it had before the stage, in the same size', () => {
+    const old = OLD as unknown as Record<string, [number, number, number]>;
+    expect(Object.keys(old).length).toBeGreaterThan(150);
+    for (const [n, [w, h, frames]] of Object.entries(old)) {
+      expect(SPRITES[n], n).toMatchObject({ w, h, frames });
+      for (let i = 0; i < frames; i++) expect(FRAMES[`${n}_${i}`]?.sourceSize, `${n}_${i}`).toEqual({ w, h });
+    }
+  });
+
+  it('the rules: client version and fingerprint', () => {
+    expect(CLIENT_VERSION).toBe('0.10.0');
+    expect(tuningFingerprint()).toBe('f0214eba');
+  });
+});

@@ -52,10 +52,16 @@ export async function startScene(r: LookRun): Promise<{ scene: Scene; tick: (ms?
 
 const n = (v: number): number => Math.round(v * 1000) / 1000;
 
+/**
+ * The hero stands on his feet line (origin (0.5, 1), src/render/heroViews.ts) since stage H0; the fixture was recorded
+ * with a centred sprite. His line gives the y of the CENTRE of the pixels he covers, so it still proves where they are.
+ */
+const centreY = (o: FakeObject): number => (/^(knight|wisp)_(idle|run|parry|pulse|dash|death)_/.test(o.frame) && o.originX === 0.5 && o.originY === 1 ? o.y - o.height / 2 : o.y);
+
 /** One line per object: everything that decides what it puts on the screen. */
 export function describeObject(o: FakeObject): string {
   const cmds = o.type === 'Graphics' ? ` ${o.cmds.map((c) => c.map((v) => (typeof v === 'number' ? n(v) : v)).join(',')).join(';')}` : '';
-  return `${o.type} ${o.tex}/${o.frame} ${n(o.x)},${n(o.y)} d${n(o.depth)} a${n(o.alpha)} s${n(o.scale)} r${n(o.rotation)},${n(o.angle)} f${o.flipX ? 1 : 0} t${o.tint} ${n(o.tilePositionX)} "${o.text}"${cmds}`;
+  return `${o.type} ${o.tex}/${o.frame} ${n(o.x)},${n(centreY(o))} d${n(o.depth)} a${n(o.alpha)} s${n(o.scale)} r${n(o.rotation)},${n(o.angle)} f${o.flipX ? 1 : 0} t${o.tint} ${n(o.tilePositionX)} "${o.text}"${cmds}`;
 }
 
 /** FNV-1a over a string (the fixture stores hashes, not lists). */

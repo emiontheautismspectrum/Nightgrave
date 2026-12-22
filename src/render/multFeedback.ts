@@ -5,6 +5,7 @@
  */
 import type { SimParams } from '../sim/params';
 import type { SimState } from '../sim/state';
+import { FEET_Y } from './heroViews';
 
 /** Palette colours (the same values as C in ui.ts; kept here so this module has no Phaser import). */
 const C = { bone: '#d9d2c0', gold: '#ffd86b' } as const;
@@ -58,8 +59,9 @@ const LABEL_TICKS = Math.ceil((LABEL_MS / 1000) * 60);
  * / down-left / down-right, clamped inside `b`; the first whose box (text width x 8 px, + 6 px of margin) touches
  * nothing wins, else the one touching the fewest. "Nothing" = no projectile anywhere along its path for the label's
  * lifetime, no telegraph (rune, caster, sigil, the boss) and no `avoid` box (this tick's kills, the other label).
+ * `size` = the hero's sprite (HeroView.size): the labels above it move up with a taller one.
  */
-export function labelSpot(s: SimState, b: LabelBounds, avoid: readonly { x: number; y: number; w?: number }[] = [], widthPx = 64): { x: number; y: number } {
+export function labelSpot(s: SimState, b: LabelBounds, avoid: readonly { x: number; y: number; w?: number }[] = [], widthPx = 64, size: readonly [number, number] = [16, 16]): { x: number; y: number } {
   const h = s.hero;
   const pts: { x: number; y: number; r: number; w: number }[] = [];
   for (const pr of s.projectiles)
@@ -70,20 +72,21 @@ export function labelSpot(s: SimState, b: LabelBounds, avoid: readonly { x: numb
   if (s.boss) pts.push({ x: s.boss.x, y: s.boss.y, r: 14, w: 0 });
   for (const a of avoid) pts.push({ x: a.x, y: a.y, r: 6, w: a.w ?? 0 });
   const half = widthPx / 2;
+  const top = FEET_Y - size[1]; // the sprite's top edge from h.y: -12 for a 16 px sprite
   const cands: [number, number][] = [
-    [0, -22], [0, 16], [-half - 6, -18], [half + 6, -18], [-half - 6, 14], [half + 6, 14],
+    [0, top - 10], [0, 16], [-half - 6, top - 6], [half + 6, top - 6], [-half - 6, 14], [half + 6, 14],
   ];
   let best: { x: number; y: number; n: number } | null = null;
   for (const [dx, dy] of cands) {
     const x = Math.min(b.maxX - half, Math.max(b.minX + half, h.x + dx));
     const y = h.y + dy;
     if (y - 4 < b.minY || y + 4 > b.maxY) continue;
-    // never on the hero sprite (16 x 16 around its centre, the sprite is drawn 4 px up)
-    if (Math.abs(x - h.x) < half + 8 && Math.abs(y - (h.y - 4)) < 4 + 8 + 2) continue;
+    // never on the hero sprite
+    if (Math.abs(x - h.x) < half + size[0] / 2 && Math.abs(y - (h.y - (size[1] / 2 - FEET_Y))) < 4 + size[1] / 2 + 2) continue;
     const n = pts.filter((q) => Math.abs(q.x - x) <= half + 6 + (q.w ? q.w / 2 : q.r) && Math.abs(q.y - y) <= 4 + 6 + q.r).length;
     if (!best || n < best.n) best = { x, y, n };
     if (n === 0) break;
   }
-  const r = best ?? { x: Math.min(b.maxX - half, Math.max(b.minX + half, h.x)), y: Math.max(b.minY + 4, h.y - 22) };
+  const r = best ?? { x: Math.min(b.maxX - half, Math.max(b.minX + half, h.x)), y: Math.max(b.minY + 4, h.y + top - 10) };
   return { x: Math.round(r.x), y: Math.round(r.y) };
 }

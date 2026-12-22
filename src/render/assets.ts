@@ -4,6 +4,7 @@ import atlasUrl from '../../assets/atlas/nightgrave.png?url';
 import atlasData from '../../assets/atlas/nightgrave.json';
 import manifest from '../../assets/atlas/manifest.json';
 import arenaProps from '../../assets/data/arena_props.json';
+import { heroRate } from './heroViews';
 import { preloadFont } from './text';
 
 export const ATLAS = 'ng';
@@ -21,8 +22,10 @@ const backgroundUrls = import.meta.glob('../../assets/backgrounds/*.png', {
 
 export const bgKey = (name: string): string => `bg_${name}`;
 export const frame = (name: SpriteName, i = 0): string => `${name}_${i}`;
+/** Is there such a sprite in the atlas? */
+export const hasSprite = (name: string): boolean => Object.hasOwn(manifest.sprites, name);
 
-/** Animation playback rates (frames per second) and looping. */
+/** Animation playback rates (frames per second) and looping. A hero's front / back sets play like its side set (heroRate). */
 const ANIM: Partial<Record<SpriteName, { fps: number; loop: boolean }>> = {
   knight_idle: { fps: 4, loop: true },
   knight_run: { fps: 12, loop: true },
@@ -77,7 +80,7 @@ export function createAnimations(scene: Phaser.Scene): void {
   for (const [name, info] of Object.entries(manifest.sprites)) {
     // decor props have 2 frames that are shade variants, not animations
     if (info.frames < 2 || scene.anims.exists(name) || (info.group === 'arena' && !ANIM[name as SpriteName])) continue;
-    const cfg = ANIM[name as SpriteName] ?? (name.startsWith('rune_glow') ? { fps: 3, loop: true } : { fps: 8, loop: true });
+    const cfg = ANIM[name as SpriteName] ?? heroRate(name, ANIM) ?? (name.startsWith('rune_glow') ? { fps: 3, loop: true } : { fps: 8, loop: true });
     scene.anims.create({
       key: name,
       frames: scene.anims.generateFrameNames(ATLAS, { prefix: `${name}_`, start: 0, end: info.frames - 1 }),
