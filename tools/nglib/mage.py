@@ -107,13 +107,13 @@ HAIR = {
     ],
     BACK: [
         ".....BMBBMS.....",
-        "....BBMBBMBM....",
+        "....BBMBBMBS....",
         "....BBBMBBMS....",
-        ".....BBMBBM.....",
-        "....BBMBBMBM....",
+        ".....BBMBBS.....",
+        "....BBMBBMBS....",
         "....BMBBMBBS....",
-        ".....MBBMBM.....",
-        ".....B.MB.M.....",
+        ".....MBBMBS.....",
+        ".....B.MB.S.....",
     ],
 }
 
@@ -155,14 +155,14 @@ SKIRT = {
         "..BBBBBBBBBBBB..",
     ],
     FRONT: [
-        ".....SSDDDF.....",
+        ".....SSBDDF.....",
         ".....SSBDDF.....",
         "....SSDBSDDF....",
-        "....SDDSSDDF....",
+        "....SDDBSDDF....",
         "....SDDBSDDF....",
         "...SSDSBSSDDF...",
-        "...SBDSBBSDBF...",
-        "..SBSSSBBSSSBF..",
+        "...SDDBBBSDDF...",
+        "..SBDBSBBSBDBF..",
         "..BBBBBBBBBBBB..",
     ],
     BACK: [

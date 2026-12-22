@@ -2,7 +2,8 @@
 """Hero review sheets (docs/HERO_ART_SPEC.md) -> docs/screenshots/hero_<skin>/. Deterministic (byte-identical on a re-run).
 
 One run builds every skin whose sprites exist (nothing to edit here when a skin is added):
-- sheet.png: every frame at 8x on the floor colour, one labelled row per animation and view;
+- sheet.png: every frame at 8x on the floor colour, one labelled row per animation and view, then the skin's effect
+  sprites;
 - squint.png: the squint test: one frame of idle / run / parry / dash / death on the arena floor, next to the idle of every
   other hero, at 3x and at 1x, and a 1x strip at the fogged, vignetted corner of the arena;
 - anim.gif: the poses in sequence at 4x (side, then front and back).
@@ -47,14 +48,15 @@ def png_bytes(img):
 def sheet(skin, sprites):
     """Every body frame, one labelled row per animation and view (labels at half the scale of the frames)."""
     pad, half = 2, SHEET_SCALE // 2
-    rows = spec.hero_rows(skin, sprites)
+    # the body rows, then the skin's effect sprites (spec.HERO_EXTRAS)
+    rows = spec.hero_rows(skin, sprites) + [(n, "extra", "side") for n in spec.HERO_EXTRAS.get(skin, ()) if n in sprites]
     lab = 5  # in frame px
     w = max(len(sprites[n]) * (sprites[n][0].shape[1] + pad) for n, _, _ in rows) + pad
     h = sum(sprites[n][0].shape[0] + lab + pad for n, _, _ in rows) + pad
     a = np.full((h * 2, w * 2), C.ci(FLOOR), dtype=np.int16)
     y = pad
     for n, _pose, view in rows:
-        label = n[len(skin) + 1:].removesuffix(spec.HERO_VIEWS[view]) + VIEW_LABEL[view]
+        label = n[len(skin) + 1:].removesuffix(spec.HERO_VIEWS[view]).replace("_", " ") + VIEW_LABEL[view]
         font.text(a, pad * 2, y * 2, label, "bone")
         y += lab
         x = pad
