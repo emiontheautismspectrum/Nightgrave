@@ -18,6 +18,9 @@ import {
   FX, FX_COL, FX_DEPTH, FxDice, fogLane, fxModes, glowFrame, KeepOut, nearMiss, Particles, P_FADE, P_FALL, P_MOTE, P_TOP, PICKUP_DEPTH, pulseShape,
   spriteHalf, stampThreats, type FxControls, type FxModes,
 } from './fxV2';
+import type { ViewRect } from './camera';
+import type { EdgeMarker } from './edgeMarkers';
+import { clusterMarkers, drawMarkers, MARKER_RULES, MarkerMemory, type MarkerPen } from './markerView';
 
 type Img = Phaser.GameObjects.Image;
 
@@ -84,6 +87,7 @@ export class FxView {
   private readonly fissures: Img[] = [];
   private readonly scars = Array.from({ length: 6 }, () => ({ x: 0, y: 0, at: -1000 }));
   private scarNext = 0;
+  private marks = new MarkerMemory();
   /** Expanding rings (a fixed pool). */
   private readonly rings = Array.from({ length: FX.rings }, () => ({ at: -1, ticks: 1, x: 0, y: 0, r0: 0, r1: 0, col: 0, step: 1, top: false }));
 
@@ -126,6 +130,7 @@ export class FxView {
     this.modes = fxModes(this.host.controls());
     this.dice.seed(seed);
     this.quiet();
+    this.marks = new MarkerMemory();
     this.now = 0;
     this.rest = 0;
     this.moonK = 0;
@@ -745,6 +750,13 @@ export class FxView {
       this.maskHero = top ? st.hero : null;
       this.px(g, Math.round(q.x[i]!), Math.round(q.y[i]!), q.size[i]);
     }
+  }
+
+  /** The edge markers of the zoomed phone view, merged (src/render/markerView.ts); returns how many are drawn. */
+  markers(g: MarkerPen, raw: readonly EdgeMarker[], rect: ViewRect, st: SimState): number {
+    const list = clusterMarkers(raw, rect, MARKER_RULES, { hero: st.hero, tick: st.tick, memory: this.marks });
+    drawMarkers(g, list);
+    return list.length;
   }
 
   /** Numbers for the tests and the performance script. */

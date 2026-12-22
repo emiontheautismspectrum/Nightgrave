@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Puts the frames of tests-e2e/fx_shots.cjs together: docs/screenshots/fx_v2/desktop_<moment>.png and phone.png (before |
-after) and fx_v2.gif. Same frames in, same pixels out. Usage: python3 tools/fx_sheet.py <directory with the frames>"""
+after) and fx_v2.gif. Same frames in, same pixels out. Usage: python3 tools/fx_sheet.py <directory with the frames>
+With `markers` as the second argument: the frames of tests-e2e/marker_shots.cjs, two pairs a row at 2x, to markers.png."""
 import glob
 import os
 import sys
@@ -48,8 +49,17 @@ def small(img):
     return img.quantize(palette=palette(img, 256), dither=Image.NONE)
 
 
+def markers(src):
+    shots = [Image.open(os.path.join(src, n)).convert("RGB") for n in sorted(os.listdir(src)) if n.endswith(".png")]
+    sheet = side_by_side([shots[i:i + 4] for i in range(0, len(shots), 4)])
+    small(sheet).resize((sheet.width * 2, sheet.height * 2), Image.NEAREST).save(os.path.join(OUT, "markers.png"), optimize=True)
+    print(f"markers.png: {len(shots)} frames")
+
+
 def main():
     src = sys.argv[1]
+    if sys.argv[2:] == ["markers"]:
+        return markers(src)
     os.makedirs(OUT, exist_ok=True)
     rd = lambda n: Image.open(os.path.join(src, n)).convert("RGB")  # noqa: E731
     pairs = {}

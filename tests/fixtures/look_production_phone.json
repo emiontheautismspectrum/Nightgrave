@@ -1,0 +1,32 @@
+{
+ "knight": {
+  "frames": 1500,
+  "tick": 1500,
+  "end": "8eec4389",
+  "marks": 5026
+ },
+ "wisp": {
+  "frames": 1200,
+  "tick": 1200,
+  "end": "911e6d2c",
+  "marks": 4369
+ },
+ "eye": {
+  "frames": 1200,
+  "tick": 1200,
+  "end": "2edb92fb",
+  "marks": 3096
+ },
+ "reduced": {
+  "frames": 600,
+  "tick": 600,
+  "end": "35ab3c9e",
+  "marks": 1752
+ },
+ "thorn": {
+  "frames": 900,
+  "tick": 900,
+  "end": "45a17118",
+  "marks": 5639
+ }
+}

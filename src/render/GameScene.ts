@@ -33,7 +33,7 @@ import { SHELL_TEX, ShellView } from './shellView';
 import { FollowCam } from './camera';
 import { getScreen, onScreenChange } from '../web/screen';
 import { textFieldFocused } from '../web/textFocus';
-import { edgeMarkers } from './edgeMarkers';
+import { edgeMarkers, type EdgeMarker } from './edgeMarkers';
 import { huntSprites } from './huntsView';
 import { FX_BUILD, FX_V2 } from './fxV2';
 import { FxView } from './fxView';
@@ -547,21 +547,28 @@ export class GameScene extends Phaser.Scene {
     g.clear();
     this.markerCount = 0;
     if (st.alive) {
-      for (const m of edgeMarkers(st, this.sim.params, this.follow.rect(), PORTRAIT.horizonTicks)) {
-        this.markerCount++;
-        const col = m.color === 'violet' ? 0x9b6bff : m.color === 'bone' ? 0xd9d2c0 : 0xd12b3a;
-        const len = 3 + m.size * 2;
-        const w = 1.5 + m.size;
-        const dx = Math.cos(m.ang);
-        const dy = Math.sin(m.ang);
-        const r = (v: number) => Math.round(v);
-        g.fillStyle(0x0b0d12, 0.85).fillCircle(r(m.x), r(m.y), Math.ceil(len / 2) + 2);
-        g.fillStyle(col, 1).fillTriangle(
-          r(m.x + dx * len * 0.6), r(m.y + dy * len * 0.6),
-          r(m.x - dx * len * 0.4 - dy * w), r(m.y - dy * len * 0.4 + dx * w),
-          r(m.x - dx * len * 0.4 + dy * w), r(m.y - dy * len * 0.4 - dx * w),
-        );
-      }
+      const list = edgeMarkers(st, this.sim.params, this.follow.rect(), PORTRAIT.horizonTicks);
+      if (FX_BUILD && this.fx2) this.markerCount = this.fx2.markers(g, list, this.follow.rect(), st);
+      else this.drawEdgeMarkers(g, list);
+    }
+  }
+
+  /** The markers without the effects (FX_V2 off): every one of them, on a dark disc. */
+  private drawEdgeMarkers(g: Phaser.GameObjects.Graphics, list: EdgeMarker[]): void {
+    for (const m of list) {
+      this.markerCount++;
+      const col = m.color === 'violet' ? 0x9b6bff : m.color === 'bone' ? 0xd9d2c0 : 0xd12b3a;
+      const len = 3 + m.size * 2;
+      const w = 1.5 + m.size;
+      const dx = Math.cos(m.ang);
+      const dy = Math.sin(m.ang);
+      const r = (v: number) => Math.round(v);
+      g.fillStyle(0x0b0d12, 0.85).fillCircle(r(m.x), r(m.y), Math.ceil(len / 2) + 2);
+      g.fillStyle(col, 1).fillTriangle(
+        r(m.x + dx * len * 0.6), r(m.y + dy * len * 0.6),
+        r(m.x - dx * len * 0.4 - dy * w), r(m.y - dy * len * 0.4 + dx * w),
+        r(m.x - dx * len * 0.4 + dy * w), r(m.y - dy * len * 0.4 - dx * w),
+      );
     }
   }
 
