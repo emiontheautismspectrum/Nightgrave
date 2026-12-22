@@ -117,13 +117,16 @@ the bottom of the box. Heights on the screen, in game px:
 6. Not covered by the table: the chain coils of the dark Toller (`chain_wrap_*`, 16x16, 4 px above the sim position). The Mage
    and the Monk borrow the Knight's afterimage and the plain dash trail until they get their own.
 
-## Known limits of the animation (older than this contract, kept as they were)
+## When a pose is shown
 
-- **Above 60 Hz the run hardly shows.** `moving()` in `GameScene.ts` asks "did he move since the last frame?"; on a 90 / 120 /
-  144 Hz display some frames have no sim tick, so the pose falls back to idle and the run starts again from frame 0. Fix it
-  before an 8-frame run is drawn: it changes the live look, so it is a decision of its own.
-- **A late parry hit cuts the pose.** The hit pause stops the animation, and once the 0.10 s pulse is over a stopped parry
-  gives way to run / idle. On a hit 3 or more ticks after the press the later parry frames are not shown.
+`src/render/heroPose.ts` picks the pose once per SIM tick, never per render frame: the same run shows the same poses at 60, 90,
+120 and 144 Hz (`tests/hero_pose_rates.test.ts`).
+
+- **Run**: he moved more than 0.3 px in the last tick, or in the one before it (one still tick does not flip the pose). While
+  the game is paused he stands.
+- **Parry**: every frame at the rate of its animation, counted in ticks, plus the hit pause (`hitPause`, 60 ms = 4 ticks) on a
+  hit at any moment of the pulse; the last frame waits if the pulse is longer. Only a dash or a death ends it early.
+- The loops (idle, run, dash) run on the render clock: which of their frames is shown on a tick is not fixed.
 
 A skin becomes a HERO (selectable, with rules) only through CLAUDE.md "Adding a hero": that is a rules change.
 

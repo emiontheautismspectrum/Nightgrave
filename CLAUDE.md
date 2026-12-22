@@ -112,6 +112,8 @@ The title lives in ONE constant (`TITLE` in `src/config.ts`); it must be trivial
   run per device a card with the controls and "Violet: parry it. Red: dodge or dash." (any input after 250 ms closes it,
   without acting); two one-time contextual hints ("Parry!", "Can't parry - dash!") away from the hero; "Show tips again"
   in Settings. A small amber chevron next to the hero shows where a dash would go (not for the Knight: its arc does).
+- Hero poses are picked per SIM tick, never per render frame (`src/render/heroPose.ts`): the same at every refresh rate; a
+  parry pose shows all its frames, only a dash or a death cuts it.
 - Hero visuals (render-only, `src/render/heroView.ts`, `src/render/knightArc.ts`): Knight = a thin always-visible
   shield arc shows the aim: the nominal sim parry zone (centre = the hero's SIM position, radius and arc from HeroDef,
   aim +- arc/2), 1 px crisp violet pixels at ~30% with brighter end pixels, brighter and 2 px thick during the pulse
