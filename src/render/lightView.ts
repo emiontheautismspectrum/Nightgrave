@@ -9,8 +9,8 @@ import type { SimState } from '../sim/state';
 import { ARENA_PROPS } from './assets';
 import { bossLook, useNewBossArt } from './bossArt';
 import { FxDice, KeepOut, P_MOTE, Particles, stampThreats, type FxControls } from './fxV2';
-import { LAMPS } from './fxView';
-import { bakeBeam, bakePool, beam, LIGHT, LIGHT_DIR, lightModes, moonAt, over, pool, sway, type LightElement } from './lightV2';
+import { LAMPS, type FxView } from './fxView';
+import { bakeBeam, bakePool, LIGHT, LIGHT_BUILD, LIGHT_DIR, lightModes, over, pool, sheenAt, shaftsAt, sway, type LightElement } from './lightV2';
 
 type Img = Phaser.GameObjects.Image;
 export interface LightHost {
@@ -18,13 +18,15 @@ export interface LightHost {
   /** The boss's body: the light under it is as visible as the body itself. */
   boss: Phaser.GameObjects.Sprite;
   props: readonly { s: Phaser.GameObjects.Sprite }[];
-  /** The dithered pools of the effects layer (?fx=2), which the smooth ones replace. */
-  oldPools: () => readonly Img[];
+  /** The effects layer (?fx=2) when it is on: its dithered light at the lamps and the hero gives way. */
+  fx: () => FxView | null | undefined;
 }
 
-const DEPTH = 2.05;
+/** Above the fog banks and the blood-moon tint of the effects layer (the light stays neutral), below everything that matters. */
+const DEPTH = 2.35;
 /** Review sheets and tests: switch single elements off (`window.__ngLight.shafts = false`). */
 export const lightDebug: Record<LightElement | 'props', boolean> = { sheen: true, shafts: true, motes: true, lamps: true, hero: true, boss: true, props: true };
+if (LIGHT_BUILD && typeof window !== 'undefined') (window as unknown as { __ngLight?: object }).__ngLight = lightDebug;
 
 export class LightView {
   private readonly sheen: Img;
@@ -57,14 +59,17 @@ export class LightView {
       for (const { s } of host.props) {
         const c = [[0, 0], [1, 0], [0, 1], [1, 1]].map(([fx, fy]) => {
           const [x, y] = [s.x + fx! * s.width, s.y + fy! * s.height];
-          const m = moonAt(x, y);
+          const m = over(shaftsAt(x, y) * 1.5, sheenAt(x, y) * 0.5);
           let w = 0;
           for (const [lx, ly] of at) w = over(w, pool(Math.hypot((x - lx) / L.rx, (y - ly + 6) / (1.6 * L.ry))) * 0.7);
           const v = (a: number, b: number): number => Math.min(255, Math.round(255 * LIGHT.props * (m * a + w * b)));
           return (v(0.85, 1) << 16) | (v(0.95, 0.62) << 8) | v(1.15, 0.2);
         });
         if (c.every((q) => (q & 255) < 14 && q >> 16 < 14)) continue;
-        this.lit.push({ of: s, img: scene.add.image(s.x, s.y, s.texture.key, s.frame.name).setOrigin(0).setFlipX(s.flipX).setDepth(s.depth + 0.01).setBlendMode(1).setTint(c[0]!, c[1], c[2], c[3]) });
+        const img = scene.add.image(s.x, s.y, s.texture.key, s.frame as unknown as string).setOrigin(0).setFlipX(s.flipX).setDepth(s.depth).setBlendMode(1).setTint(c[0]!, c[1], c[2], c[3]);
+        // the same depth and the next place in the list: whatever is drawn over the prop is drawn over its light too
+        scene.children.moveTo(img, scene.children.getIndex(s) + 1);
+        this.lit.push({ of: s, img });
       }
   }
 
@@ -78,12 +83,15 @@ export class LightView {
       b.setVisible(on('shafts')).setPosition(LIGHT.beams[i]!.x + s * LIGHT_DIR.y, -s * LIGHT_DIR.x);
     });
     for (const l of this.lamps) l.setVisible(on('lamps'));
-    if (on('lamps')) for (const o of this.host.oldPools()) o.setVisible(false);
+    const fx = this.host.fx();
+    // (bracket access: they are private to FxView, which sets them again every frame)
+    if (fx && on('lamps')) for (const o of fx['lights']) o.setVisible(false);
+    if (fx && on('hero')) fx['heroGlow'].setVisible(false);
     for (const q of this.lit) {
       // a prop that fades because something is behind it gets no light: nothing is added over what it hides
       const a = Math.max(0, (q.of.alpha - 0.9) * 10);
       q.img.setVisible(a > 0 && on('shafts') && D.props).setAlpha(a);
-      if (q.img.visible && q.img.frame.name !== q.of.frame.name) q.img.setFrame(q.of.frame.name);
+      if (q.img.visible && q.img.frame !== q.of.frame) q.img.setFrame(q.of.frame);
     }
     const h = st.hero;
     const since = st.tick - h.parryStart;
@@ -121,9 +129,10 @@ export class LightView {
       stampThreats(this.keep, st, p, b ? bossLook(b.kind, useNewBossArt(p)).box : null);
       for (let i = 0; i < q.life.length; i++) {
         if (q.life[i]! <= 0) continue;
-        const [x, y] = [Math.round(q.x[i]!), Math.round(q.y[i]!)];
+        const x = Math.round(q.x[i]!);
+        const y = Math.round(q.y[i]!);
         const age = q.life[i]! / q.max[i]!;
-        const a = Math.min(1, 4 * age, 4 * (1 - age)) * Math.min(1, 1.6 * moonAt(x, y));
+        const a = Math.min(1, 4 * age, 4 * (1 - age)) * Math.min(1, 2.4 * shaftsAt(x, y));
         if (a > 0.05 && !this.keep.hit(x, y)) this.dust.fillStyle(0x7f93b8, a).fillRect(x, y, 1, 1);
       }
     }

@@ -31,6 +31,9 @@ describe('production bundle', () => {
       // the FX_V2 effects (?fx=2, src/render/fxV2.ts) are dark: neither the parameter nor the layer is in the bundle
       expect(js).not.toMatch(/get\("fx"\)|get\('fx'\)/);
       expect(js).not.toContain('fx_v2_layer');
+      // the LIGHT_V2 layer (?light=1, src/render/lightV2.ts) likewise: its textures' names, its parameter, its debug object
+      expect(js).not.toMatch(/get\(["'`]light["'`]\)/);
+      expect(js).not.toMatch(/light_v2|__ngLight|swayTicks/);
       // the skin and hurtbox preview (?skin=, ?hitbox=1, src/render/heroViews.ts) is `npm run dev` only
       expect(js).not.toMatch(/get\(["'`](skin|hitbox)["'`]\)/);
       expect(js).not.toMatch(/hitbox/i);

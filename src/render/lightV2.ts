@@ -14,8 +14,8 @@ export const LIGHT_BUILD = LIGHT_V2 || import.meta.env.DEV || import.meta.env.VI
  *
  * READABILITY IS STRUCTURAL: the light on the floor is a BLEND TOWARDS a dark light colour, never an addition. Dark
  * stone is lifted most, stone that is already as bright as the light not at all, and lights that overlap cannot add up
- * beyond it: whatever overlaps, the floor under a threat stays about as dark as LIGHT.moon / LIGHT.warm
- * (tools/check_readability.py measures it).
+ * beyond it. tools/check_readability.py measures every threat, the heroes and the bosses on the lit floor at every
+ * position in the arena.
  */
 import type { FxControls } from './fxV2';
 
@@ -58,26 +58,31 @@ export const lightModes = (c: FxControls): LightModes => MODES[(c.low ? 1 : 0) |
 // ------------------------------------------------------------------ numbers
 
 export const LIGHT = {
-  /** The two light colours on the floor: neutral moonlight and lamp amber, both dark (see the top of the file). */
-  moon: [44, 52, 68],
-  warm: [74, 44, 16],
+  /**
+   * The light colours on the floor. `moon` (sheen, boss) and `warm` (lamps, hero) may lie anywhere, so they are no
+   * brighter than the brightest stones of the floor. `shaft` is brighter: the beams fall only where the floor is dark
+   * (between the altar's plaza and the two pale slabs right of the centre) and are strongest there.
+   */
+  moon: [35, 43, 62],
+  warm: [64, 36, 14],
+  shaft: [58, 70, 94],
   /** Every beam falls at this angle from the vertical, from the upper left to the lower right. */
   angleDeg: 30,
   /** Beams: where the axis crosses y = 0, half width, length, strength (world px, 0..1). */
   beams: [
-    { x: 34, half: 27, len: 285, k: 0.62 },
-    { x: 150, half: 36, len: 330, k: 0.7 },
-    { x: 292, half: 24, len: 270, k: 0.6 },
+    { x: -26, half: 19, len: 290, k: 0.33 },
+    { x: 152, half: 24, len: 300, k: 0.34 },
+    { x: 268, half: 21, len: 270, k: 0.38 },
   ],
   /** The drift: a slow sway across the beam (px, ticks per radian). */
-  sway: 5,
+  sway: 4,
   swayTicks: 420,
   sheen: { x: 130, y: 40, rx: 330, ry: 230, k: 0.3 },
   lamp: { rx: 40, ry: 24, k: 0.8 },
-  hero: { r: 27, k: 0.55, parry: 0.15 },
-  boss: { rx: 62, ry: 34, k: 0.55 },
+  hero: { r: 27, k: 0.5, parry: 0.12 },
+  boss: { rx: 62, ry: 34, k: 0.32 },
   /** How much of its own colour a prop inside a beam (or by a lamp) gains. */
-  props: 0.55,
+  props: 0.8,
   motes: 18,
 } as const;
 
@@ -94,13 +99,19 @@ export function pool(d: number): number {
   return q * q;
 }
 
-/** A beam: `u` across (-1..1), `v` along (0..1). Soft edges, a few faint streaks, gathering fast and thinning out. */
+/** Across a beam (0 = its axis, 1 = its edge): a bright core with soft sides, so that it reads as a shaft and not as haze. */
+export function edge(u: number): number {
+  const q = Math.min(1, Math.max(0, (1 - u) / 0.62));
+  return q * q * (3 - 2 * q);
+}
+
+/** A beam: `u` across (-1..1), `v` along (0..1). Soft edges, a few faint streaks, brightest past the middle. */
 export function beam(u: number, v: number): number {
   if (u <= -1 || u >= 1 || v <= 0 || v >= 1) return 0;
-  const streak = 0.86 + 0.14 * Math.cos(u * 9.4 + 1.1);
-  const start = v < 0.14 ? v / 0.14 : 1;
-  const end = v < 0.45 ? 1 : 1 - (v - 0.45) / 0.55;
-  return pool(Math.abs(u)) * streak * start * end * end * (3 - 2 * end);
+  const streak = 0.84 + 0.16 * Math.cos(u * 9.4 + 1.1);
+  const start = v < 0.5 ? 0.12 + 1.76 * v : 1;
+  const ends = Math.min(1, v / 0.06, (1 - v) / 0.45);
+  return edge(Math.abs(u)) * streak * start * ends * ends * (3 - 2 * ends);
 }
 
 /** The sway of beam `i` at a tick (px across the beam); 0 when it stands still. */
@@ -118,13 +129,13 @@ export function beamAt(i: number, x: number, y: number, shift = 0): number {
 /** The sheen at a point of the world. */
 export const sheenAt = (x: number, y: number): number => pool(Math.hypot((x - LIGHT.sheen.x) / LIGHT.sheen.rx, (y - LIGHT.sheen.y) / LIGHT.sheen.ry)) * LIGHT.sheen.k;
 
-/** One light over another (both blend towards the same colour). */
+/** One light over another. */
 export const over = (a: number, b: number): number => a + b - a * b;
 
-/** All moonlight at a point (the beams at rest). */
-export function moonAt(x: number, y: number): number {
-  let a = sheenAt(x, y);
-  for (let i = 0; i < LIGHT.beams.length; i++) a = over(a, beamAt(i, x, y));
+/** All beams at a point, each moved by `shift` px across. */
+export function shaftsAt(x: number, y: number, shift = 0): number {
+  let a = 0;
+  for (let i = 0; i < LIGHT.beams.length; i++) a = over(a, beamAt(i, x, y, shift));
   return a;
 }
 
@@ -144,4 +155,4 @@ export function bake(w: number, h: number, col: readonly [number, number, number
 }
 /** The round pool and the beam over their unit squares. */
 export const bakePool = (n: number, col: readonly [number, number, number]) => bake(n, n, col, (x, y) => pool(Math.hypot(2 * x - 1, 2 * y - 1)));
-export const bakeBeam = (w: number, h: number) => bake(w, h, LIGHT.moon, (x, y) => beam(2 * x - 1, y));
+export const bakeBeam = (w: number, h: number) => bake(w, h, LIGHT.shaft, (x, y) => beam(2 * x - 1, y));

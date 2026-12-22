@@ -142,9 +142,8 @@ async function boot(): Promise<void> {
     devPreview = parseDevPreview(q);
     if (devPreview) console.info('[dev preview]', devPreview.flags.join(','), devPreview.firstBoss ?? '', devPreview.forceAttack?.pattern ?? '', devPreview.forceAttack?.chain ?? '');
   }
-  // smoke builds take ?fx=2 too: tests-e2e/perf.cjs measures the FX_V2 effects on the bundled game (never in production)
-  // (?light=1, the LIGHT_V2 layer, too)
-  if (import.meta.env.VITE_SMOKE === '1' && (q.get('fx') === '2' || q.has('light'))) devPreview = parseDevPreview(q);
+  // smoke builds take ?fx=2 and ?light=1 too: tests-e2e/perf.cjs measures the dark layers on the bundled game (never in production)
+  if (import.meta.env.VITE_SMOKE === '1' && (q.get('fx') === '2' || q.get('light') === '1')) devPreview = parseDevPreview(q);
 
   const runConfig = (): RunConfig => {
     const difficulty = save().difficulty;
@@ -163,7 +162,7 @@ async function boot(): Promise<void> {
             }
           : () => ({ seed: crypto.getRandomValues(new Uint32Array(1))[0] ?? 1, label: '' }),
       ...(devWave ? { startWave: devWave } : {}),
-      ...(devPreview ? { preview: { features: devPreview.features, ...(devPreview.firstBoss ? { firstBoss: devPreview.firstBoss } : {}), ...(devPreview.forceAttack ? { forceAttack: devPreview.forceAttack } : {}), ...(devPreview.fx ? { fx: true } : {}), ...(devPreview.light ? { light: devPreview.light } : {}),
+      ...(devPreview ? { preview: { features: devPreview.features, ...(devPreview.firstBoss ? { firstBoss: devPreview.firstBoss } : {}), ...(devPreview.forceAttack ? { forceAttack: devPreview.forceAttack } : {}), ...(devPreview.fx ? { fx: true } : {}), ...(devPreview.light ? { light: true } : {}),
         // (?skin= and ?hitbox=1: `npm run dev` only, not even in a smoke build)
         ...(import.meta.env.DEV && devPreview.skin ? { skin: devPreview.skin } : {}), ...(import.meta.env.DEV && devPreview.hitbox ? { hitbox: true } : {}) } } : {}),
       isTouch,
