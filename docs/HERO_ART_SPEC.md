@@ -142,4 +142,6 @@ A skin becomes a HERO (selectable, with rules) only through CLAUDE.md "Adding a 
 - `anim.gif`: the poses in motion at 4x.
 
 In the game: `npm run dev`, then `http://localhost:5173/?skin=<skin>&hero=knight&hitbox=1&play=1` (docs/FEATURES.md "Dev
-preview"; `docs/screenshots/hero_views/skin_wisp_hitbox.png` shows the Wisp over the Knight, with the hurtbox).
+preview"; `docs/screenshots/hero_views/skin_wisp_hitbox.png` shows the Wisp over the Knight, with the hurtbox;
+`skin_mage_poses.png` and `skin_mage_toller.png` beside it show the Mage. Screenshots of the game go there: a `hero_<skin>/` folder
+holds generated files only, `check_repro.py` refuses any other).
