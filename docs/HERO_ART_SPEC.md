@@ -25,7 +25,7 @@ not easier to hit, so the art must not promise a bigger body than it needs.
 | idle (loop) | 6 | side, front, back | `<skin>_idle`, `_idle_dn`, `_idle_up` |
 | run (loop) | 8 | side, front, back | `<skin>_run`, `_run_dn`, `_run_up` |
 | parry (once) | 4 | side, front, back | `<skin>_parry`, `_parry_dn`, `_parry_up`; the Mage's is `cast`: `mage_cast`, ... |
-| dash (loop) | 3 | side, front, back | `<skin>_dash`, `_dash_dn`, `_dash_up`; the Mage's is `blink`: `mage_blink`, ... |
+| dash (loop) | 3 | side, front, back | `<skin>_dash`, `_dash_dn`, `_dash_up`; the Mage's is `blink` (played once, at 15 fps: its 3 frames fill the 0.2 s of a dash): `mage_blink`, ... |
 | death (once) | 8 | side only | `<skin>_death` |
 
 - One set = 71 frames: side 29 (with the death), front 21, back 21. `_dn` = front (he walks down, towards the player),
@@ -83,7 +83,7 @@ contrast of at least 4.0 against the floor everywhere in the arena, also over hi
 
 `assets/atlas/nightgrave.png` is 512 x 2048 since stage H0 (it was 512 x 1024). Three sets of 71 frames (Knight 24x24, Mage
 16x24, Monk 20x20) are 96,560 px, 105,861 with the 1 px gaps; at 1024 only 68,324 px were unused, 38,192 with the gaps. With
-all three added the packer uses 1206 rows of the 2048 (today: 1008). The build stops if the atlas would grow again: more texture memory is a decision, not
+all three added the packer uses 1206 rows of the 2048 (1008 with stage H0, 1073 with the Mage). The build stops if the atlas would grow again: more texture memory is a decision, not
 an accident.
 
 ## In the hero menu

@@ -83,15 +83,34 @@ describe('the frames of the Mage', () => {
       }
   });
 
-  it('she stands on the feet line, her hem centred on it, in every frame of idle, run and cast and while she falls', () => {
+  it('she stands on the feet line in every frame of idle, run and cast, and to the end of her death', () => {
     for (const a of ['idle', 'run', 'cast'] as const)
       for (const v of VIEWS)
         for (let i = 0; i < POSES[a]; i++) {
-          const xs = pixels(`mage_${a}${v}_${i}`)[23]!.flatMap((c, x) => (c ? [x] : []));
-          expect(xs.length, `${a}${v} ${i}`).toBeGreaterThanOrEqual(6);
-          expect([7, 8].every((x) => xs.includes(x)), `${a}${v} ${i}`).toBe(true);
+          const f = pixels(`mage_${a}${v}_${i}`);
+          // the hem (bone) on the row above, its outline (bg0) under it
+          expect(f[22]!.filter((c) => c === 'd9d2c0').length, `${a}${v} ${i} hem`).toBeGreaterThanOrEqual(6);
+          expect(f[23]!.filter((c) => c === '0b0d12').length, `${a}${v} ${i} outline`).toBeGreaterThanOrEqual(4);
         }
     for (let i = 0; i < 8; i++) expect(pixels(`mage_death_${i}`)[23]!.some(Boolean), `death ${i}`).toBe(true);
+  });
+
+  it('the body does not make room for the staff: her waist and hips stay on the middle of the frame', () => {
+    for (const a of ['idle', 'run', 'cast'] as const)
+      for (const v of VIEWS)
+        for (let i = 0; i < POSES[a]; i++) {
+          const f = pixels(`mage_${a}${v}_${i}`);
+          // in the cast she bows and the free sleeve hangs into row 16: that row is an arm there, not her waist
+          for (const y of a === 'cast' ? [17, 18] : [16, 17, 18]) {
+            // the run of drawn pixels through the middle, without the outline: the hips
+            let [x0, x1] = [8, 8];
+            const body = (x: number): boolean => f[y]![x] !== '' && f[y]![x] !== '0b0d12' && f[y]![x] !== undefined;
+            expect(body(7) && body(8), `${a}${v} ${i} row ${y}`).toBe(true);
+            while (body(x0 - 1)) x0--;
+            while (body(x1 + 1)) x1++;
+            expect(Math.abs((x0 + x1) / 2 - 7.5), `${a}${v} ${i} row ${y}: ${x0}-${x1}`).toBeLessThanOrEqual(1);
+          }
+        }
   });
 
   it('the staff is in her RIGHT hand: right of a side view facing right, left in the front view, right in the back view', () => {

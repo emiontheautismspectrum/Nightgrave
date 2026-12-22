@@ -21,19 +21,19 @@ from . import layers as L
 W, H = 16, 24
 HEM = 22  # the hem's row; its outline is row 23, the feet line
 LEG = {"B": "bone", "M": "moon", "S": "stone", "D": "stone_dark", "F": "fog", "K": "bg0", "A": "amber", "G": "gold",
-       "E": "ember", "W": "dry"}
+       "W": "dry"}
 
 # ---------------------------------------------------------------- the parts of each view: (first row, rows)
 
 HAT = {
-    "side": (1, ["..SS............",
-                 "...SSS..........",
-                 ".....SD.........",
-                 ".....SSD........",
-                 "....SSSD........",
-                 "....SBSDBBBB....",
-                 "...SBBBBB.......",
-                 ".BBB............"]),
+    "side": (1, ["...SS...........",
+                 "....SSS.........",
+                 "......SD........",
+                 "......SSD.......",
+                 ".....SSSD.......",
+                 ".....SBSDBBBB...",
+                 "....SBBBBB......",
+                 "..BBB..........."]),
     "front": (1, ["........SSS.....",
                   ".......SSD......",
                   "......SSD.......",
@@ -53,10 +53,10 @@ HAT = {
 }
 HAT_TIP = 3  # rows of the hat that swing on their own
 HEAD = {
-    "side": (8, ["....MMMBB.......",
-                 ".....MBKB.......",
-                 ".....SBBB.......",
-                 "......BB........"]),
+    "side": (8, [".....MMMSB......",
+                 "......MBKB......",
+                 "......SBBB......",
+                 ".......SB......."]),
     "front": (8, [".....MMSMMS.....",
                   "......KBBK......",
                   "......BBBB......",
@@ -64,10 +64,10 @@ HEAD = {
     "back": (8, []),
 }
 TORSO = {
-    "side": (12, [".....SSSA.......",
-                  ".....SSSSD......",
-                  "......SDD.......",
-                  "......BB........"]),
+    "side": (12, ["......SSSA......",
+                  "......SSSSD.....",
+                  ".......SDD......",
+                  ".......BB......."]),
     "front": (12, ["......SSSD......",
                    "......SASD......",
                    ".......GD.......",
@@ -83,11 +83,11 @@ TORSO = {
 }
 # the sleeve of the staff arm with its hand; front and back: also the hanging sleeve
 SLEEVE = {
-    "side": (12, ["......S.........",
-                  ".......SSDBB....",
-                  "........SDB.....",
-                  "........SB......",
-                  "........B......."]),
+    "side": (12, [".......S........",
+                  "........SSDDBB..",
+                  ".........SDB....",
+                  ".........SB.....",
+                  ".........B......"]),
     "front": (12, ["................",
                    ".BSS........D...",
                    "..SS........DD..",
@@ -104,18 +104,18 @@ ORDER = {
     "front": ("skirt", "torso", "head", "hair", "hat", "staff", "sleeve"),
     "back": ("staff", "skirt", "torso", "sleeve", "hair", "hat"),
 }
-STAFF_X = {"side": 13, "front": 1, "back": 14}
+STAFF_X = {"side": 14, "front": 1, "back": 14}
 ORB_X = {"side": 13, "front": 0, "back": 14}  # the left column of the 2 x 2 orb
 ORB_Y = 4
 # [first, last] column of the gown's rows from the hips (16) to the hem (22)
 SKIRT = {
-    "side": [(5, 8), (4, 8), (4, 9), (4, 9), (3, 9), (2, 10), (0, 11)],
+    "side": [(6, 9), (5, 9), (5, 10), (5, 10), (4, 10), (3, 11), (1, 12)],
     "front": [(6, 9), (5, 10), (5, 10), (5, 10), (4, 11), (4, 11), (2, 13)],
     "back": [(6, 9), (5, 10), (5, 10), (5, 10), (4, 11), (4, 11), (2, 13)],
 }
 HAIR = {  # row: [(first column, tones)]
-    "side": {9: [(3, "BMS")], 10: [(3, "BMS")], 11: [(2, "BMMS")], 12: [(2, "BMS")], 13: [(1, "BMS")], 14: [(1, "BMS")],
-             15: [(2, "BM")], 16: [(2, "B")]},
+    "side": {9: [(4, "BMS")], 10: [(4, "BMS")], 11: [(3, "BMMS")], 12: [(3, "BMS")], 13: [(2, "BMS")], 14: [(2, "BMS")],
+             15: [(3, "BM")], 16: [(3, "B")]},
     "front": {9: [(4, "BM"), (10, "MS")], 10: [(4, "BM"), (10, "MS")], 11: [(3, "BBMS"), (9, "SMSM")], 12: [(3, "BBS"), (10, "SBM")],
               13: [(4, "BS"), (10, "BM")], 14: [(4, "M"), (11, "B")]},
     "back": {9: [(4, "BBMBSBMS")], 10: [(4, "BMBBSBMS")], 11: [(3, "BBMBSBBMSS")], 12: [(3, "BBBMBSBBMS")], 13: [(4, "BMBBSBMS")],
@@ -135,9 +135,9 @@ def _part(spec, dx=0, dy=0):
     return a
 
 
-def _skirt(view, table=None, sway=None, fold=0, flap=None, shade=0):
+def _skirt(view, table=None, sway=None, fold=0, flap=None):
     """The gown below the waist, its last row on the hem line. table: other rows than SKIRT; sway: the shift of every row;
-    fold: how far the folds have travelled; flap: how many rows every column flies up; shade: hem columns in shadow."""
+    fold: how far the folds have travelled; flap: how many rows every column flies up."""
     a = C.new(W, H)
     rows = table or SKIRT[view]
     for i, (x0, x1) in enumerate(rows):
@@ -150,7 +150,7 @@ def _skirt(view, table=None, sway=None, fold=0, flap=None, shade=0):
             if x - x0 in folds:  # two deep folds running down to the hem
                 col = "stone_dark" if col == "stone" else "fog"
             if y == HEM:
-                col = "stone" if shade and (x + shade) % 6 == 5 else "bone"
+                col = "bone"
             C.put(a, x + dx, y, col)
         if y < HEM and i >= 1 and view != "back":  # the trim down the front opening
             C.put(a, (x1 if view == "side" else 7) + dx, y, "bone")
@@ -185,17 +185,21 @@ def _staff(view, dx=0, dy=0, orb=0, lit=False):
     return a
 
 
+def _hat(view, dx=0, dy=0, tip=(0, 0)):
+    y0, rows = HAT[view]
+    a = _part((y0, rows[:HAT_TIP]), dx + tip[0], dy + tip[1])
+    C.paste(a, _part((y0 + HAT_TIP, rows[HAT_TIP:]), dx, dy), 0, 0)
+    return a
+
+
 def figure(view, up=(0, 0), tip=(0, 0), hat=(0, 0), hair=None, skirt=None, staff=(0, 0), orb=0, lit=False, sleeve=None,
            head=None, hide=()):
     """One frame without its outline. up: the move of the upper body; tip, hat: the extra moves of the hat's tip and of the
     whole hat; hair, skirt: the arguments of _hair and _skirt; sleeve, head: another drawing of the sleeves, of the head."""
     ux, uy = up
-    y0, rows = HAT[view]
-    top = _part((y0, rows[:HAT_TIP]), ux + hat[0] + tip[0], uy + hat[1] + tip[1])
-    C.paste(top, _part((y0 + HAT_TIP, rows[HAT_TIP:]), ux + hat[0], uy + hat[1]), 0, 0)
     parts = {
         "skirt": _skirt(view, **(skirt or {})), "torso": _part(TORSO[view], ux, uy), "head": _part(head or HEAD[view], ux, uy),
-        "hair": C.shifted(_hair(view, **(hair or {})), ux, uy), "hat": top, "sleeve": _part(sleeve or SLEEVE[view], ux, uy),
+        "hair": C.shifted(_hair(view, **(hair or {})), ux, uy), "hat": _hat(view, ux + hat[0], uy + hat[1], tip), "sleeve": _part(sleeve or SLEEVE[view], ux, uy),
         "staff": _staff(view, *staff, orb=orb, lit=lit),
     }
     a = C.new(W, H)
@@ -218,13 +222,12 @@ def _light(a, pts):
     return a
 
 
-def _glint(a, view, k, dy=0, col="amber"):
-    """The one glow pixel of the orb: it circles the four corners."""
-    ox = ORB_X[view]
-    corners = [(ox - 1, ORB_Y - 1), (ox + 2, ORB_Y - 1), (ox + 2, ORB_Y + 2), (ox - 1, ORB_Y + 2)]
-    corners = [p for p in corners if 0 <= p[0] < W]
-    x, y = corners[k % len(corners)]
-    return _light(a, {col: [(x, y + dy)]})
+def _glint(a, view, k, dy=0):
+    """The one glow pixel of the orb: it goes round the corners that are free (not off the canvas, not on wood or brim)."""
+    ox, y = ORB_X[view], ORB_Y + dy
+    free = [(cx, cy) for cx, cy in ((ox - 1, y - 1), (ox + 2, y - 1), (ox + 2, y + 2), (ox - 1, y + 2))
+            if 0 <= cx < W and a[cy, cx] in (C.T, C.ci("bg0"))]
+    return _light(a, {"amber" if k % 2 == 0 else "ember": [free[k % len(free)]]})
 
 
 def _wave(top, bottom, amp, phase, wavelength=9):
@@ -245,8 +248,8 @@ def idle(view):
     return frames
 
 
-RUN_SKIRT = [(5, 8), (4, 8), (4, 9), (3, 9), (2, 9), (1, 9), (0, 9)]
-RUN_HAIR = {9: [(3, "BMS")], 10: [(2, "BMMS")], 11: [(1, "BMMS")], 12: [(0, "BBMS")], 13: [(0, "BMS")], 14: [(0, "BM")]}
+RUN_SKIRT = [(6, 9), (5, 9), (5, 10), (4, 10), (3, 10), (2, 10), (1, 11)]
+RUN_HAIR = {9: [(4, "BMS")], 10: [(3, "BMMS")], 11: [(1, "BSMMS")], 12: [(0, "BSBMS")], 13: [(0, "BSBS")], 14: [(0, "BM")]}
 
 
 def run(view):
@@ -256,11 +259,11 @@ def run(view):
         ph = i / 8 * 2 * math.pi
         bob = (0, 0, 1, 1, 1, 1, 0, 0)[i]
         if view == "side":
-            fly = [max(0, int(round((5 - x) / 5 * (1.2 + 1.2 * math.sin(ph - x * 0.7))))) for x in range(W)]
-            air = [int(round((5 - x) / 5 * 1.5 * math.sin(ph + 1.5 - x * 0.8))) if x < 5 else 0 for x in range(W)]
+            fly = [max(0, int(round((6 - x) / 6 * (1.2 + 1.2 * math.sin(ph - x * 0.7))))) for x in range(W)]
+            air = [int(round((6 - x) / 6 * 1.5 * math.sin(ph + 1.5 - x * 0.8))) if x < 6 else 0 for x in range(W)]
             a = figure(view, up=(1, bob), tip=((0, 0, -1, -1, -1, 0, 0, 0)[i], (0, 1, 1, 1, 0, 0, 0, 0)[i]), staff=(0, -1 - (i in (2, 3, 4))),
                        hair={"table": RUN_HAIR, "flap": air}, orb=i,
-                       skirt={"table": RUN_SKIRT, "fold": i, "flap": fly, "sway": [1 if y in (16, 17) else 0 for y in range(H)]})
+                       skirt={"table": RUN_SKIRT, "fold": i, "flap": fly, "sway": [1 if y == 17 else 0 for y in range(H)]})
         else:
             side = math.sin(ph)
             fly = [int(round(max(0.0, (abs(x - 7.5) - 3.5) / 3 * (0.8 + 1.0 * (side if x < 8 else -side))))) for x in range(W)]
@@ -274,12 +277,12 @@ def run(view):
 # ---------------------------------------------------------------- cast (her parry) and blink (her dash)
 
 RAISED = {
-    "side": (8, ["............B...",
-                 "...........SB...",
-                 "..........SSD...",
-                 ".........SSDB...",
-                 "......SSSSDB....",
-                 ".......SDBB....."]),
+    "side": (8, [".............B..",
+                 "............SB..",
+                 "...........SSD..",
+                 "..........SSDB..",
+                 ".......SSASDB...",
+                 "........SDBB...."]),
     "front": (9, [".BB.............",
                   "..SS............",
                   "..SSS...........",
@@ -317,7 +320,7 @@ def cast(view):
     half = [1 if abs(x - 7.5) > 5 else 0 for x in range(W)]
     out = _wave(10, 14, 1.6, 1.2)
     frames = [
-        _finish(figure(view, up=(back, 0), tip=(-back, 0), staff=(0, -3), sleeve=RAISED[view], orb=0, skirt={"fold": 1}, hair={"wave": _wave(10, 15, 1, 3)})),
+        _finish(figure(view, tip=(back, 0), staff=(0, -3), sleeve=RAISED[view], orb=0, skirt={"fold": 1}, hair={"wave": _wave(10, 15, 1, 3)})),
         _finish(figure(view, up=(-back, 1), tip=(back or 1, 0), lit=True, skirt={"fold": 3, "flap": blown}, hair={"wave": out, "flap": half})),
         _finish(figure(view, up=(-back, 1), tip=(0, 0), lit=True, skirt={"fold": 2, "flap": half}, hair={"wave": _wave(10, 14, 1.4, 2.4)})),
         _finish(figure(view, up=(0, 1), orb=1, skirt={"fold": 1}, hair={"wave": _wave(10, 15, 1, 4)})),
@@ -373,8 +376,8 @@ def blink(view):
 
 # ---------------------------------------------------------------- death (side only)
 
-STAGGER = [(4, 8), (3, 8), (3, 9), (2, 10), (1, 11)]
-KNEEL = [(4, 9), (3, 10), (2, 11), (1, 12)]
+STAGGER = [(5, 9), (4, 9), (4, 10), (3, 11), (2, 12)]
+KNEEL = [(5, 10), (4, 11), (3, 12), (2, 13)]
 SUNK = [(4, 10), (2, 11), (1, 13)]
 HEAP = {20: [(5, "SSSDD")], 21: [(3, "SBMSSDDDF")], 22: [(1, "BBMBBSBBBBBBB")]}  # the empty gown, her hair on it
 
@@ -387,13 +390,6 @@ def _fallen_staff(a, x0, y0, x1, y1, orb):
             C.put(a, x, y, "dry")
     for (px, py), col in zip(((0, 0), (1, 0), (0, 1), (1, 1)), orb):
         C.put(a, x1 + px, y1 - 2 + py, col)
-
-
-def _hat_alone(dx, dy, tip=(0, 0)):
-    y0, rows = HAT["side"]
-    a = _part((y0, rows[:HAT_TIP]), dx + tip[0], dy + tip[1])
-    C.paste(a, _part((y0 + HAT_TIP, rows[HAT_TIP:]), dx, dy), 0, 0)
-    return a
 
 
 def death():
@@ -412,14 +408,14 @@ def death():
                           skirt={"fold": 3, "table": STAGGER}, hide=("staff",)))
     frames.append(_light(falling((11, 22, 14, 13, ("ember", "amber", "ember", "ember")), up=(0, 6), tip=(1, 0), hat=(0, -1), hair={"wave": _wave(10, 15, 1, 2)},
                                  skirt={"table": KNEEL}, hide=("staff",)), {"amber": [(15, 8)], "gold": [(13, 6)]}))
-    frames.append(_light(falling((9, 22, 14, 19, ("ember", "ember")), up=(0, 9), hat=(0, -5), tip=(1, 1), skirt={"table": SUNK}, hide=("staff", "torso", "sleeve")),
+    frames.append(_light(falling((9, 22, 14, 19, ("ember", "ember")), up=(0, 9), hat=(0, -5), tip=(1, 1), hair={"table": {y: t for y, t in HAIR["side"].items() if y < 13}}, skirt={"table": SUNK}, hide=("staff", "torso", "sleeve")),
                          {"amber": [(13, 9), (1, 14)], "gold": [(14, 12)], "ember": [(12, 5)]}))
     heap = _hair("side", table=HEAP)
     motes = ({"gold": [(12, 7), (3, 5)], "amber": [(13, 11), (1, 9), (14, 15), (9, 5)], "ember": [(2, 13), (11, 2)]},
              {"gold": [(11, 4), (4, 9)], "amber": [(13, 8), (2, 6), (8, 2), (12, 13)], "ember": [(3, 2), (14, 11)]},
              {"gold": [(10, 1), (3, 6)], "amber": [(12, 5), (5, 3), (14, 9), (1, 11)], "ember": [(8, 8), (1, 2)]},
              {"gold": [(4, 3)], "amber": [(13, 2), (9, 5)], "ember": [(2, 7), (11, 9)]})
-    for i, (hat, keep) in enumerate((((1, 8, (0, 1)), 1.0), ((1, 12, (1, -1)), 1.0), ((1, 13, (0, 1)), 0.6), ((1, 14, (1, 1)), 0.3))):
+    for i, (hat, keep) in enumerate((((0, 8, (0, 1)), 1.0), ((0, 12, (1, -1)), 1.0), ((0, 13, (0, 1)), 0.6), ((0, 14, (1, 1)), 0.3))):
         a = C.new(W, H)
         if i < 3:
             _fallen_staff(a, 6, 22, 15, 21, ())
@@ -427,7 +423,7 @@ def death():
         a = _finish(a)
         if keep < 1:  # the gown burns away under the hat
             a = C.dither_out(a, keep, ox=i, oy=1)
-        C.paste(a, _finish(_hat_alone(*hat)), 0, 0)
+        C.paste(a, _finish(_hat("side", *hat)), 0, 0)
         frames.append(_light(a, motes[i]))
     return frames
 
@@ -459,10 +455,11 @@ def ward():
 
 
 def blink_flash():
-    """The motes she leaves behind: a body's shape of light, blown open, gone."""
+    """The motes she leaves behind: a body's shape of light, blown open, gone. The game centres it on the sim position: her
+    feet line is under row 11."""
     body = C.new(16, 16)
-    for y, (x0, x1) in enumerate(((7, 8), (7, 8), (6, 9), (5, 10), (4, 11), (6, 9), (6, 9), (5, 10), (7, 8), (6, 9), (5, 10), (5, 10), (4, 11), (3, 12))):
-        body[y + 1, x0:x1 + 1] = C.ci("bone" if 3 <= y <= 5 or y == 13 else "amber")
+    for y, (x0, x1) in enumerate(((7, 8), (6, 9), (4, 11), (6, 9), (5, 10), (5, 10), (7, 8), (6, 9), (5, 10), (5, 10), (4, 11), (3, 12))):
+        body[y, x0:x1 + 1] = C.ci("bone" if 2 <= y <= 4 or y == 11 else "amber")
     frames = [C.dither_out(body, 0.5)]
     for pts in ({"gold": [(7, 3), (4, 8), (11, 6)], "amber": [(2, 5), (13, 9), (9, 1), (5, 12), (10, 13), (7, 7)], "bone": [(12, 3), (3, 10)], "ember": [(1, 13), (14, 5), (8, 10)]},
                 {"gold": [(8, 1)], "amber": [(1, 3), (14, 7), (5, 5)], "ember": [(11, 2), (3, 8), (12, 11)]}):
