@@ -25,7 +25,7 @@ export type LightMode = 'full' | 'still' | 'off';
 export const LIGHT_RULES = {
   /** The broad cool gradient from the upper left (never moves). */
   sheen: { low: 'off', flashes: 'still', motion: 'still' },
-  /** The diagonal moonbeams, on the floor and on the props. */
+  /** The diagonal moonbeams on the floor. */
   shafts: { low: 'off', flashes: 'still', motion: 'still' },
   /** Dust crossing the beams: it is nothing but movement. */
   motes: { low: 'off', flashes: 'off', motion: 'off' },
@@ -71,19 +71,19 @@ export const LIGHT = {
   /** Beams: where the axis crosses y = 0, half width, length, strength (world px, 0..1). */
   beams: [
     { x: -26, half: 19, len: 290, k: 0.33 },
-    { x: 152, half: 24, len: 300, k: 0.34 },
-    { x: 268, half: 21, len: 270, k: 0.38 },
+    { x: 152, half: 24, len: 300, k: 0.31 },
+    { x: 268, half: 21, len: 185, k: 0.32 },
   ],
   /** The drift: a slow sway across the beam (px, ticks per radian). */
   sway: 4,
   swayTicks: 420,
-  sheen: { x: 130, y: 40, rx: 330, ry: 230, k: 0.3 },
-  lamp: { rx: 40, ry: 24, k: 0.8 },
+  sheen: { x: 130, y: 40, rx: 330, ry: 230, k: 0.26 },
+  lamp: { rx: 40, ry: 24, k: 0.62 },
   hero: { r: 27, k: 0.5, parry: 0.12 },
   boss: { rx: 62, ry: 34, k: 0.32 },
-  /** How much of its own colour a prop inside a beam (or by a lamp) gains. */
-  props: 0.8,
   motes: 18,
+  /** Together with the effects layer (?fx=2), whose fog banks lift the floor too, everything is this much weaker. */
+  withFx: 0.5,
 } as const;
 
 const RAD = (LIGHT.angleDeg * Math.PI) / 180;

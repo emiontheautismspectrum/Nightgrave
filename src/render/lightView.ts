@@ -1,6 +1,7 @@
 /**
- * The LIGHT_V2 layer (docs/LIGHT_V2.md): soft light drawn INSIDE the game's own display list, below every telegraph,
- * threat and the hero, so it can never cover one. Render-only: it reads the sim and never writes it. GameScene creates it
+ * The LIGHT_V2 layer (docs/LIGHT_V2.md): soft light drawn INSIDE the game's own display list, all of it below
+ * depth 3, where the telegraphs begin: it lies between the floor and everything that stands or moves on it, so no pixel of
+ * a threat, a prop or the hero can change. Render-only: it reads the sim and never writes it. GameScene creates it
  * only when LIGHT_V2 is on (or for ?light=1 in the dev preview); otherwise this file is dead code.
  */
 import type Phaser from 'phaser';
@@ -10,14 +11,13 @@ import { ARENA_PROPS } from './assets';
 import { bossLook, useNewBossArt } from './bossArt';
 import { FxDice, KeepOut, P_MOTE, Particles, stampThreats, type FxControls } from './fxV2';
 import { LAMPS, type FxView } from './fxView';
-import { bakeBeam, bakePool, LIGHT, LIGHT_BUILD, LIGHT_DIR, lightModes, over, pool, sheenAt, shaftsAt, sway, type LightElement } from './lightV2';
+import { bakeBeam, bakePool, LIGHT, LIGHT_BUILD, LIGHT_DIR, lightModes, shaftsAt, sway, type LightElement } from './lightV2';
 
 type Img = Phaser.GameObjects.Image;
 export interface LightHost {
   controls: () => FxControls;
   /** The boss's body: the light under it is as visible as the body itself. */
   boss: Phaser.GameObjects.Sprite;
-  props: readonly { s: Phaser.GameObjects.Sprite }[];
   /** The effects layer (?fx=2) when it is on: its dithered light at the lamps and the hero gives way. */
   fx: () => FxView | null | undefined;
 }
@@ -25,7 +25,7 @@ export interface LightHost {
 /** Above the fog banks and the blood-moon tint of the effects layer (the light stays neutral), below everything that matters. */
 const DEPTH = 2.35;
 /** Review sheets and tests: switch single elements off (`window.__ngLight.shafts = false`). */
-export const lightDebug: Record<LightElement | 'props', boolean> = { sheen: true, shafts: true, motes: true, lamps: true, hero: true, boss: true, props: true };
+export const lightDebug: Record<LightElement, boolean> = { sheen: true, shafts: true, motes: true, lamps: true, hero: true, boss: true };
 if (LIGHT_BUILD && typeof window !== 'undefined') (window as unknown as { __ngLight?: object }).__ngLight = lightDebug;
 
 export class LightView {
@@ -34,7 +34,6 @@ export class LightView {
   private readonly lamps: Img[];
   private readonly hero: Img;
   private readonly boss: Img;
-  private readonly lit: { img: Img; of: Phaser.GameObjects.Sprite }[] = [];
   private readonly dust: Phaser.GameObjects.Graphics;
   private readonly parts = new Particles();
   private readonly keep = new KeepOut();
@@ -49,60 +48,37 @@ export class LightView {
     const { sheen: S, lamp: L, hero: H, boss: B } = LIGHT;
     this.sheen = img('light_v2_moon', S.x, S.y, 2 * S.rx, 2 * S.ry, S.k);
     this.beams = LIGHT.beams.map((b) => img('light_v2_beam', b.x, 0, 2 * b.half, b.len, b.k).setOrigin(0.5, 0).setRotation((-LIGHT.angleDeg * Math.PI) / 180));
-    const at = ARENA_PROPS.props.filter((p) => LAMPS[p.sprite] !== undefined).map((p) => [Math.round(p.x + p.w / 2), p.baseY + LAMPS[p.sprite]!] as const);
-    this.lamps = at.map(([x, y]) => img('light_v2_warm', x, y, 2 * L.rx, 2 * L.ry, L.k));
+    this.lamps = ARENA_PROPS.props.filter((p) => LAMPS[p.sprite] !== undefined).map((p) => img('light_v2_warm', Math.round(p.x + p.w / 2), p.baseY + LAMPS[p.sprite]!, 2 * L.rx, 2 * L.ry, L.k));
     this.boss = img('light_v2_moon', 0, 0, 2 * B.rx, 2 * B.ry, B.k).setVisible(false);
     this.hero = img('light_v2_warm', 0, 0, 2 * H.r, 2 * H.r, H.k);
     this.dust = scene.add.graphics().setDepth(2.9);
-    // props inside a beam or by a lamp: a copy of the sprite in its own place, added to it (light x its own colour)
-    if (scene.game.renderer?.type !== 1)
-      for (const { s } of host.props) {
-        const c = [[0, 0], [1, 0], [0, 1], [1, 1]].map(([fx, fy]) => {
-          const [x, y] = [s.x + fx! * s.width, s.y + fy! * s.height];
-          const m = over(shaftsAt(x, y) * 1.5, sheenAt(x, y) * 0.5);
-          let w = 0;
-          for (const [lx, ly] of at) w = over(w, pool(Math.hypot((x - lx) / L.rx, (y - ly + 6) / (1.6 * L.ry))) * 0.7);
-          const v = (a: number, b: number): number => Math.min(255, Math.round(255 * LIGHT.props * (m * a + w * b)));
-          return (v(0.85, 1) << 16) | (v(0.95, 0.62) << 8) | v(1.15, 0.2);
-        });
-        if (c.every((q) => (q & 255) < 14 && q >> 16 < 14)) continue;
-        const img = scene.add.image(s.x, s.y, s.texture.key, s.frame as unknown as string).setOrigin(0).setFlipX(s.flipX).setDepth(s.depth).setBlendMode(1).setTint(c[0]!, c[1], c[2], c[3]);
-        // the same depth and the next place in the list: whatever is drawn over the prop is drawn over its light too
-        scene.children.moveTo(img, scene.children.getIndex(s) + 1);
-        this.lit.push({ of: s, img });
-      }
   }
 
   draw(st: SimState, p: SimParams): void {
     const m = lightModes(this.host.controls());
     const D = lightDebug;
     const on = (k: LightElement): boolean => m[k] !== 'off' && D[k];
-    this.sheen.setVisible(on('sheen'));
+    const fx = this.host.fx();
+    const dim = fx ? LIGHT.withFx : 1;
+    this.sheen.setVisible(on('sheen')).setAlpha(LIGHT.sheen.k * dim);
     this.beams.forEach((b, i) => {
       const s = m.shafts === 'full' ? sway(i, st.tick) : 0;
-      b.setVisible(on('shafts')).setPosition(LIGHT.beams[i]!.x + s * LIGHT_DIR.y, -s * LIGHT_DIR.x);
+      b.setVisible(on('shafts')).setAlpha(LIGHT.beams[i]!.k * dim).setPosition(LIGHT.beams[i]!.x + s * LIGHT_DIR.y, -s * LIGHT_DIR.x);
     });
-    for (const l of this.lamps) l.setVisible(on('lamps'));
-    const fx = this.host.fx();
+    for (const l of this.lamps) l.setVisible(on('lamps')).setAlpha(LIGHT.lamp.k * dim);
     // (bracket access: they are private to FxView, which sets them again every frame)
     if (fx && on('lamps')) for (const o of fx['lights']) o.setVisible(false);
     if (fx && on('hero')) fx['heroGlow'].setVisible(false);
-    for (const q of this.lit) {
-      // a prop that fades because something is behind it gets no light: nothing is added over what it hides
-      const a = Math.max(0, (q.of.alpha - 0.9) * 10);
-      q.img.setVisible(a > 0 && on('shafts') && D.props).setAlpha(a);
-      if (q.img.visible && q.img.frame !== q.of.frame) q.img.setFrame(q.of.frame);
-    }
     const h = st.hero;
     const since = st.tick - h.parryStart;
     const glow = m.hero === 'full' && h.parryStart >= 0 && since >= 0 && since < 18 ? 1 - since / 18 : 0;
-    this.hero.setVisible(st.alive && on('hero')).setPosition(Math.round(h.x), Math.round(h.y) + 2).setAlpha(LIGHT.hero.k + LIGHT.hero.parry * glow);
+    this.hero.setVisible(st.alive && on('hero')).setPosition(Math.round(h.x), Math.round(h.y) + 2).setAlpha((LIGHT.hero.k + LIGHT.hero.parry * glow) * dim);
     const b = st.boss;
     const body = this.host.boss;
     this.boss.setVisible(!!b && body.visible && on('boss'));
     if (b) {
       const k = m.boss === 'full' ? Math.min(1, (st.tick - b.start) / Math.max(1, b.introEnd - b.start)) : 1;
-      this.boss.setPosition(Math.round(b.x), Math.round(b.y) + bossLook(b.kind, useNewBossArt(p)).box[3] - 6).setAlpha(LIGHT.boss.k * k * body.alpha).setDisplaySize(2 * LIGHT.boss.rx * (0.5 + 0.5 * k), 2 * LIGHT.boss.ry * (0.5 + 0.5 * k));
+      this.boss.setPosition(Math.round(b.x), Math.round(b.y) + bossLook(b.kind, useNewBossArt(p)).box[3] - 6).setAlpha(LIGHT.boss.k * k * body.alpha * dim).setDisplaySize(2 * LIGHT.boss.rx * (0.5 + 0.5 * k), 2 * LIGHT.boss.ry * (0.5 + 0.5 * k));
     }
     this.motes(st, p, on('motes'));
   }
@@ -139,8 +115,8 @@ export class LightView {
     this.tick = st.tick;
   }
 
-  stats(): { motes: number; lit: number } {
-    return { motes: this.parts.count, lit: this.lit.length };
+  stats(): { motes: number } {
+    return { motes: this.parts.count };
   }
 }
 

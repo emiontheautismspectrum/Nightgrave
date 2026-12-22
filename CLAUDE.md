@@ -216,6 +216,9 @@ The title lives in ONE constant (`TITLE` in `src/config.ts`); it must be trivial
   (`src/render/fxV2.ts`: rules and numbers; `fxView.ts`: the layer), dev preview `?fx=2`. All FX code sits behind `FX_BUILD`,
   so a production bundle has none of it. Every effect obeys EFFECTS LOW, REDUCED FLASHES and prefers-reduced-motion
   through `FX_RULES`; none may cover or tint a threat (`tests-e2e/fx_audit.cjs`).
+- Light v2 (an experiment, DARK; docs/LIGHT_V2.md): smooth light on the floor (beams, pools at lamps, hero and boss), `LIGHT_V2`
+  in `src/render/lightV2.ts`, dev preview `?light=1`. Everything it draws stays below depth 3 (under every telegraph); after
+  changing a number run `tools/check_readability.py` and `LOOK=light=1 node tests-e2e/fx_audit.cjs`.
 
 ## Pickups on the map (MVP)
 - Slow Time (teal): projectiles at 50% speed for 6 s.

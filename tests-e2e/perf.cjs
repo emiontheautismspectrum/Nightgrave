@@ -3,7 +3,8 @@
  * Space): the phone in portrait (iPhone 14, 390x844, DPR 3; the stick circles) or a desktop (1280x720; the mouse
  * circles). Reports the main-thread task time per frame (CDP Performance metrics / rAF frames), the mean and the 95th
  * percentile rAF interval, and whether the automatic drop to low effects fired.
- * Run: node tests-e2e/perf.cjs [label] [phone|desktop] [fx]   (fx = the dark FX_V2 effects, `?fx=2` on the smoke build)
+ * Run: node tests-e2e/perf.cjs [label] [phone|desktop] [fx] [light]
+ * (fx, light = the dark FX_V2 effects and LIGHT_V2 layer, `?fx=2&light=1` on the smoke build)
  */
 const { chromium } = require('playwright');
 const { spawn, execSync } = require('node:child_process');
@@ -12,7 +13,7 @@ const ROOT = path.join(__dirname, '..');
 const VITE_BIN = path.join(ROOT, 'node_modules', 'vite', 'bin', 'vite.js');
 const URL0 = 'http://localhost:4197/';
 const DESKTOP = process.argv.includes('desktop');
-const FX = process.argv.includes('fx');
+const LOOK = [['fx', 'fx=2'], ['light', 'light=1']].filter((q) => process.argv.includes(q[0])).map((q) => q[1]).join('&');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 (async () => {
@@ -27,7 +28,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     await ctx.addInitScript((sv) => localStorage.setItem('nightgrave.v1', sv), JSON.stringify(save));
     const page = await ctx.newPage();
     const cdp = await ctx.newCDPSession(page);
-    await page.goto(URL0 + (FX ? '?fx=2' : ''));
+    await page.goto(URL0 + (LOOK && `?${LOOK}`));
     await sleep(1600);
     const l = await page.evaluate(() => window.__ngLayout);
     const t = l.targets.find((x) => x.label.trim().startsWith('PLAY'));
@@ -41,7 +42,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
     }
     await sleep(1500);
-    const dbg = () => page.evaluate(() => { const d = window.__ngDebug; return d ? { alive: d.alive, stick: d.stick, game: d.game, fx: d.fx ?? null } : null; });
+    const dbg = () => page.evaluate(() => { const d = window.__ngDebug; return d ? { alive: d.alive, stick: d.stick, game: d.game, fx: d.fx ?? null, light: d.light ?? null } : null; });
     let d = await dbg();
     const b2 = await page.evaluate(() => { const c = document.querySelector('#game canvas'); const r = c.getBoundingClientRect(); return { x: r.left, y: r.top, k: r.width / c.width }; });
     Object.assign(box, b2);
@@ -78,7 +79,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     const fr = await page.evaluate(() => ({ n: window.__frames, ms: performance.now() - window.__f0, p95: window.__iv.sort((x, y) => x - y)[Math.floor(window.__iv.length * 0.95)] }));
     const task = ((m1.TaskDuration - m0.TaskDuration) * 1000) / fr.n;
     const script = ((m1.ScriptDuration - m0.ScriptDuration) * 1000) / fr.n;
-    console.log(`PERF ${process.argv[2] ?? ''} ${DESKTOP ? 'desktop' : 'phone'}${FX ? ' fx' : ''}: game ${d && d.game}, frames ${fr.n} in ${(fr.ms / 1000).toFixed(1)} s, mean rAF interval ${(fr.ms / fr.n).toFixed(2)} ms (p95 ${fr.p95.toFixed(1)}), main-thread task ${task.toFixed(2)} ms/frame, script ${script.toFixed(2)} ms/frame, deaths ${deaths}${d && d.fx ? `, effects ${JSON.stringify(d.fx)}` : ''}`);
+    console.log(`PERF ${process.argv[2] ?? ''} ${DESKTOP ? 'desktop' : 'phone'} ${LOOK}: game ${d && d.game}, frames ${fr.n} in ${(fr.ms / 1000).toFixed(1)} s, mean rAF interval ${(fr.ms / fr.n).toFixed(2)} ms (p95 ${fr.p95.toFixed(1)}), main-thread task ${task.toFixed(2)} ms/frame, script ${script.toFixed(2)} ms/frame, deaths ${deaths}${d && d.fx ? `, effects ${JSON.stringify(d.fx)}` : ''}${d && d.light ? `, light ${JSON.stringify(d.light)}` : ''}`);
     await ctx.close();
   } finally {
     await b.close();

@@ -336,7 +336,7 @@ export class GameScene extends Phaser.Scene {
     });
     audio.setAmbience(true);
     const controls = () => ({ low: this.lowFx(), flashes: save().settings.reducedFlashes, motion: !!this.reducedMq?.matches });
-    if (LIGHT_BUILD) this.light2 = LIGHT_V2 || this.cfg.preview?.light ? new LightView(this, { controls, boss: this.bossView['body'], props: this.props, fx: () => this.fx2 }) : null;
+    if (LIGHT_BUILD) this.light2 = LIGHT_V2 || this.cfg.preview?.light ? new LightView(this, { controls, boss: this.bossView['body'], fx: () => this.fx2 }) : null;
     if (FX_BUILD)
       this.fx2 = FX_V2 || this.cfg.preview?.fx ? new FxView(this, {
         controls,
@@ -1282,8 +1282,8 @@ export class GameScene extends Phaser.Scene {
     }
     this.parried.clear();
     if (FX_BUILD) this.fx2?.draw(st, p);
-    this.updateTranslucency();
     if (LIGHT_BUILD) this.light2?.draw(st, p);
+    this.updateTranslucency();
 
     const ptr = this.input.activePointer;
     const cur = this.input2.cursorPos();

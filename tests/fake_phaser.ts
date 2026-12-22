@@ -140,19 +140,11 @@ export class FakeObject extends Emitter {
     this.tint = c;
     return this;
   }
-  /** The size it is drawn at (a stretched texture) and the blend mode, if the game sets them. */
+  /** The size a stretched texture is drawn at, if the game sets it. */
   drawn: [number, number] | null = null;
-  blend = 0;
   setDisplaySize(w: number, h: number): this {
     this.drawn = [w, h];
     return this;
-  }
-  setBlendMode(m: number): this {
-    this.blend = m;
-    return this;
-  }
-  get texture(): { key: string } {
-    return { key: this.tex };
   }
   setText(s: string): this {
     this.text = s;
@@ -227,15 +219,7 @@ interface Tween {
 }
 
 export class FakeScene {
-  children = {
-    list: [] as FakeObject[],
-    getIndex: (o: FakeObject): number => this.children.list.indexOf(o),
-    moveTo: (o: FakeObject, i: number): void => {
-      const L = this.children.list;
-      L.splice(L.indexOf(o), 1);
-      L.splice(i, 0, o);
-    },
-  };
+  children = { list: [] as FakeObject[] };
   events = new Emitter();
   time = { now: 0, calls: [] as [number, () => void][], delayedCall: (ms: number, f: () => void): void => void this.time.calls.push([this.time.now + ms, f]) };
   anims = {
@@ -320,9 +304,9 @@ export class FakeScene {
     for (const o of [...this.children.list]) o.step(now);
   }
 
-  /** What the camera draws, bottom to top: visible objects by depth, then in list order (creation, unless moved). */
+  /** What the camera draws, bottom to top: visible objects by (depth, creation). */
   drawList(): FakeObject[] {
-    return this.children.list.filter((o) => o.visible && o.alpha > 0).sort((a, b) => a.depth - b.depth);
+    return this.children.list.filter((o) => o.visible && o.alpha > 0).sort((a, b) => a.depth - b.depth || a.seq - b.seq);
   }
 }
 

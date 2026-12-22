@@ -13,11 +13,11 @@ beforeEach(() => fakeBrowser());
 const SEED = dailySeed('2026-11-02');
 const base: LookRun = { seed: SEED, hero: 'knight', preview: { features: withFeatures(), light: true } };
 const toller: LookRun = { seed: dailySeed('2026-11-25'), hero: 'knight', startWave: 3, preview: { features: withFeatures('bosses', 'bossOrder', 'bossMotion', 'bossMoves'), firstBoss: 'toller', light: true } };
-type View = { sheen: FakeObject; beams: FakeObject[]; lamps: FakeObject[]; hero: FakeObject; boss: FakeObject; dust: FakeObject; lit: { img: FakeObject; of: FakeObject }[]; stats(): { motes: number } };
+type View = { sheen: FakeObject; beams: FakeObject[]; lamps: FakeObject[]; hero: FakeObject; boss: FakeObject; dust: FakeObject; stats(): { motes: number } };
 const layer = (s: Scene): View => (s as unknown as { light2: View }).light2;
 const mine = (s: Scene): Set<FakeObject> => {
   const v = layer(s);
-  return new Set([v.sheen, ...v.beams, ...v.lamps, v.hero, v.boss, v.dust, ...v.lit.map((q) => q.img)]);
+  return new Set([v.sheen, ...v.beams, ...v.lamps, v.hero, v.boss, v.dust]);
 };
 
 it('without ?light=1 the layer does not exist', async () => {
@@ -38,21 +38,16 @@ it('everything else in the scene is drawn exactly as without it, through a run, 
   expect(layer(b.scene).hero.visible).toBe(false); // no hero, no light round him
 });
 
-it('floor light lies under every telegraph and threat; the light of a prop is drawn right after the prop', async () => {
+it('all of it lies under every telegraph, threat, prop and hero, whatever happens', async () => {
   const run = await startScene(toller);
-  const v = layer(run.scene);
-  for (const o of [v.sheen, ...v.beams, ...v.lamps, v.hero, v.boss, v.dust]) expect(o.depth).toBeLessThan(3);
-  expect(v.lit.length).toBeGreaterThan(5);
+  const own = mine(run.scene);
   for (let i = 0; i < 700 && run.scene.sim.state.alive; i++) {
     run.tick();
-    if (i % 50) continue;
-    const L = run.scene.children.list;
-    for (const q of v.lit) {
-      expect(q.img.depth).toBe(q.of.depth);
-      expect(L.indexOf(q.img)).toBe(L.indexOf(q.of) + 1);
-      expect([q.img.x, q.img.y, q.img.frame, q.img.flipX]).toEqual([q.of.x, q.of.y, q.of.frame, q.of.flipX]);
-      if (q.of.alpha < 0.9) expect(q.img.visible && q.img.alpha > 0).toBe(false); // it hides something: no light on it
-    }
+    const L = run.scene.drawList();
+    const top = Math.max(...L.map((o, n) => (own.has(o) ? n : -1)));
+    expect(top).toBeGreaterThan(0);
+    for (const o of own) expect(o.depth).toBeLessThan(3);
+    for (const o of L.slice(0, top)) expect(/^(orb|blade|rune_glow|wraith|briar|blood_sigil|chain|knight|portal|toller)/.test(o.frame), o.frame).toBe(false);
   }
 });
 
