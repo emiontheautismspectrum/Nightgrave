@@ -39,6 +39,9 @@ import { edgeMarkers, type EdgeMarker } from './edgeMarkers';
 import { huntSprites } from './huntsView';
 import { FX_BUILD, FX_V2 } from './fxV2';
 import { FxView } from './fxView';
+import { LightOverlay } from './lightOverlay';
+import { LIGHT_BUILD, LIGHT_V2 } from './lightV2';
+import { LightView } from './lightView';
 import { decayAlpha, doubleActive, LABEL, LABEL_MS, labelSpot, multColor, type LabelBounds } from './multFeedback';
 import { emitAudioEvent } from './events';
 import { InputCollector } from './input';
@@ -101,7 +104,7 @@ export interface RunConfig {
    * no replay, is never saved, never submitted, never a best, and shows a PREVIEW tag. `skin`: the look of another
    * skin over the same sim hero; `hitbox`: the true hurtbox is drawn (both render-only).
    */
-  preview?: { features: Features; firstBoss?: BossKind; forceAttack?: ForceAttack; fx?: boolean; skin?: SkinId; hitbox?: boolean };
+  preview?: { features: Features; firstBoss?: BossKind; forceAttack?: ForceAttack; fx?: boolean; light?: 'a' | 'b' | 'b2'; skin?: SkinId; hitbox?: boolean };
   isTouch: () => boolean;
   /** Quit to the title screen. */
   quit: (scene: Phaser.Scene) => void;
@@ -198,6 +201,8 @@ export class GameScene extends Phaser.Scene {
   private markerCount = 0;
   /** The effects v2 layer (src/render/fxV2.ts): never created in production while FX_V2 is off. */
   private declare fx2: FxView | null;
+  /** The light layer (src/render/lightV2.ts): never created in production while LIGHT_V2 is off. */
+  private declare light2: LightView | LightOverlay | null;
   private reducedMq = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : null;
 
   constructor() {
@@ -331,6 +336,17 @@ export class GameScene extends Phaser.Scene {
       }
     });
     audio.setAmbience(true);
+    if (LIGHT_BUILD) {
+      const controls = () => ({ low: this.lowFx(), flashes: save().settings.reducedFlashes, motion: !!this.reducedMq?.matches });
+      this.light2 = this.cfg.preview?.light === 'a' ? new LightOverlay(this, {
+        controls, covered: () => this.menu.active || !!this.hint || this.panel.visible,
+        window: () => {
+          if (!this.zoomed) return { x: 48, y: 22, w: 384, h: 226, zoom: 1, wx: 48, wy: 22 };
+          const r = this.follow.rect(); // (the camera itself is rounded to whole world px: as placeCamera does)
+          return { ...this.pl.view, zoom: this.pl.zoom, wx: Math.round(r.x0), wy: Math.round(r.y0) };
+        },
+      }) : LIGHT_V2 || this.cfg.preview?.light ? new LightView(this, { controls, boss: this.bossView['body'], props: this.props, oldPools: () => this.fx2?.['lights'] ?? [] }) : null;
+    }
     if (FX_BUILD)
       this.fx2 = FX_V2 || this.cfg.preview?.fx ? new FxView(this, {
         controls: () => ({ low: this.lowFx(), flashes: save().settings.reducedFlashes, motion: !!this.reducedMq?.matches }),
@@ -1276,6 +1292,12 @@ export class GameScene extends Phaser.Scene {
     }
     this.parried.clear();
     if (FX_BUILD) this.fx2?.draw(st, p);
+    if (LIGHT_BUILD) this.light2?.draw(st, p);
+    if (LIGHT_BUILD && this.cfg.preview?.light === 'b2' && this.scale.width === VIEW_WIDTH) {
+      this.scale.resize(2 * VIEW_WIDTH, 2 * VIEW_HEIGHT); // prototype B at 2x: a bigger backbuffer, the camera zoomed
+      this.cameras.main.setViewport(0, 0, 960, 540).setZoom(2).setOrigin(0, 0);
+      requestRelayout();
+    }
     this.updateTranslucency();
 
     const ptr = this.input.activePointer;

@@ -6,6 +6,7 @@
  * run's Sim with `withFeatures(...)`, `?boss=thorn|toller|eye|lich` forces the first boss (an unrecorded option, like
  * `?wave=`), and `?attack=<pattern>` (with `&chain=iron|break` for the chains) every attack of that boss. A preview run is never saved, never submitted, never counts as a best and shows a PREVIEW tag.
  * `?fx=2` (alone or with the others) draws the dark effects of src/render/fxV2.ts; it changes nothing in the Sim.
+ * `?light=1` (alone or with the others) draws the light layer of src/render/lightV2.ts (prototypes: a, b, b2).
  * `?skin=knight|wisp|mage|monk` draws that skin's sprites (src/render/heroViews.ts) over the sim hero of `?hero=`, and
  * `?hitbox=1` the true hurtbox: both alone or with the others, render-only.
  */
@@ -24,6 +25,8 @@ export interface DevPreview {
   forceAttack?: ForceAttack;
   /** `?fx=2`: the FX_V2 effects are drawn (render-only). */
   fx?: true;
+  /** `?light=1`: the LIGHT_V2 layer is drawn (render-only). */
+  light?: 'a' | 'b' | 'b2';
   /** `?skin=`: the look of this skin over the sim hero (render-only). */
   skin?: SkinId;
   /** `?hitbox=1`: the true hurtbox is drawn (render-only). */
@@ -84,8 +87,9 @@ export function parseDevPreview(q: URLSearchParams): DevPreview | null {
   const forceAttack = parseAttack(q, boss, features);
   const firstBoss = boss ?? forceAttack?.boss; // `attack` alone picks its boss
   const fx = q.get('fx') === '2';
+  const light = ({ 1: 'b', a: 'a', b: 'b', b2: 'b2' } as const)[q.get('light') ?? ''];
   const skin = parseSkin(q);
   const hitbox = q.get('hitbox') === '1';
-  if (!flags.length && !firstBoss && !fx && !skin && !hitbox) return null;
-  return { features, flags, ...(firstBoss ? { firstBoss } : {}), ...(forceAttack ? { forceAttack } : {}), ...(fx ? { fx } : {}), ...(skin ? { skin } : {}), ...(hitbox ? { hitbox } : {}) };
+  if (!flags.length && !firstBoss && !fx && !light && !skin && !hitbox) return null;
+  return { features, flags, ...(firstBoss ? { firstBoss } : {}), ...(forceAttack ? { forceAttack } : {}), ...(fx ? { fx } : {}), ...(light ? { light } : {}), ...(skin ? { skin } : {}), ...(hitbox ? { hitbox } : {}) };
 }
