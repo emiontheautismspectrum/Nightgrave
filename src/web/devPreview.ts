@@ -5,6 +5,7 @@
  * `toller` one boss each) builds the
  * run's Sim with `withFeatures(...)`, `?boss=thorn|toller|eye|lich` forces the first boss (an unrecorded option, like
  * `?wave=`), and `?attack=<pattern>` (with `&chain=iron|break` for the chains) every attack of that boss. A preview run is never saved, never submitted, never counts as a best and shows a PREVIEW tag.
+ * `?fx=2` (alone or with the others) draws the dark effects of src/render/fxV2.ts; it changes nothing in the Sim.
  */
 import { FEATURE_FLAGS, withFeatures, type FeatureFlag, type Features } from '../data/features';
 import type { ForceAttack } from '../sim/boss';
@@ -17,6 +18,8 @@ export interface DevPreview {
   firstBoss?: BossKind;
   /** Every attack of the first boss (an unrecorded sim option, like firstBoss). */
   forceAttack?: ForceAttack;
+  /** `?fx=2`: the FX_V2 effects are drawn (render-only). */
+  fx?: true;
 }
 
 const NAMES: readonly string[] = [...FEATURE_FLAGS, 'bosses'];
@@ -62,6 +65,7 @@ export function parseDevPreview(q: URLSearchParams): DevPreview | null {
   const features = withFeatures(...flags);
   const forceAttack = parseAttack(q, boss, features);
   const firstBoss = boss ?? forceAttack?.boss; // `attack` alone picks its boss
-  if (!flags.length && !firstBoss) return null;
-  return { features, flags, ...(firstBoss ? { firstBoss } : {}), ...(forceAttack ? { forceAttack } : {}) };
+  const fx = q.get('fx') === '2';
+  if (!flags.length && !firstBoss && !fx) return null;
+  return { features, flags, ...(firstBoss ? { firstBoss } : {}), ...(forceAttack ? { forceAttack } : {}), ...(fx ? { fx } : {}) };
 }

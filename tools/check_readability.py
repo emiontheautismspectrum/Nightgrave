@@ -11,11 +11,17 @@
 3. CALM ZONE (gating): the central zone of arena_ground has no neighbouring-pixel contrast above CALM_MAX
    (props in the calm zone are checked by check_layout.py).
 
+4. EFFECTS V2 (gating; src/render/fxV2.ts, dark until FX_V2): the ground sweep again for every threat over its OWN glow
+   sprite, on the ground with the lamps' light pools, without and with the fog banks at their full strength over the whole
+   arena, without and with the blood-moon tint; the hero over his glow. The alphas and the lamps are read from the TypeScript
+   source, so the check always measures what the game draws.
+
 If a value is below target, fix the GROUND (darker/calmer), never recolor threats.
 Usage: python3 tools/check_readability.py
 """
 import json
 import os
+import re
 import sys
 
 import numpy as np
@@ -75,9 +81,26 @@ def lum_rgb(rgb):
     return lin[..., 0] * 0.2126 + lin[..., 1] * 0.7152 + lin[..., 2] * 0.0722
 
 
-def sweep(lum, fog_mask, fog_rgb, alpha, frames, hue):
+def ring_lum(lum, ring, ys, xs, glow=None, dy=0):
+    """Mean luminance of the ring round a silhouette at every position; `glow` (palette indices) lies under it, centred
+    on the ring's box (`dy` px lower), and its pixels replace the ground's."""
+    if glow is None:
+        return shifted_sum(lum, ring, ys, xs) / ring.sum()
+    under = np.full(ring.shape, -1, dtype=np.int16)
+    gh, gw = glow.shape
+    oy, ox = ring.shape[0] // 2 - gh // 2 + dy, ring.shape[1] // 2 - gw // 2
+    for yy in range(ring.shape[0]):
+        for xx in range(ring.shape[1]):
+            if 0 <= yy - oy < gh and 0 <= xx - ox < gw:
+                under[yy, xx] = glow[yy - oy, xx - ox]
+    on = ring & (under != -1)
+    return (shifted_sum(lum, ring & ~on, ys, xs) + LUM[under[on]].sum()) / ring.sum()
+
+
+def sweep(lum, fog_mask, fog_rgb, alpha, frames, hue, glow=None):
     """Contrast of a projectile at every position in the arena. `lum` = luminance of the scene under the projectile
-    (fog already blended in); body pixels under fog are blended with the fog colour at the same alpha."""
+    (fog already blended in); body pixels under fog are blended with the fog colour at the same alpha. `glow`: the
+    sprite drawn under it, centred on it (palette indices): its pixels replace the ground's."""
     x0, y0, x1, y1 = L.ARENA
     hue_rgb = np.array(RGB[IDX[hue]], dtype=np.float64)
     l_hue = float(lum_rgb(hue_rgb))
@@ -102,7 +125,7 @@ def sweep(lum, fog_mask, fog_rgb, alpha, frames, hue):
         fogged = shifted_sum(fog_mask.astype(float), body, ys, xs)
         nb = body.sum()
         body_l = (fogged * l_hue_fog + (nb - fogged) * l_hue) / nb
-        ring_l = shifted_sum(lum, ring, ys - pad, xs - pad) / ring.sum()
+        ring_l = ring_lum(lum, ring, ys - pad, xs - pad, glow)
         hi, lo = np.maximum(body_l, ring_l), np.minimum(body_l, ring_l)
         allr.append(((hi + 0.05) / (lo + 0.05)).ravel())
     return np.concatenate(allr)
@@ -111,6 +134,81 @@ def sweep(lum, fog_mask, fog_rgb, alpha, frames, hue):
 GOAL_OVER_PROPS = {"violet": 0.10, "blood": 0.25}
 OVERHANG_FADE = 0.35
 HERO_MIN = 4.0  # hero body vs the ground under it  # the game fades the overhang when an actor is near the arena edge (GameScene)
+
+
+def ts(pattern, text, what):
+    m = re.search(pattern, text)
+    if not m:
+        raise SystemExit(f"check_readability: {what} not found in src/render (keep the pattern of the constant)")
+    return m.group(1)
+
+
+def effects_v2(floor, props, put, rgb, al, fog_mask, fog_rgb):
+    """Section 4: the threats over their glows, light pools, fog banks and the blood-moon tint. Returns ok."""
+    rd = lambda n: open(os.path.join(ROOT, "src", "render", n), encoding="utf-8").read()  # noqa: E731
+    rules, view = rd("fxV2.ts"), rd("fxView.ts")
+    bank_a = float(ts(r"fog: \{ alpha: ([\d.]+)", rules, "FX.fog.alpha"))
+    moon_a = float(ts(r"moonAlpha: ([\d.]+)", rules, "FX.moonAlpha"))
+    lamps = {k: int(v) for k, v in re.findall(r"(\w+): (-?\d+)", ts(r"const LAMPS[^=]*= \{([^}]*)\}", view, "LAMPS"))}
+    spr = lambda n, i, w: load_idx(os.path.join(ASSETS, "sprites", f"{n}.png"))[:, i * w:(i + 1) * w]  # noqa: E731
+    scene = floor.copy()
+    light = spr("fx_light", 1, 56)
+    for q in props:
+        if q["sprite"] in lamps:
+            x, y = round(q["x"] + q["w"] / 2) - 28, q["baseY"] + lamps[q["sprite"]] - 13
+            for yy, xx in np.argwhere(light != -1):
+                if 0 <= y + yy < scene.shape[0] and 0 <= x + xx < scene.shape[1]:
+                    scene[y + yy, x + xx] = RGB[light[yy, xx]]
+    scenes = [(bank, moon) for moon in (0.0, moon_a) for bank in (0.0, bank_a)]
+    fa = al.get("fog_overlay", 1.0)
+    ok = True
+    kinds = {"orb_small": ("fx_glow_violet", 0), "rune_shard": ("fx_glow_violet", 0), "orb_split": ("fx_glow_violet", 0),
+             "orb_large": ("fx_glow_violet", 1), "orb_armored": ("fx_glow_violet", 1), "wraith": ("fx_glow_violet", 2),
+             "blade": ("fx_glow_blood", 0), "blood_sigil": None, "hex_knot": None, "briar_tile": None, "briar_post": None}
+    man = json.load(open(os.path.join(ASSETS, "atlas", "manifest.json")))["sprites"]
+    print(f"effects v2 (glow under the threat, light pools; without and with fog banks at {bank_a} everywhere, blood moon {moon_a}):")
+    for name, gl in kinds.items():
+        hue = PROJECTILES[name]
+        w = man[name]["w"]
+        sheet = load_idx(os.path.join(ASSETS, "sprites", f"{name}.png"))
+        frames = [sheet[:, i * w:(i + 1) * w] for i in range(sheet.shape[1] // w)]
+        mins = []
+        for bank, tint in scenes:
+            img = scene * (1 - bank) + np.array(RGB[IDX["fog"]]) * bank
+            img = img * (1 - tint) + np.array(RGB[IDX["blood_dark"]]) * tint
+            put(img, rgb("fog_overlay"), fa)
+            put(img, rgb("vignette"), al.get("vignette", 1.0))
+            put(img, rgb("vignette_outer"), al.get("vignette_outer", 1.0))
+            put(img, rgb("forest_overhang"), OVERHANG_FADE)
+            lum = lum_rgb(img)
+            glows = [None] if gl is None else [spr(gl[0], i, 28) for i in ((0, 1) if gl[0] == "fx_glow_blood" else (gl[1],))]
+            mins.append(min(sweep(lum, fog_mask, fog_rgb, fa, frames, hue, g).min() for g in glows))
+        good = min(mins) >= TARGET[hue]
+        ok &= good
+        print(f"  {name:11s} ({hue:6s}) min {mins[0]:.2f}, in fog {mins[1]:.2f}, blood moon {mins[2]:.2f} / {mins[3]:.2f} (>= {TARGET[hue]}) {'OK' if good else 'FAIL'}")
+    # the hero (drawn 4 px up) over his glow (2 px down), on the plain floor and under the tint
+    x0, y0, x1, y1 = L.ARENA
+    for name in ("knight_idle", "wisp_idle"):
+        f = spr(name, 0, 16)
+        body = (f != -1) & (f != IDX["bg0"])
+        l_body = float(lum_rgb(np.array([RGB[i] for i in f[body]], dtype=np.float64)).mean())
+        silp = np.zeros((22, 22), dtype=bool)
+        silp[3:19, 3:19] = f != -1
+        ring = np.zeros_like(silp)
+        for dy in range(-3, 4):
+            for dx in range(-3, 4):
+                ring |= np.roll(np.roll(silp, dy, 0), dx, 1)
+        ring &= ~silp
+        mins = []
+        for tint in (0.0, moon_a):
+            img = scene * (1 - tint) + np.array(RGB[IDX["blood_dark"]]) * tint
+            for i in (0, 1):
+                rl = ring_lum(lum_rgb(img), ring, np.arange(y0 - 3, y1 - 19), np.arange(x0 - 3, x1 - 19), spr("fx_glow_hero", i, 36), 6)
+                mins.append(float(((l_body + 0.05) / (rl + 0.05)).min()))
+        good = min(mins) >= HERO_MIN
+        ok &= good
+        print(f"  hero {name:11s} over his glow: min {min(mins):.2f} (>= {HERO_MIN}) {'OK' if good else 'FAIL'}")
+    return ok
 
 
 def main():
@@ -130,6 +228,7 @@ def main():
     put(base, rgb("forest_mid"))
     put(base, rgb("forest_mist"), al.get("forest_mist", 1.0))
     put(base, rgb("arena_ground"))
+    floor = base.copy()
     with_props = base.copy()
     props = json.load(open(os.path.join(ASSETS, "data", "arena_props.json"), encoding="utf-8"))["props"]
     for p in sorted(props, key=lambda q: q["baseY"]):
@@ -242,6 +341,7 @@ def main():
         failed |= not ok
         print(f"  boss {name:18s} body vs ground: min {br.min():.2f} median {np.median(br):.2f} (>= {BOSS_MIN}) "
               f"{'OK' if ok else 'FAIL'}")
+    failed |= not effects_v2(floor, props, put, rgb, al, fog_mask, fog_rgb)
     g = load_idx(os.path.join(bgd, "arena_ground.png"))
     cx0, cy0, cx1, cy1 = L.CALM_ZONE
     z = LUM[g[cy0:cy1, cx0:cx1]]

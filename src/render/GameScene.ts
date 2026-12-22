@@ -35,6 +35,8 @@ import { getScreen, onScreenChange } from '../web/screen';
 import { textFieldFocused } from '../web/textFocus';
 import { edgeMarkers } from './edgeMarkers';
 import { huntSprites } from './huntsView';
+import { FX_BUILD, FX_V2 } from './fxV2';
+import { FxView } from './fxView';
 import { decayAlpha, doubleActive, LABEL, LABEL_MS, labelSpot, multColor, type LabelBounds } from './multFeedback';
 import { emitAudioEvent } from './events';
 import { InputCollector } from './input';
@@ -96,7 +98,7 @@ export interface RunConfig {
    * variant flags and may force its first boss and that boss's attack. Never set in production builds; such a run has
    * no replay, is never saved, never submitted, never a best, and shows a PREVIEW tag.
    */
-  preview?: { features: Features; firstBoss?: BossKind; forceAttack?: ForceAttack };
+  preview?: { features: Features; firstBoss?: BossKind; forceAttack?: ForceAttack; fx?: boolean };
   isTouch: () => boolean;
   /** Quit to the title screen. */
   quit: (scene: Phaser.Scene) => void;
@@ -183,6 +185,8 @@ export class GameScene extends Phaser.Scene {
   private pauseRect: { x: number; y: number; w: number; h: number } = PAUSE_BTN;
   private boardBtn: UIText | null = null;
   private markerCount = 0;
+  /** The effects v2 layer (src/render/fxV2.ts): never created in production while FX_V2 is off. */
+  private declare fx2: FxView | null;
   private reducedMq = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : null;
 
   constructor() {
@@ -315,6 +319,23 @@ export class GameScene extends Phaser.Scene {
       }
     });
     audio.setAmbience(true);
+    if (FX_BUILD)
+      this.fx2 = FX_V2 || this.cfg.preview?.fx ? new FxView(this, {
+        controls: () => ({ low: this.lowFx(), flashes: save().settings.reducedFlashes, motion: !!this.reducedMq?.matches }),
+        // (the layer moves these between depths; bracket access: BossView keeps them private)
+        pickup: this.bossView['pickup'],
+        pickupGlow: this.bossView['glow'],
+        orbs: this.orbs,
+        heroParts: [this.hero, this.pulse, this.heroFx, this.chevron],
+        score: this.hudScore,
+        // the edge of the screen: the arena, cut by the zoomed camera window
+        view: () => {
+          const [x0, y0, x1, y1] = ARENA_RECT;
+          if (!this.zoomed) return { x0, y0, x1, y1 };
+          const v = this.follow.rect();
+          return { x0: Math.max(x0, Math.round(v.x0)), y0: Math.max(y0, Math.round(v.y0)), x1: Math.min(x1, Math.round(v.x1)), y1: Math.min(y1, Math.round(v.y1)) };
+        },
+      }) : null;
     this.applySettings();
     this.newRun();
     this.portrait = this.isPortrait();
@@ -808,6 +829,7 @@ export class GameScene extends Phaser.Scene {
     this.boardBtn = null;
     this.sounds.reset();
     this.bossView.reset();
+    if (FX_BUILD) this.fx2?.reset(run.seed);
     this.runLabel = run.label;
     this.runDate = run.date ?? utcDateKey(new Date());
     this.runSeed = run.seed;
@@ -855,6 +877,7 @@ export class GameScene extends Phaser.Scene {
       const confirmed = this.input2.takeConfirm();
       if (boardOverlayOpen()) this.menu.pollPad(delta); // gamepad B closes the board overlay
       if (confirmed && canRestart(this.time.now, this.deadAt) && !this.menu.active && !boardOverlayOpen()) this.newRun();
+      if (FX_BUILD) this.fx2?.after(delta);
       this.draw();
       this.updateZoomed(delta);
       return;
@@ -883,6 +906,7 @@ export class GameScene extends Phaser.Scene {
       const at = labelSpot(this.sim.state, this.labelBounds(), this.killsThisTick, txt.length * 8);
       this.floatLabel(txt, at.x, at.y, doubleActive(this.sim.state) ? LABEL.pointsDouble : LABEL.points);
     }
+    if (FX_BUILD) this.fx2?.tick(this.sim.state, this.sim.params);
     for (const ev of this.sounds.tick(this.sim.state, this.sim.state.events, this.time.now)) emitAudioEvent(ev);
   };
 
@@ -911,6 +935,7 @@ export class GameScene extends Phaser.Scene {
   private onEvent(e: SimEvent): void {
     const h = this.sim.state.hero;
     this.bossView.onEvent(e, this.sim.state);
+    if (FX_BUILD) this.fx2?.onEvent(e, this.sim.state);
     switch (e.type) {
       case 'parry_start': {
         // Knight: the pulse flash IS the shield arc (drawKnightArc: brighter and thicker while active, centred on the hero,
@@ -1008,8 +1033,14 @@ export class GameScene extends Phaser.Scene {
 
   /** A small world-space label that rises a few px and fades within LABEL_MS (render-only). */
   private floatLabel(text: string, x: number, y: number, color: string): void {
+    if (FX_BUILD && this.fx2) {
+      const at = this.fx2.popup(this.sim.state, this.sim.params, this.labelBounds(), x, y, text.length * 8);
+      if (!at) return;
+      ({ x, y } = at);
+    }
     const t = snap(addText(this, Math.round(x), Math.round(y), text, { color }).setOrigin(0.5).setDepth(D_FOG + 7));
     this.fx.push(t);
+    if (FX_BUILD) this.fx2?.watch(t);
     this.tweens.add({ targets: t, y: t.y - 8, alpha: 0, delay: LABEL_MS / 3, duration: (LABEL_MS * 2) / 3, onComplete: () => this.dropFx(t) });
   }
 
@@ -1155,6 +1186,7 @@ export class GameScene extends Phaser.Scene {
       }
     }
     this.parried.clear();
+    if (FX_BUILD) this.fx2?.draw(st, p);
     this.updateTranslucency();
 
     const ptr = this.input.activePointer;
@@ -1179,6 +1211,7 @@ export class GameScene extends Phaser.Scene {
       menu: this.menu.active, hint: !!this.hint, dashStart: st.hero.dashStart, zoomed: this.zoomed, runZoomed: this.runZoomed,
       uiCam: !!this.uiCam && this.cameras.cameras.includes(this.uiCam) && this.uiCam.visible,
       game: [this.scale.width, this.scale.height], cam: this.zoomed ? Object.values(this.follow.rect()) : null, markers: this.markerCount,
+      ...(this.fx2 ? { fx: this.fx2.stats() } : {}),
       step: (n: number) => {
         for (let i = 0; i < n; i++) this.driver.advance(1000 / TICK_RATE, () => this.input2.sample(), this.onTick);
       },

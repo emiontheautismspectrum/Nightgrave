@@ -594,6 +594,84 @@
    "h": 16,
    "w": 16
   },
+  "fx_crack": {
+   "frames": 4,
+   "group": "gameplay",
+   "h": 8,
+   "w": 14
+  },
+  "fx_dust": {
+   "frames": 3,
+   "group": "gameplay",
+   "h": 6,
+   "w": 10
+  },
+  "fx_fog": {
+   "frames": 2,
+   "group": "gameplay",
+   "h": 16,
+   "w": 96
+  },
+  "fx_ghost_knight": {
+   "frames": 2,
+   "group": "gameplay",
+   "h": 16,
+   "w": 16
+  },
+  "fx_ghost_wisp": {
+   "frames": 2,
+   "group": "gameplay",
+   "h": 16,
+   "w": 16
+  },
+  "fx_glow_blood": {
+   "frames": 2,
+   "group": "gameplay",
+   "h": 28,
+   "w": 28
+  },
+  "fx_glow_gold": {
+   "frames": 3,
+   "group": "gameplay",
+   "h": 28,
+   "w": 28
+  },
+  "fx_glow_hero": {
+   "frames": 2,
+   "group": "gameplay",
+   "h": 36,
+   "w": 36
+  },
+  "fx_glow_teal": {
+   "frames": 3,
+   "group": "gameplay",
+   "h": 28,
+   "w": 28
+  },
+  "fx_glow_violet": {
+   "frames": 3,
+   "group": "gameplay",
+   "h": 28,
+   "w": 28
+  },
+  "fx_ground_crack": {
+   "frames": 4,
+   "group": "gameplay",
+   "h": 26,
+   "w": 36
+  },
+  "fx_light": {
+   "frames": 2,
+   "group": "gameplay",
+   "h": 26,
+   "w": 56
+  },
+  "fx_root_tip": {
+   "frames": 4,
+   "group": "gameplay",
+   "h": 14,
+   "w": 10
+  },
   "gallows_cage": {
    "frames": 4,
    "group": "arena",

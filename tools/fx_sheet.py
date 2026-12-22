@@ -1,0 +1,80 @@
+#!/usr/bin/env python3
+"""Puts the frames of tests-e2e/fx_shots.cjs together: docs/screenshots/fx_v2/desktop_<moment>.png and phone.png (before |
+after) and fx_v2.gif. Same frames in, same pixels out. Usage: python3 tools/fx_sheet.py <directory with the frames>"""
+import glob
+import os
+import sys
+
+from PIL import Image
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
+from nglib.palette import RGB  # noqa: E402
+
+OUT = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "docs", "screenshots", "fx_v2")
+GAP = 4
+BG = (11, 13, 18)
+CROP = (240, 160)  # the GIF's window round the hero, shown at 2x
+
+
+def side_by_side(rows):
+    w = max(sum(i.width for i in r) + GAP * (len(r) - 1) for r in rows)
+    h = sum(max(i.height for i in r) for r in rows) + GAP * (len(rows) - 1)
+    out = Image.new("RGB", (w, h), BG)
+    y = 0
+    for r in rows:
+        x = 0
+        for i in r:
+            out.paste(i, (x, y))
+            x += i.width + GAP
+        y += max(i.height for i in r) + GAP
+    return out
+
+
+def palette(img, n):
+    """The 22 game colours exactly (an adaptive palette would turn a small red blade brown), then the commonest blends."""
+    cols = [tuple(c) for c in RGB]
+    for _, c in sorted(img.getcolors(1 << 24), key=lambda q: (-q[0], q[1])):
+        if len(cols) >= n:
+            break
+        if min(sum(abs(a - b) for a, b in zip(c, q)) for q in cols) > 9:
+            cols.append(c)
+    pal = Image.new("P", (1, 1))
+    pal.putpalette([v for c in cols + [cols[0]] * (256 - len(cols)) for v in c])
+    return pal
+
+
+def small(img):
+    return img.quantize(palette=palette(img, 256), dither=Image.NONE)
+
+
+def main():
+    src = sys.argv[1]
+    os.makedirs(OUT, exist_ok=True)
+    rd = lambda n: Image.open(os.path.join(src, n)).convert("RGB")  # noqa: E731
+    pairs = {}
+    for n in sorted(os.listdir(src)):
+        kind, *rest = n[:-4].split("-")
+        if kind != "gif":
+            pairs.setdefault(kind, {}).setdefault(rest[0], []).append(rd(n))
+    for name, two in pairs["desktop"].items():
+        small(side_by_side([two])).save(os.path.join(OUT, f"desktop_{name}.png"), optimize=True)
+    phones = list(pairs["phone"].values())
+    small(side_by_side([[i for two in phones[k:k + 2] for i in two] for k in range(0, len(phones), 2)])).save(os.path.join(OUT, "phone.png"), optimize=True)
+    frames = []
+    for n in sorted(glob.glob(os.path.join(src, "gif-*.png"))):
+        x, y = (int(v) for v in os.path.basename(n)[:-4].split("-")[-2:])
+        cw, ch = CROP
+        x0, y0 = max(0, min(480 - cw, x - cw // 2)), max(0, min(270 - ch, y - ch // 2 - 10))
+        frames.append(rd(os.path.basename(n)).crop((x0, y0, x0 + cw, y0 + ch)))
+    pal = palette(side_by_side([frames[i:i + 8] for i in range(0, len(frames), 8)]), 96)
+    out = [f.quantize(palette=pal, dither=Image.NONE).resize((CROP[0] * 2, CROP[1] * 2), Image.NEAREST) for f in frames]
+    out[0].save(os.path.join(OUT, "fx_v2.gif"), save_all=True, append_images=out[1:], duration=60, loop=0, optimize=False, disposal=1)
+    size = sum(os.path.getsize(os.path.join(OUT, f)) for f in os.listdir(OUT))
+    print(f"{len(os.listdir(OUT))} files, {size} bytes in docs/screenshots/fx_v2")
+    if size > 1_500_000:
+        sys.exit("over 1.5 MB")
+
+
+if __name__ == "__main__":
+    main()
