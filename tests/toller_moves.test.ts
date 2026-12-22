@@ -15,6 +15,7 @@ import { ringReturning } from '../src/render/edgeMarkers';
 import { onlyTollerMove } from './boss_tools';
 import { mulberryInputs } from './scripted';
 import { botInput } from './bot';
+import { SkilledBot } from './skilled';
 
 const MOVES = withFeatures('toller', 'bossMoves');
 const M = MOVES.bossMoves.toller;
@@ -96,7 +97,7 @@ describe('the pick follows the field (stage U3c)', () => {
     expect(Object.keys(table(near))).toEqual(['toll', 'pendulum', 'knell', 'chains']);
     const chained = ready();
     chained.state.chain = { serial: 1, kind: 'iron', x: 0, y: 0, r: 16, start: 0, land: 0, bound: true, until: 1e9, left: 0 };
-    expect(table(chained).chains).toBeUndefined();
+    expect(Object.keys(table(chained))).toEqual(['toll', 'pendulum', 'knell']);
     chained.state.chain.kind = 'break';
     expect(Object.keys(table(chained))).toEqual(['toll']);
   });
@@ -110,6 +111,37 @@ describe('the pick follows the field (stage U3c)', () => {
       const t = table(sim);
       expect(['peal' in t, 'echo' in t, 'chains' in t], `dashed ${ago} ticks ago`).toEqual([rings, rings, true]);
     }
+  });
+
+  it('an iron chain broken late (0.5-1 s after it landed) is not followed by a ring that finds the dash on cooldown', { timeout: 60_000 }, () => {
+    let binds = 0;
+    let rings = 0;
+    for (const late of [32, 60])
+      for (let seed = 1; seed <= 16; seed++) {
+        const sim = new Sim(seed * 7919, 'hard', { hero: seed % 2 ? 'knight' : 'wisp', features: withFeatures('bosses', 'bossOrder', 'bossMotion', 'bossMoves'), startWave: 3, firstBoss: 'toller' });
+        const bot = new SkilledBot(seed);
+        const s = sim.state;
+        let bound = 0;
+        let broke = -1;
+        while (s.bossesDefeated === 0 && s.tick < 60 * 120) {
+          s.alive = true;
+          const f = bot.input(sim);
+          const iron = !!s.chain?.bound && s.chain.kind === 'iron';
+          sim.step(iron ? { ...f, buttons: s.tick - bound >= late ? f.buttons | BTN_DASH : f.buttons & ~BTN_DASH } : f);
+          for (const e of s.events) {
+            if (e.type === 'chain_bind') bound = s.tick;
+            if (e.type === 'chain_bind' && e.kind === 'iron') binds++;
+            if (e.type === 'chain_free' && e.how === 'dash') broke = s.hero.dashStart;
+            if (e.type !== 'boss_ring') continue;
+            rings++;
+            const r = s.rings!.find((x) => x.id === e.id)!;
+            const reach = Math.max(0, (Math.hypot(s.hero.x - r.x, s.hero.y - r.y) - r.r - 6) / r.speed);
+            if (s.hero.dashStart === broke) expect(s.tick + reach - broke, `late ${late} seed ${seed} tick ${s.tick}`).toBeGreaterThanOrEqual(sim.params.dashCooldown);
+          }
+        }
+      }
+    expect(binds).toBeGreaterThan(10);
+    expect(rings).toBeGreaterThan(10);
   });
 
   it('without the block the old table is untouched (the pendulum too)', () => {

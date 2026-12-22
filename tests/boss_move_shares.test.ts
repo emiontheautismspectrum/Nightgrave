@@ -1,7 +1,9 @@
 /**
  * How often the new boss moves REALLY start (FEATURES.bossMoves, stage U3c; docs/FEATURES.md): a small guard on the
  * measured shares, with the same report (tools/bot/moves_report.ts: 200 seeds per hero) as the source of the numbers.
- * Here 60 seeds per hero, the skilled bot, revived on a death: the bounds are the targets minus the sampling noise.
+ * Here 60 seeds per hero, the skilled bot, revived on a death: the bounds sit under
+ * the measured numbers by the sampling noise. They are regression floors: the Toller's share (40%) and echo (1 per
+ * fight) targets are missed on purpose, the fight length is the gate.
  */
 import { describe, expect, it } from 'vitest';
 import { withFeatures } from '../src/data/features';
@@ -48,8 +50,8 @@ describe('the new moves are really seen (first encounter, every U3b block on)', 
     expect(m.seen('chains')).toBeGreaterThanOrEqual(0.75);
     expect(m.seen('iron')).toBeGreaterThanOrEqual(0.45);
     expect(m.seen('break')).toBeGreaterThanOrEqual(0.45);
-    expect(m.mean('peal')).toBeGreaterThanOrEqual(0.8); // 1.09
-    expect(m.mean('echo')).toBeGreaterThanOrEqual(0.25); // 0.5: the fight length is the gate (docs/FEATURES.md)
+    expect(m.mean('peal')).toBeGreaterThanOrEqual(0.8); // 200 seeds: 1.15
+    expect(m.mean('echo')).toBeGreaterThanOrEqual(0.25); // 0.45
     for (const k of ['peal', 'echo', 'chains']) expect(m.mean(k)).toBeLessThanOrEqual(4);
     for (const [k, min] of [['toll', 1], ['knell', 1], ['pendulum', 0.75]] as const) expect(m.mean(k)).toBeGreaterThanOrEqual(min); // pendulum 1.3
   });

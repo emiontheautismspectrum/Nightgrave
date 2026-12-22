@@ -287,8 +287,9 @@ after a chain not at all. So the table weighs the moves by the field:
   (5) x;
 - while a ring is out the peal and the echo weigh `busy` x too: no ring right after a ring (without it eight echoes in a
   row made a fight of 92 s);
-- `dashBack`: the peal and the echo are in the table only if the hero's dash will be back when the ring leaves the bell
-  (an iron chain that was just broken spends it, and a ring asks for the dash or a parry).
+- the peal and the echo are in the table only with no chain alive and if the hero's dash will be back when the ring
+  leaves the bell (`dashBack`): an iron chain spends the dash, and a ring asks for the dash or a parry. Checked at the
+  draw: a dash spent while a drawn ring waits for its clear field leaves the parry as the answer.
 
 The nominal weights are therefore NOT shares (measured shares: "How often the new moves really come"). Every start rule
 of a move is unchanged, and it is still one PRNG draw per pick.
@@ -383,6 +384,7 @@ A small guard on these shares: `tests/boss_move_shares.test.ts`.
 | The Toller | 0.64 -> 0.35 (200 seeds: 0.54 -> 0.39) | 58% / 68% -> 69% / 80% (15% -> 14% apart) | 36.1 -> 34.4 s |
 
 The Toller's longest fights: p90 46 s (43.6 s before, 100 seeds), max 61 s (60 s before). Binds survived: 100% -> 99%.
+The Lich's grasp is now 58% of his victims (21% before, 50 seeds); his deaths per fight did not grow.
 
 Simple bots (`tests/bossbots.test.ts`, every block on): Easy 8-10 of 10 for both bots and every boss; Medium 8-10 of
 10, except the parry bot against the Toller (5 of 10, 4 without the U3b blocks: its old toll handling). Rows
@@ -425,7 +427,7 @@ production build the code is dead (`tests/prodbundle.test.ts`).
 
 A forced attack still obeys its start rules; when one refuses it, the normal draw happens for that pick: the last
 segment is never a peal, an echo or a chain; no peal or echo with the hero within 70 px of the bell (stand away from
-it) or while the dash would not be back in time; no second chain while one lives (a parry-break bind allows only
+it) or while the dash would not be back in time; no ring and no second chain while a chain lives (a parry-break bind allows only
 tolls); an iron chain with the dash on cooldown is a toll (do not waste the dash); no pendulum over a toll, one knell at a time, one hedge at a time. A forced peal, echo or
 chain also waits for a clear field as always.
 

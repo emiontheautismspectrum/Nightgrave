@@ -53,8 +53,9 @@ export const tollRinging = (s: SimState, b: Boss | null): boolean =>
 const dashReady = (s: SimState, p: SimParams): boolean => s.tick - s.hero.dashStart >= p.dashCooldown;
 
 /**
- * Will the hero's dash be back when a ring drawn now leaves the bell (its wind-up of `n` beats)? Both answers to a ring
- * must exist: without this, a ring right after an iron chain (broken by the dash) found the dash on cooldown.
+ * Will the hero's dash be back when a ring drawn now leaves the bell (its wind-up of `n` beats)? Without this, a ring
+ * right after an iron chain (broken by the dash) found the dash on cooldown. Asked at the draw only: a dash the hero
+ * spends later, while the ring waits for a clear field, is his own choice (the parry still answers the ring).
  */
 const dashBack = (s: SimState, p: SimParams, n: number): boolean =>
   s.tick + beats(n, Math.max(1, Math.round(p.toller!.beatTicks)), 2) - s.hero.dashStart >= p.dashCooldown;
@@ -63,9 +64,9 @@ const dashBack = (s: SimState, p: SimParams, n: number): boolean =>
 export const breakBound = (s: SimState): boolean => !!(s.chain && s.chain.bound && s.chain.kind === 'break');
 
 /**
- * The Toller's table with the new moves (appended after the old patterns: the old weights and the one PRNG draw of the
- * pick are unchanged). The new moves never take the last segment; the peal and the echo need the hero >= minHeroDist
- * from the bell and his dash back by their launch; the chains need no chain alive. How likely they are follows the
+ * The Toller's table with the new moves (appended after the old patterns: the old weights stay, the pendulum's times `pick`;
+ * still one PRNG draw). The new moves never take the last segment; the peal and the echo need the hero >= minHeroDist
+ * from the bell, his dash back by their launch and, like the chains, no chain alive. How likely they are follows the
  * field (`pick`): `busy` x while a toll rings (the peal and the echo also while a ring is out), else `quiet` x (the
  * pendulum too). While a BREAK bind lasts only the allowed patterns remain. A new
  * move is never STARTED while an earlier hazard is alive (`mustWait`: the Toller waits for a clear field).
@@ -85,8 +86,9 @@ export function tollerMoveTable(s: SimState, p: SimParams, b: Boss, old: [BossPa
   const out = old.map(([k, w]): [BossPattern, number] => [k, k === 'pendulum' && !ringing ? w * quiet : w]);
   if (b.remaining <= 1) return out;
   const d = dist(s.hero.x, s.hero.y, b.x, b.y);
-  if (d >= m.peal.minHeroDist && dashBack(s, p, m.peal.windupBeats)) out.push(['peal', m.peal.weight * ring]);
-  if (d >= m.echo.minHeroDist && dashBack(s, p, m.echo.windupBeats)) out.push(['echo', m.echo.weight * ring]);
+  const rings = !s.chain; // an iron bind asks for the dash: no ring is drawn while the hero still has to break free
+  if (rings && d >= m.peal.minHeroDist && dashBack(s, p, m.peal.windupBeats)) out.push(['peal', m.peal.weight * ring]);
+  if (rings && d >= m.echo.minHeroDist && dashBack(s, p, m.echo.windupBeats)) out.push(['echo', m.echo.weight * ring]);
   if (!s.chain) out.push(['chains', m.chains.weight * f]);
   return out;
 }

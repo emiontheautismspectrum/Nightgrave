@@ -24,9 +24,10 @@ import { SkilledBot } from '../../tests/skilled';
 import { immortalStep } from './immortal';
 
 type Kind = Extract<BossKind, 'toller' | 'lich'>;
-const N = Number(process.argv[2] ?? 200);
-const D = (process.argv[3] ?? 'hard') as Difficulty;
-const KINDS = (process.argv[4] ?? 'toller,lich').split(',') as Kind[];
+const ARGS = process.argv.slice(2).filter((a) => a !== 'check');
+const N = Number(ARGS[0] ?? 200);
+const D = (ARGS[1] ?? 'hard') as Difficulty;
+const KINDS = (ARGS[2] ?? 'toller,lich').split(',') as Kind[];
 const CHECK = process.argv.includes('check');
 const FROM = Number(process.env.NG_FROM ?? 1);
 const HEROES: HeroId[] = ['knight', 'wisp'];
