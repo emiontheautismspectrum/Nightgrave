@@ -96,7 +96,7 @@ export interface RunConfig {
    * variant flags and may force its first boss and that boss's attack. Never set in production builds; such a run has
    * no replay, is never saved, never submitted, never a best, and shows a PREVIEW tag.
    */
-  preview?: { features: Features; firstBoss?: BossKind; forceAttack?: ForceAttack };
+  preview?: { features: Features; firstBoss?: BossKind; forceAttack?: ForceAttack; fx?: boolean };
   isTouch: () => boolean;
   /** Quit to the title screen. */
   quit: (scene: Phaser.Scene) => void;

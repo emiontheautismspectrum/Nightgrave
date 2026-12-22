@@ -28,6 +28,9 @@ describe('production bundle', () => {
       expect(js).not.toMatch(/needs flags=|chain needs attack/);
       expect(js).not.toContain('[dev preview]');
       expect(js).not.toContain('parseDevPreview');
+      // the FX_V2 effects (?fx=2, src/render/fxV2.ts) are dark: neither the parameter nor the layer is in the bundle
+      expect(js).not.toMatch(/get\("fx"\)|get\('fx'\)/);
+      expect(js).not.toContain('fx_v2_layer');
       // no source maps anywhere, no source-map comment in any bundle
       const walk = (d: string): string[] => readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(join(d, e.name)) : [join(d, e.name)]));
       const every = walk(out);
