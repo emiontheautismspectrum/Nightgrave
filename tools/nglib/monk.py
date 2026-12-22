@@ -385,10 +385,10 @@ def parry(view):
             hx, hy = ((16, 14), (17, 13), (17, 13), (16, 14))[i]
             _beads(near, hx, hy, swing=(0, 1, 0, -1)[i], n=3)
             elbow, hand = (((3, 10), (4, 8)), ((2, 8), (3, 5)), ((2, 8), (3, 5)), ((2, 9), (3, 7)))[i]
-            _limb(near, (5, 8 + y), elbow, hand, sleeve=True, palm=((0, 0), (1, 0), (0, -1), (1, -1), (0, -2)) if i in (1, 2) else None)
+            _limb(near, (5, 8 + y), elbow, hand, sleeve=True, palm=((0, 0), (1, 0), (-1, -1), (0, -1), (1, -1), (-1, -2), (1, -2)) if i in (1, 2) else None)
             a = figure(view, legs, (far, near), ph, up=(0, y), cloth=cloth, wisps={"rise": cloth["rise"]}, glow=flare)
             if i in (1, 2):
-                _air(a, {"bone": [(1, 1), (2, 0), (3, 0), (4, 0), (5, 1)] if i == 1 else [(0, 3), (0, 1), (2, 0), (4, 0), (6, 1)]})
+                _air(a, {"bone": [(0, 2), (1, 0), (3, 0), (5, 0), (6, 2)] if i == 1 else [(0, 4), (0, 1), (2, 0), (4, 0), (6, 1)]})
         frames.append(a)
     return frames
 
