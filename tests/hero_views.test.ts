@@ -35,7 +35,7 @@ describe('the table', () => {
     for (const s of SKIN_IDS) {
       const v = HERO_VIEWS[s];
       expect(has(`${s}_idle`), s).toBe(v.available);
-      expect(has(v.shadow) && has(v.dashTrail) && has(v.ghost), s).toBe(true);
+      expect(has(v.shadow) && has(v.dashTrail) && (v.ghost === null || has(v.ghost)), s).toBe(true);
       if (!v.available) continue;
       for (const a of ANIMS) {
         if (!v.anims[a]) continue;
@@ -50,7 +50,7 @@ describe('the table', () => {
   it('the Knight and the Wisp keep the numbers the game had before the table', () => {
     const common = { size: [16, 16], shadow: 'hero_shadow', pipsY: -13, labelY: -18, chevronY: -2, menuScale: { row: 2, page: 3 } };
     expect(HERO_VIEWS.knight).toMatchObject({ ...common, facings: 'dir3', hitPause: 60, dashTrail: 'knight_cloak_trail', dust: true, ghost: 'fx_ghost_knight' });
-    expect(HERO_VIEWS.wisp).toMatchObject({ ...common, facings: 'omni', hitPause: 0, dashTrail: 'dash_trail', dust: false, ghost: 'fx_ghost_wisp' });
+    expect(HERO_VIEWS.wisp).toMatchObject({ ...common, facings: 'omni', hitPause: 0, dashTrail: 'dash_trail', dust: false, ghost: null });
     expect(HERO_VIEWS.knight.anims).toEqual({ idle: 'idle', run: 'run', parry: 'parry', dash: 'dash', death: 'death' });
     expect(HERO_VIEWS.wisp.anims).toEqual({ idle: 'idle', parry: 'pulse', dash: 'dash', death: 'death' });
   });

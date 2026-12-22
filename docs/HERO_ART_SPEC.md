@@ -77,7 +77,7 @@ opaque pixels:
 One exception from before the rule: `knight_death` has 8 px of `blood_dark` (`HERO_LEGACY`). The new Knight removes the row.
 
 Readability (`tools/check_readability.py`): the body of every `<skin>_idle` (all pixels but the `bg0` outline) must have a
-contrast of at least 4.0 against the floor everywhere in the arena, also over his glow and under the blood moon.
+contrast of at least 4.0 against the floor everywhere in the arena, also over his glow.
 
 ## Atlas room
 

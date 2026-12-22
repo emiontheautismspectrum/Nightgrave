@@ -7,11 +7,11 @@
  * sprites are created once, particles live in typed arrays, one Graphics object draws the small pixels.
  */
 import type Phaser from 'phaser';
-import { RUNES } from '../data/arena';
 import { isDashing } from '../sim/sim';
 import type { SimParams } from '../sim/params';
 import type { SimEvent, SimState } from '../sim/state';
 import type { LabelBounds } from './multFeedback';
+import { RUNES } from '../data/arena';
 import { heroDef } from '../data/heroes';
 import { ARENA_PROPS, ATLAS, frame, type SpriteName } from './assets';
 import { bossLook, useNewBossArt } from './bossArt';
@@ -54,9 +54,6 @@ export class FxView {
   /** The pickup's own cues, at the pickup's depth (masked by the keep-out grid and the hero's box). */
   private readonly top: Phaser.GameObjects.Graphics;
   private readonly edge: Phaser.GameObjects.Graphics;
-  /** The blood-moon tint: one flat rectangle on the ground (below every telegraph, threat and prop) and its strength. */
-  private readonly moon: Phaser.GameObjects.Graphics;
-  private moonK = 0;
   private readonly pickGlow: Img;
   private readonly glows: Img[] = [];
   private readonly heroGlow: Img;
@@ -99,8 +96,6 @@ export class FxView {
     const img = (name: SpriteName, depth: number, x = 0, y = 0): Img => scene.add.image(x, y, ATLAS, frame(name)).setDepth(depth).setVisible(false);
     this.g = scene.add.graphics().setDepth(FX_DEPTH.parts).setName('fx_v2_layer');
     this.edge = scene.add.graphics().setDepth(FX_DEPTH.edge);
-    this.moon = scene.add.graphics().setDepth(FX_DEPTH.moon).setVisible(false);
-    this.moon.fillStyle(FX_COL.bloodDark, 1).fillRect(-64, -64, 608, 398);
     this.top = scene.add.graphics().setDepth(PICKUP_DEPTH - 0.1);
     this.pickGlow = img('fx_glow_gold', PICKUP_DEPTH - 0.05);
     this.heroGlow = img('fx_glow_hero', FX_DEPTH.hero);
@@ -137,7 +132,6 @@ export class FxView {
     this.marks = new MarkerMemory();
     this.now = 0;
     this.rest = 0;
-    this.moonK = 0;
     this.windSeen = -1;
     this.waveAt = -1;
     this.cueTick = -1;
@@ -156,22 +150,22 @@ export class FxView {
     const h = st.hero;
     switch (e.type) {
       case 'parry_hit':
-        this.answer(st, e.x, e.y);
         if (m.parry !== 'off') this.parry(h.x, h.y - 2, e.x, e.y, e.perfect, m.parry === 'full');
         break;
       case 'parry_start':
         this.waveAt = -1;
         break;
       case 'trail_kill':
-        if (m.parry !== 'off') this.sparks(e.x, e.y, m.parry === 'full' ? 4 : 2, FX_COL.ember, FX_COL.amber, 1.4);
+        if (m.parry !== 'off') this.sparks(e.x, e.y, m.parry === 'full' ? 4 : 2, FX_COL.gold, FX_COL.amber, 0.95);
         break;
       case 'guard_break':
         if (m.parry === 'off') break;
-        this.sparks(e.x, e.y, m.parry === 'full' ? 10 : 4, FX_COL.bone, FX_COL.amber, 1.9);
-        if (m.parry === 'full') this.ring(h.x, h.y - 2, 9, 24, 16, FX_COL.bone);
+        this.sparks(e.x, e.y, m.parry === 'full' ? 10 : 4, FX_COL.bone, FX_COL.amber, 1.2);
+        if (m.parry === 'full') this.ring(h.x, h.y - 2, 8, 16, 16, FX_COL.bone);
         break;
       case 'dash_start':
-        this.dash = { x: h.x, y: h.y, at: this.now, end: -1, flip: e.dirX < 0 };
+        // (never for a hero with a burning trail, whatever his skin, nor for the skin of one: that dash is the game's own)
+        if (heroDef(st.heroId).ability.kind !== 'trail' && this.host.hero().ghost) this.dash = { x: h.x, y: h.y, at: this.now, end: -1, flip: e.dirX < 0 };
         break;
       case 'death':
         if (m.death !== 'off') this.dissolve(e.x, e.y, m.death === 'full' ? 34 : 10);
@@ -214,13 +208,13 @@ export class FxView {
 
   /** A successful parry: sparks where the projectile died and one shockwave per pulse from the hero (PERFECT: two, wider). */
   private parry(hx: number, hy: number, x: number, y: number, perfect: boolean, full: boolean): void {
-    this.sparks(x, y, full ? (perfect ? 12 : 6) : 3, FX_COL.gold, FX_COL.amber, perfect ? 2.4 : 1.7);
+    this.sparks(x, y, full ? (perfect ? 10 : 6) : 3, FX_COL.gold, FX_COL.amber, perfect ? 1.6 : 1.15);
     if (!full) return;
-    if (this.waveAt < 0) this.ring(hx, hy, 12, 30, 16, FX_COL.amber);
+    if (this.waveAt < 0) this.ring(hx, hy, 9, 20, 16, FX_COL.amber);
     this.waveAt = this.now;
     if (perfect) {
-      this.ring(hx, hy, 12, 46, 22, FX_COL.gold);
-      this.ring(hx, hy, 10, 38, 22, FX_COL.amber, 2, 5);
+      this.ring(hx, hy, 9, 31, 22, FX_COL.gold);
+      this.ring(hx, hy, 8, 25, 22, FX_COL.amber, 2, 5);
     }
   }
 
@@ -229,19 +223,19 @@ export class FxView {
     const [w, h] = this.host.hero().size;
     for (let i = 0; i < n; i++) {
       const c = this.dice.next();
-      this.parts.add(x + this.dice.span(2 - w / 2, w / 2 - 2), y + this.dice.span(FEET_Y + 2 - h, FEET_Y), this.dice.span(-0.5, 0.5), this.dice.span(-1.9, -0.4), this.dice.span(30, 95),
-        c < 0.4 ? FX_COL.ember : c < 0.75 ? FX_COL.amber : FX_COL.dry, i % 4 === 0 ? 2 : 1, P_FADE);
+      this.parts.add(x + this.dice.span(2 - w / 2, w / 2 - 2), y + this.dice.span(FEET_Y + 2 - h, FEET_Y), this.dice.span(-0.33, 0.33), this.dice.span(-1.25, -0.27), this.dice.span(30, 95),
+        c < 0.25 ? FX_COL.gold : c < 0.75 ? FX_COL.amber : FX_COL.dry, i % 4 === 0 ? 2 : 1, P_FADE);
     }
   }
 
   /** A boss arrives (pale dust rings from its feet) or falls (gold and bone burst). */
   private flourish(x: number, y: number, fell: boolean, full: boolean): void {
-    if (fell) this.sparks(x, y, full ? 40 : 10, FX_COL.gold, FX_COL.bone, 3.4);
-    else this.sparks(x, y, full ? 22 : 8, FX_COL.moon, FX_COL.stone, 2.4);
+    if (fell) this.sparks(x, y, full ? 28 : 10, FX_COL.gold, FX_COL.bone, 2.3);
+    else this.sparks(x, y, full ? 16 : 8, FX_COL.moon, FX_COL.stone, 1.6);
     if (!full) return;
     const [a, b] = fell ? [FX_COL.gold, FX_COL.amber] : [FX_COL.moon, FX_COL.stone];
-    this.ring(x, y, 14, 96, 44, a, 2); // (always dotted: a closed ring is the Toller's attack)
-    this.ring(x, y, 14, 74, 44, b, 3, 9);
+    this.ring(x, y, 14, 64, 44, a, 2); // (always dotted: a closed ring is the Toller's attack)
+    this.ring(x, y, 14, 49, 44, b, 3, 9);
   }
 
   // ---------------------------------------------------------------- the new bosses' moves
@@ -259,8 +253,13 @@ export class FxView {
         for (let i = 0; i < 14; i++) {
           const a = (2 * Math.PI * i) / 14;
           const [cx, cy] = [Math.cos(a), Math.sin(a)];
-          this.parts.add(this.bossX + cx * 18, this.bossY - 8 + cy * 26, cx * 0.7, cy * 0.5 - 0.3, this.dice.span(20, 34), i & 1 ? FX_COL.moon : FX_COL.bone, 1, P_FADE);
-          this.parts.add(e.x + cx * 40, e.y - 6 + cy * 44, -cx * 1.1, -cy * 1.1, 24, i & 1 ? FX_COL.moon : FX_COL.bone);
+          this.parts.add(this.bossX + cx * 12, this.bossY - 8 + cy * 17, cx * 0.47, cy * 0.33 - 0.2, this.dice.span(20, 34), i & 1 ? FX_COL.moon : FX_COL.bone, 1, P_FADE);
+        }
+        // (they close in from his two sides: his body hides whatever flies over it)
+        for (let i = 0; i < 10; i++) {
+          const s = i & 1 ? 1 : -1;
+          const dy = (i >> 1) * 6 - 12;
+          this.parts.add(e.x + s * (36 - (dy * dy) / 48), e.y - 6 + dy, -s * 0.42, 0, 24, i % 4 < 2 ? FX_COL.moon : FX_COL.bone);
         }
         break;
       }
@@ -272,15 +271,15 @@ export class FxView {
       case 'ring_cut':
         this.cutAt = this.now;
         this.cutId = e.id;
-        if (full) this.sparks(e.x, e.y, 12, FX_COL.gold, FX_COL.bone, 2.2);
+        if (full) this.sparks(e.x, e.y, 10, FX_COL.gold, FX_COL.bone, 1.45);
         break;
       case 'chain_bind': {
         // the chain closes: rings tighten round the hero (IRON grey, PARRY-BREAK violet)
         const [a, c] = e.kind === 'iron' ? [FX_COL.moon, FX_COL.stone] : [FX_COL.violet, FX_COL.violetDark];
         this.chainKind = e.kind;
         if (full) {
-          this.ring(h.x, h.y - 3, 34, 12, 14, a);
-          this.ring(h.x, h.y - 3, 40, 13, 20, c, 1, 3);
+          this.ring(h.x, h.y - 3, 24, 12, 14, a);
+          this.ring(h.x, h.y - 3, 28, 13, 20, c, 1, 3);
         } else this.ring(h.x, h.y - 3, 13, 13, 24, a, 2);
         break;
       }
@@ -289,8 +288,8 @@ export class FxView {
         const [a, c] = this.chainKind === 'iron' ? [FX_COL.moon, FX_COL.bone] : [FX_COL.gold, FX_COL.bone];
         for (const r of this.rings) if (r.col === FX_COL.violet || r.col === FX_COL.violetDark) r.at = -1; // a bind still closing
         // the links fly apart; a chain that merely ran out just drops
-        if (full) this.sparks(h.x, h.y - 3, e.how === 'time' ? 6 : 16, a, c, e.how === 'time' ? 1 : 2.6);
-        if (e.how !== 'time') this.ring(h.x, h.y - 3, full ? 9 : 14, full ? 30 : 14, 18, a, full ? 1 : 2);
+        if (full) this.sparks(h.x, h.y - 3, e.how === 'time' ? 6 : 12, a, c, e.how === 'time' ? 0.7 : 1.7);
+        if (e.how !== 'time') this.ring(h.x, h.y - 3, full ? 9 : 14, full ? 20 : 14, 18, a, full ? 1 : 2);
         break;
       }
       case 'boss_grasp':
@@ -333,16 +332,16 @@ export class FxView {
           }
           if (full && fresh && t % 2 === 0) {
             const s = this.dice.next() < 0.5 ? -1 : 1;
-            this.parts.add(b.x + s * this.dice.span(20, 34), b.y + 40, s * this.dice.span(0.2, 0.9), this.dice.span(-1.5, -0.7), 34, this.dice.next() < 0.5 ? FX_COL.dry : FX_COL.stone, 1 + (t & 2) / 2, P_FALL);
+            this.parts.add(b.x + s * this.dice.span(18, 28), b.y + 40, s * this.dice.span(0.13, 0.6), this.dice.span(-1.2, -0.55), 34, this.dice.next() < 0.5 ? FX_COL.dry : FX_COL.stone, 1 + (t & 2) / 2, P_FALL);
           }
         }
       }
       if (b.kind === 'lich' && a && b.deathTick < 0) {
         if (a.pattern === 'soulfire' && t >= a.windStart && t <= a.fire && full && fresh && t % 2 === 0) {
-          // embers of the violet fire are drawn in from all sides (they stop short of its own flames)
-          const q = this.dice.span(0, Math.PI * 2);
-          const [cx, cy] = [Math.cos(q), Math.sin(q)];
-          this.parts.add(b.x + cx * 52, b.y - 15 + cy * 46, -cx * 1.3, -cy * 1.15, 22, t & 2 ? FX_COL.violet : FX_COL.violetDark);
+          // embers of the violet fire are drawn in from both sides and from above (they stop short of its own flames)
+          const side = Math.floor(this.dice.next() * 3) - 1;
+          const off = this.dice.span(-15, 15);
+          this.parts.add(b.x + (side ? side * 37 : off), b.y - 15 + (side ? off : -37), -side * 0.65, side ? 0 : 0.65, 22, t & 2 ? FX_COL.violet : FX_COL.violetDark);
         }
         if (a.pattern === 'grasp' && t >= a.windStart && t <= a.fire) for (const [x, y] of a.points) cracks = this.crack(cracks, x, y, Math.min(2, Math.floor(((t - a.windStart) / Math.max(1, a.fire - a.windStart)) * 3)));
       }
@@ -370,14 +369,14 @@ export class FxView {
     const step = m.cue === 'full' ? (age < 10 ? 2 : age < 20 ? 4 : 7) : 4;
     g.fillStyle(FX_COL.bone, 1);
     for (let l = 0; l < this.frameLines; l++) {
-      const d = 1 + l * 4;
-      for (let x = x0 + d; x < x1 - d; x += 2 * step) {
-        this.px(g, x, y0 + d, 2);
-        this.px(g, x, y1 - d - 2, 2);
+      const d = 1 + l * 3;
+      for (let x = x0 + d; x < x1 - d; x += step) {
+        this.px(g, x, y0 + d);
+        this.px(g, x, y1 - d - 1);
       }
-      for (let y = y0 + d; y < y1 - d; y += 2 * step) {
-        this.px(g, x0 + d, y, 2);
-        this.px(g, x1 - d - 2, y, 2);
+      for (let y = y0 + d; y < y1 - d; y += step) {
+        this.px(g, x0 + d, y);
+        this.px(g, x1 - d - 1, y);
       }
     }
   }
@@ -396,7 +395,7 @@ export class FxView {
       if (half <= post) continue;
       for (const s of [-1, 1]) {
         const a = mid + s * (half - post);
-        for (let d = -5; d <= 5; d++) {
+        for (let d = -3; d <= 3; d++) {
           const x = Math.round(ring.x + Math.cos(a) * (ring.r + d));
           const y = Math.round(ring.y + Math.sin(a) * (ring.r + d));
           if (projectileNear(st, x, y, 12)) continue;
@@ -411,19 +410,20 @@ export class FxView {
 
   /** The pickup's cue: appearing (a ring closes, motes fall in) or taken (motes fly out; the gold ring is the game's). */
   private cue(x: number, y: number, col: number, appear: boolean, full: boolean): void {
+    if (RUNES.some((r) => Math.hypot(r.x - x, r.y - y) < FX.runeClear)) return; // (a circle there reads as a rune burst)
     const n = full ? (appear ? 8 : 14) : 5;
     for (let i = 0; i < n; i++) {
       const a = (2 * Math.PI * (i + 0.5 * this.dice.next())) / n;
-      const v = full ? this.dice.span(0.9, 1.5) : 0.5;
+      const v = full ? this.dice.span(0.6, 1) : 0.33;
       const [cx, cy] = [Math.cos(a), Math.sin(a)];
-      if (appear) this.parts.add(x + cx * 18, y + cy * 18, -cx * v, -cy * v, 16, col, 1, P_TOP);
-      else this.parts.add(x + cx * 7, y + cy * 7, cx * v, cy * v, this.dice.span(18, 30), col, full && i % 3 === 0 ? 2 : 1, P_TOP | P_FADE);
+      if (appear) this.parts.add(x + cx * 14, y + cy * 14, -cx * v, -cy * v, 16, col, 1, P_TOP);
+      else this.parts.add(x + cx * 6, y + cy * 6, cx * v, cy * v, this.dice.span(18, 30), col, full && i % 3 === 0 ? 2 : 1, P_TOP | P_FADE);
     }
     if (!full) return;
     if (appear) {
-      this.ring(x, y, 22, 9, 26, col, 2, 0, true);
-      this.ring(x, y, 9, 14, 16, col, 3, 26, true);
-    } else if (col === FX_COL.teal) this.ring(x, y, 9, 24, 20, col, 1, 0, true);
+      this.ring(x, y, 15, 8, 26, col, 2, 0, true);
+      this.ring(x, y, 8, 11, 16, col, 3, 26, true);
+    } else if (col === FX_COL.teal) this.ring(x, y, 8, 16, 20, col, 1, 0, true);
   }
 
   // ---------------------------------------------------------------- popups
@@ -493,15 +493,13 @@ export class FxView {
     const d = this.dash;
     if (d && d.end < 0) {
       if (!isDashing(st, p)) d.end = this.now;
-      if (m.dash === 'full' ? (this.now - d.at) % 3 === 1 : m.dash === 'quiet' && this.now - d.at === 1) {
+      if (m.dash === 'full' ? this.now - d.at > 3 && (this.now - d.at) % 3 === 1 : m.dash === 'quiet' && this.now - d.at === 1) {
         const g = this.ghosts[this.ghostNext++ % this.ghosts.length]!;
         g.at = this.now;
-        g.img.setFrame(GHOSTS[this.host.hero().ghost][0]!);
+        g.img.setFrame(GHOST[0]!);
         g.img.setPosition(Math.round(st.hero.x), Math.round(st.hero.y) + FEET_Y - g.img.height / 2).setFlipX(d.flip);
       }
     }
-    const up = st.boss && st.boss.deathTick < 0 ? 1 : -1;
-    this.moonK = Math.max(0, Math.min(1, this.moonK + up / FX.moonFadeTicks));
     if (m.motes !== 'off' && this.now % (m.motes === 'full' ? 9 : 18) === 0) this.mote();
     if (m.edge !== 'off') {
       const a = st.boss?.attack;
@@ -543,23 +541,6 @@ export class FxView {
     if (r) Object.assign(r, { at: this.now + delay, ticks, x, y, r0, r1, col, step, top });
   }
 
-  /** The nearest resting rune stone answers a parry: a warm ring spreads from it (never one that is a telegraph). */
-  private answer(st: SimState, x: number, y: number): void {
-    const m = this.modes.rune;
-    if (m === 'off') return;
-    let best = -1;
-    let d: number = FX.runeReach;
-    RUNES.forEach((r, i) => {
-      const q = Math.hypot(r.x - x, r.y - y);
-      if (q < d && !st.telegraphs.some((t) => t.rune === i)) [best, d] = [i, q];
-    });
-    if (best < 0) return;
-    const r = RUNES[best]!;
-    if (m === 'quiet') return this.ring(r.x, r.y, 8, 8, 26, FX_COL.dry, 2);
-    this.ring(r.x, r.y, 7, 13, 26, FX_COL.amber, 3);
-    this.ring(r.x, r.y, 7, 9, 34, FX_COL.dry, 2);
-  }
-
   // ---------------------------------------------------------------- drawing
 
   draw(st: SimState, p: SimParams): void {
@@ -573,8 +554,6 @@ export class FxView {
     this.drawPickup(st, m);
     this.drawGround(st, m);
     this.drawGlows(st, m);
-    this.moon.setVisible(m.moon !== 'off' && this.moonK > 0);
-    if (this.moon.visible) this.moon.setAlpha(FX.moonAlpha * this.moonK * (m.moon === 'full' ? 1 : 0.5));
     this.drawEdge(m);
     this.drawCues(st, p, m);
     this.drawDash(st, m);
@@ -662,18 +641,17 @@ export class FxView {
     return false;
   }
 
-  /** Afterimages on the floor along the dash, and (not for a hero with a burning trail) a thinning pale streak. */
+  /** Afterimages on the floor along the dash and a thinning pale streak (`dash` is set only for a hero who has them). */
   private drawDash(st: SimState, m: FxModes): void {
-    const names = GHOSTS[this.host.hero().ghost];
     for (const g of this.ghosts) {
       const age = this.now - g.at;
       const on = m.dash !== 'off' && age < GHOST_TICKS;
       g.img.setVisible(on);
-      if (on) g.img.setFrame(names[age < GHOST_TICKS / 2 ? 0 : 1]!);
+      if (on) g.img.setFrame(GHOST[age < GHOST_TICKS / 2 ? 0 : 1]!);
     }
     const d = this.dash;
     if (d && d.end < 0 && !st.alive) d.end = this.now; // (he died in the dash: the sim's ticks, which end it, have stopped)
-    if (!d || m.dash !== 'full' || heroDef(st.heroId).ability.kind === 'trail') return;
+    if (!d || m.dash !== 'full') return;
     const age = d.end < 0 ? 0 : this.now - d.end;
     if (age >= 10) return void (this.dash = null);
     const h = st.hero;
@@ -684,7 +662,7 @@ export class FxView {
     const gap = 2 + (age >> 1);
     for (let k = -1; k <= 1; k++) {
       this.g.fillStyle(k === 0 ? FX_COL.bone : FX_COL.moon, 1);
-      for (let s = age * 3 + (k & 1) * 5; s < len - 6; s += gap) this.px(this.g, Math.round(d.x + ux * s - uy * k * 4), Math.round(d.y + uy * s + ux * k * 4));
+      for (let s = len / 3 + age * 2 + (k & 1) * 4; s < len - 6; s += gap) this.px(this.g, Math.round(d.x + ux * s - uy * k * 3), Math.round(d.y + uy * s + ux * k * 3));
     }
   }
   private tipX = 0;
@@ -699,7 +677,7 @@ export class FxView {
     const { x0, y0, x1, y1 } = this.host.view();
     g.fillStyle(FX_COL.bg0, k);
     for (let i = 4; i >= 1; i--) {
-      const d = (FX.edge.depthPx * i) / 4;
+      const d = Math.round((FX.edge.depthPx * i) / 4);
       g.fillRect(x0, y0, x1 - x0, d).fillRect(x0, y1 - d, x1 - x0, d).fillRect(x0, y0 + d, d, y1 - y0 - 2 * d).fillRect(x1 - d, y0 + d, d, y1 - y0 - 2 * d);
     }
   }
@@ -779,13 +757,12 @@ export class FxView {
 }
 
 const TIP = [0, 1, 2, 3].map((i) => frame('fx_root_tip', i));
-/** Three stages under a live hand, then the scar it leaves (no red: it is harmless). */
+/** Three stages under a live hand, then the scar it leaves (all stone: the red of the hand is its own crack ring). */
 const FISSURE = [0, 1, 2, 3].map((i) => frame('fx_ground_crack', i));
 /** The root tips round the Thorn Mother's hem [dx, dy]. */
-const TIPS: readonly (readonly [number, number])[] = [[-32, 0], [-24, 8], [-13, 12], [13, 12], [24, 8], [32, 0]];
+const TIPS: readonly (readonly [number, number])[] = [[-26, 0], [-19, 6], [-10, 9], [10, 9], [19, 6], [26, 0]];
 const GHOST_TICKS = 16;
-const ghost = (n: HeroView['ghost']): string[] => [frame(n, 0), frame(n, 1)];
-const GHOSTS: Record<HeroView['ghost'], string[]> = { fx_ghost_knight: ghost('fx_ghost_knight'), fx_ghost_wisp: ghost('fx_ghost_wisp') };
+const GHOST = [0, 1].map((i) => frame('fx_ghost_knight', i));
 const GLOW_VIOLET = [0, 1, 2].map((i) => frame('fx_glow_violet', i));
 const GLOW_RED = [0, 1].map((i) => frame('fx_glow_blood', i));
 const GLOW_TEAL = [0, 1, 2].map((i) => frame('fx_glow_teal', i));

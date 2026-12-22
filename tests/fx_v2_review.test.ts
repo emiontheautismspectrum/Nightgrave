@@ -25,7 +25,7 @@ const projectile = (st: SimState, o: Partial<Projectile>): Projectile => ({
   expires: -1, fadeEnd: -1, boss: 0, armor: 0, crackedBy: -1, safeUntil: -1, ...o,
 });
 const layer = (s: Scene): FakeObject[] => s.drawList().filter((o) => (o.depth >= 2 && o.depth < 3) || Math.abs(o.depth - 996.9) < 1e-3);
-const cmds = (s: Scene): readonly (readonly unknown[])[] => layer(s).filter((o) => o.type === 'Graphics' && Math.abs(o.depth - 2.3) > 1e-3).flatMap((o) => o.cmds as unknown[][]);
+const cmds = (s: Scene): readonly (readonly unknown[])[] => layer(s).filter((o) => o.type === 'Graphics').flatMap((o) => o.cmds as unknown[][]);
 const rects = (s: Scene): number => cmds(s).filter((c) => c[0] === 'fillRect').length;
 
 /** Play until `when`, then put a blade on the hero every tick until he dies. */
@@ -163,7 +163,7 @@ it('one shockwave per pulse, however many ticks its kills are spread over', asyn
   const waves = new Map<number, number>();
   const ring = fx.ring.bind(fx);
   fx.ring = (...a) => {
-    if (a[2] === 12 && a[3] === 30) {
+    if (a[2] === 9 && a[3] === 20) {
       const p = run.scene.sim.state.hero.parryStart;
       waves.set(p, (waves.get(p) ?? 0) + 1);
     }

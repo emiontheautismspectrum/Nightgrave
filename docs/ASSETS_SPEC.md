@@ -253,25 +253,35 @@ atlas so that no older frame moves (`ATLAS_FILL`), at most 6% of 512 x 1024 (the
 
 | Sprite | Size, frames | Colours | Use |
 | --- | --- | --- | --- |
-| `fx_glow_violet` | 28x28, 3 (small, large, wraith) | violet_dark | under violet projectiles |
-| `fx_glow_blood` | 28x28, 2 (flicker) | blood_dark | under blades |
+| `fx_glow_violet` | 28x28, 3 (small, large, wraith) | violet_dark | under violet projectiles: 12 / 16 / 20 dots within 7.5 / 8.6 / 9.6 px |
+| `fx_glow_blood` | 28x28, 2 (flicker) | blood_dark | under blades: 16 / 12 dots within 8.6 / 8.3 px |
 | `fx_glow_hero` | 36x36, 2 | earth, dry | under the hero |
 | `fx_glow_teal`, `fx_glow_gold` | 28x28, 3 (pulse) | teal / amber, gold | under the pickup |
 | `fx_light` | 56x26, 2 (flicker) | earth, dry | pools of light at the lamps |
 | `fx_fog` | 96x16, 2 | fog | ground fog banks |
 | `fx_crack`, `fx_dust` | 14x8x4, 10x6x3 | ground tones | ground details |
-| `fx_ghost_knight`, `fx_ghost_wisp` | 16x16, 2 | hero tones | dash afterimages |
+| `fx_ghost_knight` | 16x16, 2 | moon, bone | the Knight's dash afterimages (the Wisp's dash is the game's own: no layer effect) |
 | `fx_root_tip` | 10x14, 4 | root tones | the Thorn Mother's sink and emerge |
-| `fx_ground_crack` | 36x26, 4 | blood_dark, bg0; the last frame stone_dark | the grasp: 3 stages under a live hand, then a red-free scar |
+| `fx_ground_crack` | 36x26, 4 | bg0, stone_dark | the grasp: 3 stages under a live hand, then a scar (the red is the hand's own `grasp_crack`) |
 
-- Colours: violet and red only in the glow of a threat of that colour, a boss move and the PARRY-BREAK chain while it exists
+- Colours: red means "unparryable" and nothing else: the only red of the layer is the glow under a blade (no tint, no red ring,
+  crack or particle, no ember orange). Violet only in the glow of a violet threat, a violet boss move and the PARRY-BREAK chain while it exists
   (its burst is gold and bone); teal only for Slow Time; the exact table per sprite is `FX_COLORS` in `tools/validate_palette.py`.
-- A glow leaves the first pixels round the silhouette free, never overlaps another glow or a lamp's pool, and yields to a
-  threat beside the pickup: overlapping glows cost contrast (found by the pixel audit).
+- The rune stones belong to the rune bursts: no effect is centred on one (a circle there reads as a telegraph). Rings of
+  the layer are centred on the hero (wherever he stands), the pickup or the boss; a pickup within 12 px of a rune has no cue,
+  only its glow.
+- A threat's glow is a few dots close round its sprite, the same in all four quarters, at most 2 of 16 pixels in any 4x4 cell
+  (stage U5c: half the area, under half the dots, two thirds of the densest cell at most; the first ones overloaded a full screen). It leaves the first pixels round the
+  silhouette free, shares no pixel with another glow (`FX.glowGap`: 18 px on one axis, two reaches), never lies over a lamp's
+  pool, and the pickup's glow yields to a threat beside it: overlapping glows cost contrast (found by the pixel audit).
 - Order: everything lies below the ground telegraphs (depth < 3). Only the pickup, its cues, the peal frame and the cut
   posts lie higher (997); a threat or the hero near a raised pickup is raised above it. Bright pixels drawn in code skip a
   keep-out grid round every threat and telegraph (`KeepOut`).
-- Alpha: only the fog banks (0.5 at most), the edge pulse and the blood-moon tint (0.1); everything else is opaque pixels.
+- Sizes (stage U5c, a third smaller than the first version): parry ring 20 px, PERFECT 31 and 25, guard break 16, boss intro and
+  death 64 and 49, pickup 15 in / 16 out, chain 28 in / 20 out, edge pulse 14 px deep; sparks and embers fly 60 to 70% as far.
+  `tests/fx_v2_polish.test.ts` measures the reach of each on the real layer; `tests-e2e/fx_polish_shots.cjs` makes the
+  before | after sheets `polish_*.png`.
+- Alpha: only the fog banks (0.5 at most) and the edge pulse; everything else is opaque pixels.
 - Edge markers of the phone view (stage U5b, `src/render/markerView.ts`): markers of one colour within 14 px along an edge
   become one (never violet with red or bone; a wall's gap always stands alone), at the most urgent one and as big as it, with
   one pip for two and two pips for more. Over 3 on an edge or 5 in all the least urgent folds into a neighbour of its colour

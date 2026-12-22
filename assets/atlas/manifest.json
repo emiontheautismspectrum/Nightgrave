@@ -618,12 +618,6 @@
    "h": 16,
    "w": 16
   },
-  "fx_ghost_wisp": {
-   "frames": 2,
-   "group": "gameplay",
-   "h": 16,
-   "w": 16
-  },
   "fx_glow_blood": {
    "frames": 2,
    "group": "gameplay",

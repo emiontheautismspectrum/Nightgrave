@@ -7,12 +7,12 @@
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
-import { inflateSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 import manifest from '../assets/atlas/manifest.json';
 import atlas from '../assets/atlas/nightgrave.json';
 import { HERO_IDS } from '../src/data/heroes';
 import { HERO_VIEWS, poseKeys, resolveKey } from '../src/render/heroViews';
+import { decode } from './png';
 
 const SPRITES = manifest.sprites as Record<string, { w: number; h: number; frames: number; group: string }>;
 const FRAMES = atlas.frames as Record<string, { frame: { x: number; y: number; w: number; h: number }; trimmed: boolean; sourceSize: { w: number; h: number } }>;
@@ -23,29 +23,6 @@ const EXPECTED: Record<string, [number, number, number]> = {
   mage_death: [16, 24, 8], mage_ward: [24, 24, 4], mage_blink_flash: [16, 16, 3],
 };
 
-/** The decoded pixels of a PNG as tools/gen_assets.py writes it: 8 bit RGBA, not interlaced. */
-function decode(path: string): { w: number; h: number; px: Buffer } {
-  const b = readFileSync(path);
-  const [w, h] = [b.readUInt32BE(16), b.readUInt32BE(20)];
-  expect([...b.subarray(24, 29)], path).toEqual([8, 6, 0, 0, 0]);
-  const idat: Buffer[] = [];
-  for (let at = 8; at < b.length; at += b.readUInt32BE(at) + 12) if (b.toString('latin1', at + 4, at + 8) === 'IDAT') idat.push(b.subarray(at + 8, at + 8 + b.readUInt32BE(at)));
-  const raw = inflateSync(Buffer.concat(idat));
-  const row = w * 4;
-  const px = Buffer.alloc(row * h);
-  for (let y = 0; y < h; y++) {
-    const type = raw[y * (row + 1)]!;
-    for (let i = 0; i < row; i++) {
-      const a = i >= 4 ? px[y * row + i - 4]! : 0;
-      const up = y ? px[(y - 1) * row + i]! : 0;
-      const c = i >= 4 && y ? px[(y - 1) * row + i - 4]! : 0;
-      const [pa, pb, pc] = [Math.abs(up - c), Math.abs(a - c), Math.abs(a + up - 2 * c)];
-      const pred = [0, a, up, (a + up) >> 1, pa <= pb && pa <= pc ? a : pb <= pc ? up : c][type]!;
-      px[y * row + i] = raw[y * (row + 1) + 1 + i]! + pred;
-    }
-  }
-  return { w, h, px };
-}
 const sheet = decode('assets/atlas/nightgrave.png');
 /** One frame as the atlas holds it: '' = transparent, else its colour, row by row. */
 function pixels(name: string): string[][] {

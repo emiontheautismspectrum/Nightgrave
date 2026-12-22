@@ -161,7 +161,7 @@ describe('cues of the new boss moves (flagged runs)', () => {
     expect(tips).toBeGreaterThan(20);
   });
 
-  it('the Toller: a pale frame at the peal, posts at a cut; the Lich King: fissures under the hands, a scar without red after them', async () => {
+  it('the Toller: a pale frame at the peal, posts at a cut; the Lich King: fissures under the hands, a scar after them', async () => {
     let frames = 0;
     let posts = 0;
     const top = (s: Scene): FakeObject => s.drawList().find((o) => o.type === 'Graphics' && Math.abs(o.depth - 996.9) < 0.001)!;
@@ -180,7 +180,7 @@ describe('cues of the new boss moves (flagged runs)', () => {
         if (/^fx_ground_crack_[012]/.test(k)) live++;
         if (k.startsWith('fx_ground_crack_3')) scars++;
       }
-      if (keys(s).some((k) => /^fx_ground_crack_[012]/.test(k))) expect(keys(s).some((k) => k.startsWith('grasp_crack'))).toBe(true); // red only with a live hand
+      if (keys(s).some((k) => /^fx_ground_crack_[012]/.test(k))) expect(keys(s).some((k) => k.startsWith('grasp_crack'))).toBe(true); // (only with a live hand)
     });
     expect(live).toBeGreaterThan(20);
     expect(scars).toBeGreaterThan(20);
@@ -208,17 +208,17 @@ describe('guarantees of the layer', () => {
         for (const o of s.drawList()) {
           const fx = o.frame.startsWith('fx_');
           if (fx && !/^fx_glow_(teal|gold)/.test(o.frame)) expect(isFx(o), o.frame).toBe(true);
-          // alpha: fog, the vignette pulse and the blood-moon tint; sprites and particles are opaque pixels
+          // alpha: fog and the vignette pulse; sprites and particles are opaque pixels
           if (fx && o.frame.startsWith('fx_fog')) expect(o.alpha).toBeLessThanOrEqual(FX.fog.alpha);
           else if (fx) expect(o.alpha, o.frame).toBe(1);
           if (!isFx(o) || o.type !== 'Graphics') continue;
-          if (Math.abs(o.depth - FX_DEPTH.moon) < 1e-9) expect(o.alpha).toBeLessThanOrEqual(FX.moonAlpha + 1e-9);
+          expect(o.alpha).toBe(1);
           const fills = o.cmds.filter((c) => c[0] === 'fillStyle');
           if (Math.abs(o.depth - FX_DEPTH.edge) < 1e-9) for (const c of fills) expect([c[1], Number(c[2]) <= FX.edge.nearMiss]).toEqual([FX_COL.bg0, true]);
-          else if (Math.abs(o.depth - FX_DEPTH.moon) > 1e-9)
+          else
             for (const c of fills) {
               expect(c[2]).toBe(1);
-              expect([FX_COL.violet, FX_COL.violetDark, FX_COL.bloodDark], 'a signal colour without a threat').not.toContain(c[1]);
+              expect([FX_COL.violet, FX_COL.violetDark], 'a signal colour without a threat').not.toContain(c[1]);
             }
         }
       });

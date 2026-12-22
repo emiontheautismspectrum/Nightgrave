@@ -13,13 +13,13 @@
 
 4. EFFECTS V2 (gating; src/render/fxV2.ts, dark until FX_V2): the ground sweep again for every threat over its OWN glow
    sprite, on the ground with the lamps' light pools, without and with the fog banks at their full strength over the whole
-   arena, without and with the blood-moon tint; the hero over his glow. The alphas and the lamps are read from the TypeScript
+   arena; the hero over his glow. The alphas and the lamps are read from the TypeScript
    source, so the check always measures what the game draws.
 
 5. LIGHT V2 (gating; src/render/lightV2.ts, dark until LIGHT_V2): the ground sweep once more with the smooth light on the
    floor: the sheen, the beams (at rest and at both ends of their sway) and the lamps; without and with the strongest part of
    the hero's pool (at its parry peak), of a boss's pool and of both under EVERY position; the threats also over their glows of
-   section 4 and under the blood-moon tint. The hero and the boss bodies over their own pools. The numbers are read from
+   section 4. The hero and the boss bodies over their own pools. The numbers are read from
    the TypeScript source and the formula is compared with samples of the real one (tests/fixtures/light_v2_samples.json).
 
 If a value is below target, fix the GROUND (darker/calmer), never recolor threats.
@@ -169,11 +169,10 @@ def lamp_places(props):
 
 
 def effects_v2(floor, props, put, rgb, al, fog_mask, fog_rgb):
-    """Section 4: the threats over their glows, light pools, fog banks and the blood-moon tint. Returns ok."""
+    """Section 4: the threats over their glows, light pools and fog banks. Returns ok."""
     rd = lambda n: open(os.path.join(ROOT, "src", "render", n), encoding="utf-8").read()  # noqa: E731
     rules = rd("fxV2.ts")
     bank_a = float(ts(r"fog: \{ alpha: ([\d.]+)", rules, "FX.fog.alpha"))
-    moon_a = float(ts(r"moonAlpha: ([\d.]+)", rules, "FX.moonAlpha"))
     spr = lambda n, i, w: load_idx(os.path.join(ASSETS, "sprites", f"{n}.png"))[:, i * w:(i + 1) * w]  # noqa: E731
     scene = floor.copy()
     light = spr("fx_light", 1, 56)
@@ -181,20 +180,18 @@ def effects_v2(floor, props, put, rgb, al, fog_mask, fog_rgb):
         for yy, xx in np.argwhere(light != -1):
             if 0 <= y - 13 + yy < scene.shape[0] and 0 <= x - 28 + xx < scene.shape[1]:
                 scene[y - 13 + yy, x - 28 + xx] = RGB[light[yy, xx]]
-    scenes = [(bank, moon) for moon in (0.0, moon_a) for bank in (0.0, bank_a)]
     fa = al.get("fog_overlay", 1.0)
     ok = True
     man = json.load(open(os.path.join(ASSETS, "atlas", "manifest.json")))["sprites"]
-    print(f"effects v2 (glow under the threat, light pools; without and with fog banks at {bank_a} everywhere, blood moon {moon_a}):")
+    print(f"effects v2 (glow under the threat, light pools; without and with fog banks at {bank_a} everywhere):")
     for name, gl in GLOWS.items():
         hue = PROJECTILES[name]
         w = man[name]["w"]
         sheet = load_idx(os.path.join(ASSETS, "sprites", f"{name}.png"))
         frames = [sheet[:, i * w:(i + 1) * w] for i in range(sheet.shape[1] // w)]
         mins = []
-        for bank, tint in scenes:
+        for bank in (0.0, bank_a):
             img = scene * (1 - bank) + np.array(RGB[IDX["fog"]]) * bank
-            img = img * (1 - tint) + np.array(RGB[IDX["blood_dark"]]) * tint
             put(img, rgb("fog_overlay"), fa)
             put(img, rgb("vignette"), al.get("vignette", 1.0))
             put(img, rgb("vignette_outer"), al.get("vignette_outer", 1.0))
@@ -204,9 +201,8 @@ def effects_v2(floor, props, put, rgb, al, fog_mask, fog_rgb):
             mins.append(min(sweep(lum, fog_mask, fog_rgb, fa, frames, hue, g).min() for g in glows))
         good = min(mins) >= TARGET[hue]
         ok &= good
-        print(f"  {name:11s} ({hue:6s}) min {mins[0]:.2f}, in fog {mins[1]:.2f}, blood moon {mins[2]:.2f} / {mins[3]:.2f} (>= {TARGET[hue]}) {'OK' if good else 'FAIL'}")
-    # the hero (his feet line 4 px under the sim position) over his glow (centred 2 px under it), on the plain floor and
-    # under the tint
+        print(f"  {name:11s} ({hue:6s}) min {mins[0]:.2f}, in fog {mins[1]:.2f} (>= {TARGET[hue]}) {'OK' if good else 'FAIL'}")
+    # the hero (his feet line 4 px under the sim position) over his glow (centred 2 px under it), on the plain floor
     x0, y0, x1, y1 = L.ARENA
     for name in hero_bodies(man):
         w, h = man[name]["w"], man[name]["h"]
@@ -221,11 +217,9 @@ def effects_v2(floor, props, put, rgb, al, fog_mask, fog_rgb):
                 ring |= np.roll(np.roll(silp, dy, 0), dx, 1)
         ring &= ~silp
         mins = []
-        for tint in (0.0, moon_a):
-            img = scene * (1 - tint) + np.array(RGB[IDX["blood_dark"]]) * tint
-            for i in (0, 1):
-                rl = ring_lum(lum_rgb(img), ring, np.arange(y0 - 3, y1 - h - 3), np.arange(x0 - 3, x1 - w - 3), spr("fx_glow_hero", i, 36), h // 2 - 2)
-                mins.append(float(((l_body + 0.05) / (rl + 0.05)).min()))
+        for i in (0, 1):
+            rl = ring_lum(lum_rgb(scene), ring, np.arange(y0 - 3, y1 - h - 3), np.arange(x0 - 3, x1 - w - 3), spr("fx_glow_hero", i, 36), h // 2 - 2)
+            mins.append(float(((l_body + 0.05) / (rl + 0.05)).min()))
         good = min(mins) >= HERO_MIN
         ok &= good
         print(f"  hero {name:11s} over his glow: min {min(mins):.2f} (>= {HERO_MIN}) {'OK' if good else 'FAIL'}")
@@ -293,9 +287,8 @@ def light_v2(floor, props, put, rgb, al, fog_mask, fog_rgb):
     blend = lambda img, col, a: img * (1 - a[..., None]) + col * a[..., None]  # noqa: E731
     flat = lambda a: np.full(floor.shape[:2], a)  # noqa: E731
 
-    def lit(shift, hero=0.0, boss=0.0, tint=0.0):
-        img = floor * (1 - tint) + np.array(RGB[IDX["blood_dark"]]) * tint  # (the light lies above the tint)
-        img = blend(blend(img, moon, G.sheen_at(xx, yy)), G.shaft, G.shafts_at(xx, yy, shift))
+    def lit(shift, hero=0.0, boss=0.0):
+        img = blend(blend(floor, moon, G.sheen_at(xx, yy)), G.shaft, G.shafts_at(xx, yy, shift))
         for x, y in lamps:
             img = blend(img, warm, smooth_pool(np.hypot((xx - x) / G.lamp["rx"], (yy - y) / G.lamp["ry"])) * G.lamp["k"])
         return blend(blend(img, moon, flat(boss)), warm, flat(hero))
@@ -309,13 +302,11 @@ def light_v2(floor, props, put, rgb, al, fog_mask, fog_rgb):
 
     fa = al.get("fog_overlay", 1.0)
     man = json.load(open(os.path.join(ASSETS, "atlas", "manifest.json")))["sprites"]
-    moon_a = float(ts(r"moonAlpha: ([\d.]+)", open(os.path.join(ROOT, "src", "render", "fxV2.ts"), encoding="utf-8").read(), "FX.moonAlpha"))
     peak = G.hero["k"] + G.hero["parry"]
     rest = [seen(lit(s)) for s in (-G.sway, 0.0, G.sway)]
     pools = [seen(lit(0.0, hero=peak)), seen(lit(0.0, boss=G.boss["k"])), *(seen(lit(s, hero=peak, boss=G.boss["k"])) for s in (-G.sway, 0.0, G.sway))]
-    tinted = seen(lit(0.0, tint=moon_a))
     ok = True
-    print("light v2 (sheen, beams at rest and swaying, lamps | the hero's / a boss's pool at its strongest everywhere | both, and swaying | with the glows of effects v2 | and the blood moon):")
+    print("light v2 (sheen, beams at rest and swaying, lamps | the hero's / a boss's pool at its strongest everywhere | both, and swaying | with the glows of effects v2):")
     for name, hue in PROJECTILES.items():
         if name not in man:
             continue
@@ -327,7 +318,7 @@ def light_v2(floor, props, put, rgb, al, fog_mask, fog_rgb):
         gl = GLOWS.get(name)
         if gl:
             glows = [load_idx(os.path.join(ASSETS, "sprites", f"{gl[0]}.png"))[:, i * 28:(i + 1) * 28] for i in ((0, 1) if gl[0] == "fx_glow_blood" else (gl[1],))]
-            mins += [min(run(q, g) for g in glows) for q in (rest[1], tinted)]
+            mins.append(min(run(rest[1], g) for g in glows))
         good = min(mins) >= TARGET[hue]
         ok &= good
         print(f"  {name:18s} ({hue:6s}) min " + " | ".join(f"{m:.2f}" for m in mins) + f" (>= {TARGET[hue]}) {'OK' if good else 'FAIL'}")
