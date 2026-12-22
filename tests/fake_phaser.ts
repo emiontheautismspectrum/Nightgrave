@@ -64,14 +64,26 @@ export class FakeObject extends Emitter {
   cmds: (string | number)[][] = [];
   tex = '';
   frame = '';
-  private animEnd = Infinity;
+  /** The running animation: when it started (moved on by a pause), where, and since when it is paused (-1 = it is not). */
+  private run = { start: 0, first: 0, pausedAt: -1, wasPlaying: false, def: undefined as undefined | { frames: number; frameRate: number; repeat: number } };
   anims = {
     isPlaying: false,
-    currentAnim: null as null | { key: string },
-    /** Where the animation was started (Phaser counts a frame's index from 1); `frame` always names the first one. */
+    currentAnim: null as null | { key: string; frames: { index: number }[] },
+    /** The frame shown now (Phaser counts a frame's index from 1); `frame` always names the first one. */
     currentFrame: null as null | { index: number },
-    pause: (): void => void (this.anims.isPlaying = false),
-    resume: (): void => void (this.anims.isPlaying = true),
+    // as in Phaser: a pause stops the clock of the animation, a resume without a pause (or after a new play) does nothing
+    pause: (): void => {
+      if (this.run.pausedAt >= 0) return;
+      Object.assign(this.run, { pausedAt: this.scene.time.now, wasPlaying: this.anims.isPlaying });
+      this.anims.isPlaying = false;
+    },
+    resume: (): void => {
+      if (this.run.pausedAt < 0) return;
+      this.run.start += this.scene.time.now - this.run.pausedAt;
+      this.run.pausedAt = -1;
+      this.anims.isPlaying = this.run.wasPlaying;
+    },
+    setCurrentFrame: (f: { index: number }): void => void (this.anims.currentFrame = f),
   };
 
   constructor(readonly scene: FakeScene, readonly type: string, public x = 0, public y = 0) {
@@ -141,18 +153,22 @@ export class FakeObject extends Emitter {
   play(k: string | { key: string; startFrame?: number }): this {
     const key = typeof k === 'string' ? k : k.key;
     const first = typeof k === 'string' ? 0 : k.startFrame ?? 0;
-    const a = this.scene.anims.defs.get(key);
-    this.anims.currentAnim = { key };
+    const def = this.scene.anims.defs.get(key);
+    const frames = Array.from({ length: def?.frames ?? 1 }, (_, i) => ({ index: i + 1 }));
+    this.run = { start: this.scene.time.now, first, pausedAt: -1, wasPlaying: true, def };
+    this.anims.currentAnim = { key, frames };
     this.anims.isPlaying = true;
-    this.anims.currentFrame = { index: first + 1 };
+    this.anims.currentFrame = frames[first] ?? { index: first + 1 };
     this.setFrame(`${key}_0`);
-    this.animEnd = a && a.repeat === 0 ? this.scene.time.now + (1000 * a.frames) / a.frameRate : Infinity;
     return this;
   }
-  /** Time passes: a one-shot animation ends. */
+  /** Time passes: the animation moves on, a one-shot ends on its last frame. */
   step(now: number): void {
-    if (now < this.animEnd) return;
-    this.animEnd = Infinity;
+    const { def, start, first } = this.run;
+    if (!def || !this.anims.isPlaying) return;
+    const n = Math.floor(((now - start) * def.frameRate) / 1000);
+    if (n > 0) this.anims.currentFrame = this.anims.currentAnim!.frames[def.repeat === 0 ? Math.min(def.frames - 1, first + n) : (first + n) % def.frames]!;
+    if (def.repeat !== 0 || now < start + (1000 * def.frames) / def.frameRate) return;
     this.anims.isPlaying = false;
     this.emit('animationcomplete');
   }
@@ -203,6 +219,7 @@ export class FakeScene {
   anims = {
     defs: new Map<string, { frames: number; frameRate: number; repeat: number }>(),
     exists: (k: string): boolean => this.anims.defs.has(k),
+    get: (k: string): { duration: number } => ({ duration: (1000 * this.anims.defs.get(k)!.frames) / this.anims.defs.get(k)!.frameRate }),
     create: (d: { key: string; frameRate: number; repeat: number }): void => void this.anims.defs.set(d.key, { frames: SPRITES[d.key]!.frames, frameRate: d.frameRate, repeat: d.repeat }),
     generateFrameNames: (): unknown[] => [],
   };
