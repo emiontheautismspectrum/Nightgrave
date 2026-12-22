@@ -195,3 +195,79 @@ export function clusterMarkers(markers: readonly EdgeMarker[], rect: ViewRect, r
   // the most urgent is drawn last (on top)
   return [...heads].sort(urgency).reverse().map((h) => ({ ...h.m, size: sizeOf(h), count: membersOf(h).length }));
 }
+
+// ------------------------------------------------------------------ the look
+
+/** Marker colours (tools/nglib/palette.py): [fill, outline]. The fills are those of the old markers. */
+const COLORS: Readonly<Record<EdgeMarker['color'], readonly [number, number]>> = {
+  violet: [0x9b6bff, 0x3d2a78],
+  red: [0xd12b3a, 0x6e1423],
+  bone: [0xd9d2c0, 0x3a4558],
+};
+/** Side of a pip (world px). */
+const PIP = 2;
+
+type Tri = [number, number, number, number, number, number];
+export interface MarkerShape {
+  tri: Tri;
+  outline: Tri;
+  /** Top-left corners of the pips. */
+  pips: [number, number][];
+}
+
+/** The triangle moved outwards by `d` px on every side. */
+function grow(t: Tri, d: number): Tri {
+  const turn = Math.sign((t[2] - t[0]) * (t[5] - t[1]) - (t[4] - t[0]) * (t[3] - t[1]));
+  const side = (i: number): [number, number, number] => {
+    const [ax, ay, bx, by] = [t[i % 6]!, t[(i + 1) % 6]!, t[(i + 2) % 6]!, t[(i + 3) % 6]!];
+    const l = Math.hypot(bx - ax, by - ay);
+    const [nx, ny] = [(turn * (by - ay)) / l, (turn * (ax - bx)) / l];
+    return [nx, ny, nx * ax + ny * ay + d]; // nx * x + ny * y = c, moved out by d
+  };
+  const out: number[] = [];
+  for (const i of [0, 2, 4]) {
+    const [a, b, c] = side(i + 4);
+    const [e, f, g] = side(i);
+    const det = a * f - b * e;
+    out.push((c * f - b * g) / det, (a * g - c * e) / det);
+  }
+  return out as Tri;
+}
+
+/** One marker: the old triangle, a 1 px darker outline, and a pip (two for three or more) behind it when it is merged. */
+export function markerShape(m: DrawMarker): MarkerShape {
+  const len = 3 + m.size * 2;
+  const w = 1.5 + m.size;
+  const dx = Math.cos(m.ang);
+  const dy = Math.sin(m.ang);
+  const r = Math.round;
+  const tri: Tri = [
+    r(m.x + dx * len * 0.6), r(m.y + dy * len * 0.6),
+    r(m.x - dx * len * 0.4 - dy * w), r(m.y - dy * len * 0.4 + dx * w),
+    r(m.x - dx * len * 0.4 + dy * w), r(m.y - dy * len * 0.4 - dx * w),
+  ];
+  const back = len * 0.4 + 3.5;
+  const pips = (m.count > 2 ? [-2.5, 2.5] : m.count > 1 ? [0] : []).map((k): [number, number] => [r(m.x - dx * back - dy * k - PIP / 2), r(m.y - dy * back + dx * k - PIP / 2)]);
+  return { tri, outline: grow(tri, 1), pips };
+}
+
+/** What the markers are drawn with (Phaser's Graphics). */
+export interface MarkerPen {
+  fillStyle(color: number, alpha: number): unknown;
+  fillTriangle(x0: number, y0: number, x1: number, y1: number, x2: number, y2: number): unknown;
+  fillRect(x: number, y: number, w: number, h: number): unknown;
+}
+
+/** Still pictures: nothing pulses or moves by itself, so EFFECTS LOW and REDUCED FLASHES have nothing to change. */
+export function drawMarkers(g: MarkerPen, list: readonly DrawMarker[]): void {
+  for (const m of list) {
+    const { tri, outline, pips } = markerShape(m);
+    const [fill, edge] = COLORS[m.color];
+    g.fillStyle(edge, 1);
+    g.fillTriangle(...outline);
+    for (const [x, y] of pips) g.fillRect(x - 1, y - 1, PIP + 2, PIP + 2);
+    g.fillStyle(fill, 1);
+    g.fillTriangle(...tri);
+    for (const [x, y] of pips) g.fillRect(x, y, PIP, PIP);
+  }
+}

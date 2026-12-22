@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { withFeatures } from '../src/data/features';
 import type { ViewRect } from '../src/render/camera';
 import type { EdgeMarker } from '../src/render/edgeMarkers';
-import { clusterMarkers, edgeOf, MARKER_RULES as R, MarkerMemory, type DrawMarker, type MarkerRules } from '../src/render/markerView';
+import { clusterMarkers, drawMarkers, edgeOf, MARKER_RULES as R, MarkerMemory, markerShape, type DrawMarker, type MarkerRules } from '../src/render/markerView';
 import { alongEdge, hidden, markerTicks, PHONES, type MarkerRun } from './marker_tools';
 
 const V: ViewRect = { x0: 100, y0: 20, x1: 300, y1: 260 };
@@ -228,5 +228,57 @@ describe('stable clusters', () => {
     expect(at([a, b, c], 0, rules)).toHaveLength(1);
     // p1 enters the view: p2 and p3 are 20 px apart, but were one marker a tick ago
     expect(at([b, c], 1, R).map((m) => [m.key, m.count])).toEqual([['p3', 2]]);
+  });
+});
+
+describe('the look', () => {
+  type Tri = readonly [number, number, number, number, number, number];
+  const at = (deg: number, size: EdgeMarker['size'], count = 1, color: Color = 'violet'): DrawMarker => ({ key: 'p1', x: 200.4, y: 100.7, sx: 0, sy: 0, ang: (deg * Math.PI) / 180, color, size, count });
+  const area = (t: Tri): number => ((t[2] - t[0]) * (t[5] - t[1]) - (t[4] - t[0]) * (t[3] - t[1])) / 2;
+  /** The smallest distance from the point to the triangle's edges, positive inside. */
+  const depth = (t: Tri, x: number, y: number): number => {
+    const s = Math.sign(area(t));
+    return Math.min(...[0, 2, 4].map((i) => {
+      const [ax, ay, bx, by] = [t[i]!, t[i + 1]!, t[(i + 2) % 6]!, t[(i + 3) % 6]!];
+      return (s * ((bx - ax) * (y - ay) - (by - ay) * (x - ax))) / Math.hypot(bx - ax, by - ay);
+    }));
+  };
+
+  it('the triangle is the old one (place, angle, size); the outline lies 1 px outside every side of it', () => {
+    for (const size of [1, 2, 3] as const)
+      for (let deg = 0; deg < 360; deg += 5) {
+        const m = at(deg, size);
+        const { tri, outline } = markerShape(m);
+        const [len, w, dx, dy, r] = [3 + size * 2, 1.5 + size, Math.cos(m.ang), Math.sin(m.ang), Math.round];
+        expect(tri).toEqual([
+          r(m.x + dx * len * 0.6), r(m.y + dy * len * 0.6),
+          r(m.x - dx * len * 0.4 - dy * w), r(m.y - dy * len * 0.4 + dx * w),
+          r(m.x - dx * len * 0.4 + dy * w), r(m.y - dy * len * 0.4 - dx * w),
+        ]);
+        expect(Math.abs(area(tri))).toBeGreaterThan(3);
+        for (const i of [0, 2, 4]) expect(depth(outline, tri[i]!, tri[i + 1]!)).toBeCloseTo(1, 6);
+      }
+  });
+
+  it('pips: none, one, at most two, behind the triangle (towards the hero) and clear of it', () => {
+    for (const size of [1, 2, 3] as const)
+      for (let deg = 0; deg < 360; deg += 5) {
+        expect([1, 2, 3, 9].map((n) => markerShape(at(deg, size, n)).pips.length)).toEqual([0, 1, 2, 2]);
+        const m = at(deg, size, 3);
+        const { tri, pips } = markerShape(m);
+        for (const [x, y] of pips) {
+          for (const [cx, cy] of [[x, y], [x + 2, y], [x, y + 2], [x + 2, y + 2]] as const) expect(depth(tri, cx, cy)).toBeLessThan(0);
+          expect((x + 1 - m.x) * Math.cos(m.ang) + (y + 1 - m.y) * Math.sin(m.ang)).toBeLessThan(0);
+        }
+        expect(Math.hypot(pips[0]![0] - pips[1]![0], pips[0]![1] - pips[1]![1])).toBeGreaterThanOrEqual(3);
+      }
+  });
+
+  it('draws each marker as outline, triangle, pips: palette colours, opaque, no disc', () => {
+    const cmds: [string, ...number[]][] = [];
+    const pen = new Proxy({}, { get: (_t, k: string) => (...a: number[]) => (cmds.push([k, ...a]), pen) }) as Parameters<typeof drawMarkers>[0];
+    drawMarkers(pen, [at(0, 1), at(90, 3, 2, 'red'), at(10, 3, 1, 'bone')]);
+    expect(new Set(cmds.map((c) => c[0]))).toEqual(new Set(['fillStyle', 'fillTriangle', 'fillRect']));
+    expect(cmds.filter((c) => c[0] === 'fillStyle').map((c) => [c[1], c[2]])).toEqual([[0x3d2a78, 1], [0x9b6bff, 1], [0x6e1423, 1], [0xd12b3a, 1], [0x3a4558, 1], [0xd9d2c0, 1]]);
   });
 });
