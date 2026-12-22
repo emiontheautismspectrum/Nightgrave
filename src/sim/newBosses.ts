@@ -12,11 +12,11 @@ import { TICK_RATE } from '../data/tuning';
 import { dcos, dsin, PI, rotate } from './dmath';
 import { inGapCorridor, placeWall, planWall } from './hunts';
 import { ticks, tollerMoves, type SimParams } from './params';
-import { beginTollerMove, breakBound, landChain, launchRing, tollerMoveTable } from './tollerMoves';
+import { beginTollerMove, breakBound, landChain, launchRing, tollerMoveTable, tollRinging } from './tollerMoves';
 import { emitLich, launchLichMove } from './lichMoves';
 import { nextFloat, range } from './rng';
 import { reachableBeamSign, type Spawn } from './boss';
-import type { Beam, Boss, BossAttack, BossEmission, BossPattern, SimState } from './state';
+import type { Beam, Boss, BossAttack, BossEmission, BossPattern, Chain, SimState } from './state';
 
 /** The attacks of the new bosses. */
 export type NewPattern = Exclude<BossPattern, 'ring' | 'beam' | 'spawns' | 'fan' | 'wraiths' | 'triple'>;
@@ -134,7 +134,7 @@ export function newPatternTable(s: SimState, p: SimParams, kind: 'thorn' | 'toll
   // attack: walking behind the start line would mean walking through the rings)
   const b = s.boss;
   const swinging = s.beams.length > 0 || !!b?.pending?.some((e) => e.op === 'swing');
-  const ringing = s.projectiles.some((pr) => pr.boss > 0 && pr.kind === 'orb_small') || !!b?.pending?.some((e) => e.op === 'toll');
+  const ringing = tollRinging(s, b);
   if (!swinging && !ringing) out.push(['pendulum', c.pendulum.weight]);
   if (!knellAlive(s)) out.push(['knell', c.knell.weight]); // never two knell rings at once
   // FEATURES.bossMoves: the peal, the echo and the chains join the table (after the old patterns), and a parry-break
@@ -157,7 +157,7 @@ export const beatTicks = (p: SimParams): number => Math.max(1, Math.round(toller
 // ------------------------------------------------------------------ the wind-up
 
 /** Begin an attack of a new boss: the wind-up (>= 15 ticks) and what it shows (a line, the bloom spots). */
-export function beginNewAttack(s: SimState, p: SimParams, b: Boss, pattern: BossPattern): BossAttack {
+export function beginNewAttack(s: SimState, p: SimParams, b: Boss, pattern: BossPattern, forceChain?: Chain['kind']): BossAttack {
   const t = s.tick;
   if (b.kind === 'thorn') {
     const c = thornRow(p);
@@ -186,7 +186,7 @@ export function beginNewAttack(s: SimState, p: SimParams, b: Boss, pattern: Boss
   // the Toller: wind-ups are whole beats, so every launch lands on a beat tick
   const c = tollerRow(p);
   const beat = beatTicks(p);
-  if (pattern === 'peal' || pattern === 'echo' || pattern === 'chains') return beginTollerMove(s, p, b, pattern, beat); // FEATURES.bossMoves
+  if (pattern === 'peal' || pattern === 'echo' || pattern === 'chains') return beginTollerMove(s, p, b, pattern, beat, forceChain); // FEATURES.bossMoves
   const wind = Math.max(15, Math.round(pattern === 'pendulum' ? c.pendulum.windupBeats : c.windupBeats) * beat);
   const a: BossAttack = { pattern, tpOut: t, tpIn: t, windStart: t, fire: t + wind, dirX: 0, dirY: 0, sign: 1, points: [] };
   if (pattern === 'pendulum') {

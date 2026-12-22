@@ -24,6 +24,8 @@ describe('production bundle', () => {
       expect(js).not.toMatch(/get\("hero"\)|get\('hero'\)/); // the dev-only ?hero= helper
       // the dev preview of dark blocks (?flags=, ?boss=, src/web/devPreview.ts) is dead code in production
       expect(js).not.toMatch(/get\("flags"\)|get\('flags'\)|get\("boss"\)|get\('boss'\)/);
+      expect(js).not.toMatch(/get\(["'`](attack|chain)["'`]\)/); // ?attack=, &chain=
+      expect(js).not.toMatch(/needs flags=|chain needs attack/);
       expect(js).not.toContain('[dev preview]');
       expect(js).not.toContain('parseDevPreview');
       // no source maps anywhere, no source-map comment in any bundle

@@ -140,7 +140,7 @@ async function boot(): Promise<void> {
     const h = q.get('hero');
     if (isHeroId(h)) devHero = h;
     devPreview = parseDevPreview(q);
-    if (devPreview) console.info('[dev preview]', devPreview.flags.join(','), devPreview.firstBoss ?? '');
+    if (devPreview) console.info('[dev preview]', devPreview.flags.join(','), devPreview.firstBoss ?? '', devPreview.forceAttack?.pattern ?? '', devPreview.forceAttack?.chain ?? '');
   }
 
   const runConfig = (): RunConfig => {
@@ -160,7 +160,7 @@ async function boot(): Promise<void> {
             }
           : () => ({ seed: crypto.getRandomValues(new Uint32Array(1))[0] ?? 1, label: '' }),
       ...(devWave ? { startWave: devWave } : {}),
-      ...(devPreview ? { preview: { features: devPreview.features, ...(devPreview.firstBoss ? { firstBoss: devPreview.firstBoss } : {}) } } : {}),
+      ...(devPreview ? { preview: { features: devPreview.features, ...(devPreview.firstBoss ? { firstBoss: devPreview.firstBoss } : {}), ...(devPreview.forceAttack ? { forceAttack: devPreview.forceAttack } : {}) } } : {}),
       isTouch,
       quit: (scene) => scene.scene.start('title', titleConfig),
     };

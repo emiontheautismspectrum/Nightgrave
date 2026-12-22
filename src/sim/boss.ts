@@ -7,7 +7,7 @@ import { HOLLOWS, PORTAL } from '../data/arena';
 import { dcos, dsin, rotate } from './dmath';
 import { ticks, tollerMoves, type SimParams } from './params';
 import { nextFloat, range } from './rng';
-import type { Beam, Boss, BossAttack, BossKind, BossPattern, SimState } from './state';
+import type { Beam, Boss, BossAttack, BossKind, BossPattern, Chain, SimState } from './state';
 import { beatTicks, beginNewAttack, launchNew, newBossClear, newPatternTable, onBeat, runPending } from './newBosses';
 import { breakBound, earlierHazardsAlive, isTollerMove, mustWait, ringBlocks, startableMove } from './tollerMoves';
 import { lichMoveTable, lichMoveWindup, prepareGrasp } from './lichMoves';
@@ -27,6 +27,24 @@ export type Spawn = (
 ) => void;
 
 const d2 = (ax: number, ay: number, bx: number, by: number): number => (ax - bx) * (ax - bx) + (ay - by) * (ay - by);
+
+/**
+ * An UNRECORDED dev option (DirectorOptions.forceAttack; the game's dev preview and tests only, the precedent of
+ * firstBoss): the pattern of every attack of the run's first boss, if that boss is `boss`; `chain` = the variant of its
+ * chains. Never in the state, a replay or the fingerprint; the verifier and the Worker never pass it.
+ */
+export interface ForceAttack {
+  readonly boss: BossKind;
+  readonly pattern: BossPattern;
+  readonly chain?: Chain['kind'];
+}
+
+/** Does the option apply to this fight (the first boss of the run, of the named kind)? */
+const forcedHere = (s: SimState, b: Boss, force?: ForceAttack): ForceAttack | undefined =>
+  force && force.boss === b.kind && bossesMet(s) === 1 ? force : undefined;
+
+/** Boss fights started so far in the run. */
+const bossesMet = (s: SimState): number => s.bossMet.eye + s.bossMet.lich + (s.bossMet.thorn ?? 0) + (s.bossMet.toller ?? 0);
 
 export const isBossWave = (p: SimParams, wave: number): boolean =>
   p.bosses.everyNthWave > 0 && (wave + 1) % p.bosses.everyNthWave === 0;
@@ -137,7 +155,7 @@ export function lichSpots(p: SimParams): [number, number][] {
  * verifier and the Worker never pass it) makes the FIRST boss of the run that kind, if it is in the cycle.
  */
 export function startBoss(s: SimState, p: SimParams, wave: number, forced?: BossKind): void {
-  const first = s.bossMet.eye + s.bossMet.lich + (s.bossMet.thorn ?? 0) + (s.bossMet.toller ?? 0) === 0;
+  const first = bossesMet(s) === 0;
   const kind = forced && first && bossCycle(p).includes(forced) ? forced : bossKindFor(p, wave, s.seed);
   const B = p.bosses;
   const encounter = s.bossMet[kind] ?? 0;
@@ -211,11 +229,16 @@ function patternTable(s: SimState, p: SimParams, kind: BossKind): [BossPattern, 
   }
 }
 
-function pickPattern(s: SimState, p: SimParams, kind: BossKind): BossPattern {
+/**
+ * The next pattern: ONE PRNG draw over the table. `force` (dev only) replaces the drawn pattern while it is in the
+ * table, i.e. while its start rules allow it; the draw is still made, so the rest of the run stays comparable.
+ */
+function pickPattern(s: SimState, p: SimParams, kind: BossKind, force?: BossPattern): BossPattern {
   const opts = patternTable(s, p, kind);
   let total = 0;
   for (const [, w] of opts) total += w;
   let r = nextFloat(s) * total;
+  if (force && opts.some(([k]) => k === force)) return force;
   for (const [k, w] of opts) {
     r -= w;
     if (r < 0) return k;
@@ -224,8 +247,9 @@ function pickPattern(s: SimState, p: SimParams, kind: BossKind): BossPattern {
 }
 
 /** Begin the next attack sequence: pick the pattern; the lich teleports first; then a wind-up of >= 15 ticks. */
-function beginAttack(s: SimState, p: SimParams, b: Boss): void {
+function beginAttack(s: SimState, p: SimParams, b: Boss, force?: ForceAttack): void {
   const t = s.tick;
+  const f = forcedHere(s, b, force); // dev preview only
   // FEATURES.bossMoves: a hero bound by a parry-break chain answers one attack at a time: no draw, no start while an
   // earlier hazard lives (the Toller waits on its beat)
   if (s.chain && breakBound(s) && earlierHazardsAlive(s, b)) {
@@ -233,7 +257,7 @@ function beginAttack(s: SimState, p: SimParams, b: Boss): void {
     return;
   }
   // FEATURES.bossMoves: a new move the Toller drew earlier and is waiting to start (no new draw)
-  const pattern = b.waitFor ?? pickPattern(s, p, b.kind);
+  const pattern = b.waitFor ?? pickPattern(s, p, b.kind, f?.pattern);
   if (b.waitFor !== undefined) delete b.waitFor;
   const tpOut = t;
   let tpIn = t;
@@ -274,7 +298,7 @@ function beginAttack(s: SimState, p: SimParams, b: Boss): void {
         b.nextAt = onBeat(p, b, t + 1);
         return;
       }
-      b.attack = beginNewAttack(s, p, b, isTollerMove(pattern) ? startableMove(s, p, b, pattern) : pattern);
+      b.attack = beginNewAttack(s, p, b, isTollerMove(pattern) ? startableMove(s, p, b, pattern, f?.chain) : pattern, f?.chain);
       return;
     default:
       unknownBoss(b.kind);
@@ -500,7 +524,7 @@ export function onBossParry(s: SimState, p: SimParams, bossSerial: number): void
 }
 
 /** One boss tick. Returns true while the boss fight (incl. its death sequence) is still running. */
-export function runBoss(s: SimState, p: SimParams, spawn: Spawn): void {
+export function runBoss(s: SimState, p: SimParams, spawn: Spawn, force?: ForceAttack): void {
   const b = s.boss;
   if (!b) return;
   const t = s.tick;
@@ -529,7 +553,7 @@ export function runBoss(s: SimState, p: SimParams, spawn: Spawn): void {
     // FEATURES.bossMoves: no attack STARTS either while a ring is about to reach the hero or has just passed him (a
     // wind-up's telegraph is fixed at its start: it must not be fixed while the hero still has the ring to answer)
     if (s.rings && s.rings.length && ringBlocks(s, p)) b.nextAt = b.kind === 'toller' ? onBeat(p, b, t + 1) : t + 1;
-    else beginAttack(s, p, b);
+    else beginAttack(s, p, b, force);
   }
   let a = b.attack;
   if (!a) return;
@@ -574,7 +598,7 @@ export function runBoss(s: SimState, p: SimParams, spawn: Spawn): void {
     if (b.kind === 'toller') b.nextAt = onBeat(p, b, b.nextAt); // the Toller starts every attack on its beat
     if (hastened && b.nextAt <= t && b.remaining > 0) {
       if (s.rings && s.rings.length && ringBlocks(s, p)) b.nextAt = onBeat(p, b, t + 1);
-      else beginAttack(s, p, b);
+      else beginAttack(s, p, b, force);
     }
   }
 }

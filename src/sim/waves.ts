@@ -4,7 +4,7 @@
  */
 import { HOLLOWS, PORTAL, RUNES } from '../data/arena';
 import { dcos, dsin, PI, rotate } from './dmath';
-import { isBossWave, rotateBeams, runBoss, startBoss } from './boss';
+import { isBossWave, rotateBeams, runBoss, startBoss, type ForceAttack } from './boss';
 import { huntsAtBoss, inGapCorridor, startBriar, startKnot } from './hunts';
 import { packPick, packWeight, startPackPattern } from './patternPack';
 import type { SimParams } from './params';
@@ -22,6 +22,11 @@ export interface DirectorOptions {
    * verifier and the Worker never pass it.
    */
   firstBoss?: BossKind;
+  /**
+   * Dev preview / tests only (like firstBoss: unrecorded, never a real run): every attack of the FIRST boss of the run
+   * is this pattern whenever it may start (boss.ts `pickPattern`). Unset: not one branch or PRNG draw differs.
+   */
+  forceAttack?: ForceAttack;
 }
 
 const dist2 = (ax: number, ay: number, bx: number, by: number): number => (ax - bx) * (ax - bx) + (ay - by) * (ay - by);
@@ -449,7 +454,7 @@ export function runDirector(s: SimState, p: SimParams, opts: DirectorOptions): v
   if (s.boss || s.breakUntil > s.tick) {
     fireTelegraphs(s, p);
     runCasters(s, p, waveSpeed(p, s.wave));
-    runBoss(s, p, spawnProjectile);
+    runBoss(s, p, spawnProjectile, opts.forceAttack);
     return;
   }
   if (s.beams.length > 0) rotateBeams(s); // never left behind by a removed boss

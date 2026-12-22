@@ -269,6 +269,13 @@ export interface TollerMoves {
     readonly passedSeconds: number;
   };
   /**
+   * THE PICK (stage U3c; the table, not the moves): the peal, the echo and the chains start only on a clear field, so
+   * drawn over a ringing toll (an orb in flight or a ring to come) they only make the Toller stand and wait ~4 s. Their
+   * weights are multiplied by `busy` then (for the peal and the echo also while a ring is out: no ring right after a
+   * ring) and by `quiet` otherwise; the pendulum, which never swings over a toll, gets `quiet` too. One PRNG draw.
+   */
+  readonly pick: { readonly busy: number; readonly quiet: number };
+  /**
    * PEAL: a ring expands from the bell (at least fast enough to leave the arena in `maxLeaveSeconds`); then the Toller
    * teleports to a hashed spot of its band (>= `teleportMinHeroDist` from the hero) and its next `hastenCount` attacks
    * come `hastenBeats` beats sooner (never closer than 2 beats).
@@ -423,13 +430,14 @@ export const FEATURES: Features = deepFreeze({
     enabled: false,
     toller: {
       ring: { cutHalfRad: 0.45, maxGaps: 4, holdSeconds: 1.5, passedSeconds: 0.5 },
-      peal: { weight: 0.55, windupBeats: 2, speed: 90, halfWidth: 2, startRadius: 8, minHeroDist: 70, maxLeaveSeconds: 4.5, teleportInset: 30, teleportYMax: 120, teleportMinHeroDist: 90, hastenCount: 1, hastenBeats: 1 },
-      echo: { weight: 0.5, windupBeats: 2, speed: 100, halfWidth: 2, startRadius: 8, minHeroDist: 70, edgeMarginPx: 20, holdSeconds: 0.5, returnFactor: 0.7, maxLifeSeconds: 8, ownsReturn: true },
-      chains: { weight: 0.6, windupBeats: 2, telegraphSeconds: 0.75, spotRadius: 16, ironWeight: 1, breakWeight: 1, ironSeconds: 2.0, breakParries: 3, maxSeconds: 5.0, allow: ['toll'], boundRingBeats: 2 },
+      pick: { busy: 0.01, quiet: 5 },
+      peal: { weight: 14, windupBeats: 2, speed: 90, halfWidth: 2, startRadius: 8, minHeroDist: 70, maxLeaveSeconds: 4.5, teleportInset: 30, teleportYMax: 120, teleportMinHeroDist: 90, hastenCount: 1, hastenBeats: 1 },
+      echo: { weight: 6, windupBeats: 2, speed: 100, halfWidth: 2, startRadius: 8, minHeroDist: 70, edgeMarginPx: 20, holdSeconds: 0.5, returnFactor: 0.7, maxLifeSeconds: 8, ownsReturn: true },
+      chains: { weight: 5, windupBeats: 2, telegraphSeconds: 0.75, spotRadius: 16, ironWeight: 1.45, breakWeight: 1, ironSeconds: 2.0, breakParries: 3, maxSeconds: 5.0, allow: ['toll'], boundRingBeats: 2 },
     },
     lich: {
-      soulfire: { weight: 1.4, count: 10, maxCount: 12, durationSeconds: 1.0, turns: 1, gapRad: 0.5, speedFactor: 0.95 },
-      grasp: { weight: 1.5, count: 3, maxCount: 3, telegraphSeconds: 0.75, staggerSeconds: 0.3, minHeroDist: 90, spacingPx: 60, edgeInset: 30, blades: 6, gapRad: 0.5, gapAimRad: 1.0, speedFactor: 1.2 },
+      soulfire: { weight: 3.2, count: 10, maxCount: 12, durationSeconds: 1.0, turns: 1, gapRad: 0.5, speedFactor: 0.95 },
+      grasp: { weight: 3.8, count: 3, maxCount: 3, telegraphSeconds: 0.75, staggerSeconds: 0.3, minHeroDist: 90, spacingPx: 60, edgeInset: 30, blades: 6, gapRad: 0.5, gapAimRad: 1.0, speedFactor: 1.2 },
     },
   },
 });
