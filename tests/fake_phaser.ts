@@ -140,6 +140,12 @@ export class FakeObject extends Emitter {
     this.tint = c;
     return this;
   }
+  /** The size a stretched texture is drawn at, if the game sets it. */
+  drawn: [number, number] | null = null;
+  setDisplaySize(w: number, h: number): this {
+    this.drawn = [w, h];
+    return this;
+  }
   setText(s: string): this {
     this.text = s;
     this.width = s.length * 8;

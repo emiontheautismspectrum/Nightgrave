@@ -8,9 +8,11 @@
  *    (violet 3.0, red 2.5) or within 5% of the old look at the line; where the old look is already below it (over a prop)
  *    it may lose at most 15%, and the share of threats below the threshold stays under the tool's goal (violet 10%, red 25%).
  * Run: node tests-e2e/fx_audit.cjs [names]   (starts its own dev server; writes nothing)
+ * The light layer (docs/LIGHT_V2.md) instead of the effects: LOOK=light=1, both together: LOOK='light=1&fx=2'.
  */
 const L = require('./fx_lab.cjs');
 
+const LOOK = process.env.LOOK || 'fx=2';
 const STEP = 37; // sampled ticks: a prime, so that no animation stays in phase
 const RUNS = [
   ['run', L.day('2026-11-02'), 1500],
@@ -76,7 +78,7 @@ const HUE = { violet: 0x9b6bff, red: 0xd12b3a };
 
 (async () => {
   const only = process.argv.slice(2);
-  const srv = await L.serve(L.ROOT, 4313);
+  const srv = await L.serve(L.ROOT, Number(process.env.PORT) || 4313);
   const browser = await L.chromium.launch();
   const bad = [];
   const sum = { frames: 0, objects: 0, pixels: 0, violet: [9, 9], red: [9, 9], near: 0, lines: 0, share: { violet: [0, 0, 0], red: [0, 0, 0] }, kinds: new Set() };
@@ -161,7 +163,7 @@ const HUE = { violet: 0x9b6bff, red: 0xd12b3a };
     for (let j = jobs.shift(); j; j = jobs.shift()) {
       const [name, o, end] = j;
       try {
-        const [a, b] = await Promise.all(['', 'fx=2'].map((q) => L.open(browser, { url: srv.url, ...o, query: `${o.query}${q && `&${q}`}` })));
+        const [a, b] = await Promise.all(['', LOOK].map((q) => L.open(browser, { url: srv.url, ...o, query: `${o.query}${q && `&${q}`}` })));
         let n = 0;
         for (let t = 20; t < end; t += STEP) {
           const [ta, tb] = await Promise.all([a, b].map((p) => L.run(p.page, `s.tick >= ${t}`, STEP + 60)));

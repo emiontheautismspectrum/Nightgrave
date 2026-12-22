@@ -39,6 +39,8 @@ import { edgeMarkers, type EdgeMarker } from './edgeMarkers';
 import { huntSprites } from './huntsView';
 import { FX_BUILD, FX_V2 } from './fxV2';
 import { FxView } from './fxView';
+import { LIGHT_BUILD, LIGHT_V2 } from './lightV2';
+import { LightView } from './lightView';
 import { decayAlpha, doubleActive, LABEL, LABEL_MS, labelSpot, multColor, type LabelBounds } from './multFeedback';
 import { emitAudioEvent } from './events';
 import { InputCollector } from './input';
@@ -101,7 +103,7 @@ export interface RunConfig {
    * no replay, is never saved, never submitted, never a best, and shows a PREVIEW tag. `skin`: the look of another
    * skin over the same sim hero; `hitbox`: the true hurtbox is drawn (both render-only).
    */
-  preview?: { features: Features; firstBoss?: BossKind; forceAttack?: ForceAttack; fx?: boolean; skin?: SkinId; hitbox?: boolean };
+  preview?: { features: Features; firstBoss?: BossKind; forceAttack?: ForceAttack; fx?: boolean; light?: boolean; skin?: SkinId; hitbox?: boolean };
   isTouch: () => boolean;
   /** Quit to the title screen. */
   quit: (scene: Phaser.Scene) => void;
@@ -198,6 +200,8 @@ export class GameScene extends Phaser.Scene {
   private markerCount = 0;
   /** The effects v2 layer (src/render/fxV2.ts): never created in production while FX_V2 is off. */
   private declare fx2: FxView | null;
+  /** The light layer (src/render/lightV2.ts): never created in production while LIGHT_V2 is off. */
+  private declare light2: LightView | null;
   private reducedMq = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : null;
 
   constructor() {
@@ -331,9 +335,11 @@ export class GameScene extends Phaser.Scene {
       }
     });
     audio.setAmbience(true);
+    const controls = () => ({ low: this.lowFx(), flashes: save().settings.reducedFlashes, motion: !!this.reducedMq?.matches });
+    if (LIGHT_BUILD) this.light2 = LIGHT_V2 || this.cfg.preview?.light ? new LightView(this, { controls, boss: this.bossView['body'], fx: () => this.fx2 }) : null;
     if (FX_BUILD)
       this.fx2 = FX_V2 || this.cfg.preview?.fx ? new FxView(this, {
-        controls: () => ({ low: this.lowFx(), flashes: save().settings.reducedFlashes, motion: !!this.reducedMq?.matches }),
+        controls,
         // (the layer moves these between depths; bracket access: BossView keeps them private)
         pickup: this.bossView['pickup'],
         pickupGlow: this.bossView['glow'],
@@ -1276,6 +1282,7 @@ export class GameScene extends Phaser.Scene {
     }
     this.parried.clear();
     if (FX_BUILD) this.fx2?.draw(st, p);
+    if (LIGHT_BUILD) this.light2?.draw(st, p);
     this.updateTranslucency();
 
     const ptr = this.input.activePointer;
@@ -1301,6 +1308,7 @@ export class GameScene extends Phaser.Scene {
       uiCam: !!this.uiCam && this.cameras.cameras.includes(this.uiCam) && this.uiCam.visible,
       game: [this.scale.width, this.scale.height], cam: this.zoomed ? Object.values(this.follow.rect()) : null, markers: this.markerCount,
       ...(this.fx2 ? { fx: this.fx2.stats() } : {}),
+      ...(this.light2 ? { light: this.light2.stats() } : {}),
       step: (n: number) => {
         for (let i = 0; i < n; i++) this.driver.advance(1000 / TICK_RATE, () => this.input2.sample(), this.onTick);
       },

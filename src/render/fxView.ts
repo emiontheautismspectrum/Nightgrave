@@ -822,7 +822,7 @@ export function pickupCrowded(st: SimState, x: number, y: number): boolean {
 }
 
 /** Props that light the ground, and how far below their base the pool lies. */
-const LAMPS: Partial<Record<string, number>> = { gas_lamp_0: -2, gas_lamp_short: -2, hunter_wagon: 6, cabin_window: 2 };
+export const LAMPS: Partial<Record<string, number>> = { gas_lamp_0: -2, gas_lamp_short: -2, hunter_wagon: 6, cabin_window: 2 };
 
 /** Ground details [sprite, frame, x, y, flipped]: fixed places outside the calm zone, clear of the rune stones. */
 const DETAILS: readonly (readonly ['fx_crack' | 'fx_dust', number, number, number, boolean])[] = [

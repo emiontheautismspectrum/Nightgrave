@@ -16,10 +16,17 @@
    arena, without and with the blood-moon tint; the hero over his glow. The alphas and the lamps are read from the TypeScript
    source, so the check always measures what the game draws.
 
+5. LIGHT V2 (gating; src/render/lightV2.ts, dark until LIGHT_V2): the ground sweep once more with the smooth light on the
+   floor: the sheen, the beams (at rest and at both ends of their sway) and the lamps; without and with the strongest part of
+   the hero's pool (at its parry peak), of a boss's pool and of both under EVERY position; the threats also over their glows of
+   section 4 and under the blood-moon tint. The hero and the boss bodies over their own pools. The numbers are read from
+   the TypeScript source and the formula is compared with samples of the real one (tests/fixtures/light_v2_samples.json).
+
 If a value is below target, fix the GROUND (darker/calmer), never recolor threats.
 Usage: python3 tools/check_readability.py
 """
 import json
+import math
 import os
 import re
 import sys
@@ -141,38 +148,45 @@ OVERHANG_FADE = 0.35
 HERO_MIN = 4.0  # hero body vs the ground under it  # the game fades the overhang when an actor is near the arena edge (GameScene)
 
 
-def ts(pattern, text, what):
-    m = re.search(pattern, text)
+def ts(pattern, text, what, flags=0):
+    m = re.search(pattern, text, flags)
     if not m:
         raise SystemExit(f"check_readability: {what} not found in src/render (keep the pattern of the constant)")
     return m.group(1)
 
 
+# which glow of the effects v2 lies under a threat (src/render/fxV2.ts glowFrame)
+GLOWS = {"orb_small": ("fx_glow_violet", 0), "rune_shard": ("fx_glow_violet", 0), "orb_split": ("fx_glow_violet", 0),
+         "orb_large": ("fx_glow_violet", 1), "orb_armored": ("fx_glow_violet", 1), "wraith": ("fx_glow_violet", 2),
+         "blade": ("fx_glow_blood", 0), "blood_sigil": None, "hex_knot": None, "briar_tile": None, "briar_post": None}
+
+
+def lamp_places(props):
+    """The centres of the pools of light on the floor (LAMPS in src/render/fxView.ts)."""
+    view = open(os.path.join(ROOT, "src", "render", "fxView.ts"), encoding="utf-8").read()
+    lamps = {k: int(v) for k, v in re.findall(r"(\w+): (-?\d+)", ts(r"const LAMPS[^=]*= \{([^}]*)\}", view, "LAMPS"))}
+    return [(math.floor(q["x"] + q["w"] / 2 + 0.5), q["baseY"] + lamps[q["sprite"]]) for q in props if q["sprite"] in lamps]
+
+
 def effects_v2(floor, props, put, rgb, al, fog_mask, fog_rgb):
     """Section 4: the threats over their glows, light pools, fog banks and the blood-moon tint. Returns ok."""
     rd = lambda n: open(os.path.join(ROOT, "src", "render", n), encoding="utf-8").read()  # noqa: E731
-    rules, view = rd("fxV2.ts"), rd("fxView.ts")
+    rules = rd("fxV2.ts")
     bank_a = float(ts(r"fog: \{ alpha: ([\d.]+)", rules, "FX.fog.alpha"))
     moon_a = float(ts(r"moonAlpha: ([\d.]+)", rules, "FX.moonAlpha"))
-    lamps = {k: int(v) for k, v in re.findall(r"(\w+): (-?\d+)", ts(r"const LAMPS[^=]*= \{([^}]*)\}", view, "LAMPS"))}
     spr = lambda n, i, w: load_idx(os.path.join(ASSETS, "sprites", f"{n}.png"))[:, i * w:(i + 1) * w]  # noqa: E731
     scene = floor.copy()
     light = spr("fx_light", 1, 56)
-    for q in props:
-        if q["sprite"] in lamps:
-            x, y = round(q["x"] + q["w"] / 2) - 28, q["baseY"] + lamps[q["sprite"]] - 13
-            for yy, xx in np.argwhere(light != -1):
-                if 0 <= y + yy < scene.shape[0] and 0 <= x + xx < scene.shape[1]:
-                    scene[y + yy, x + xx] = RGB[light[yy, xx]]
+    for x, y in lamp_places(props):
+        for yy, xx in np.argwhere(light != -1):
+            if 0 <= y - 13 + yy < scene.shape[0] and 0 <= x - 28 + xx < scene.shape[1]:
+                scene[y - 13 + yy, x - 28 + xx] = RGB[light[yy, xx]]
     scenes = [(bank, moon) for moon in (0.0, moon_a) for bank in (0.0, bank_a)]
     fa = al.get("fog_overlay", 1.0)
     ok = True
-    kinds = {"orb_small": ("fx_glow_violet", 0), "rune_shard": ("fx_glow_violet", 0), "orb_split": ("fx_glow_violet", 0),
-             "orb_large": ("fx_glow_violet", 1), "orb_armored": ("fx_glow_violet", 1), "wraith": ("fx_glow_violet", 2),
-             "blade": ("fx_glow_blood", 0), "blood_sigil": None, "hex_knot": None, "briar_tile": None, "briar_post": None}
     man = json.load(open(os.path.join(ASSETS, "atlas", "manifest.json")))["sprites"]
     print(f"effects v2 (glow under the threat, light pools; without and with fog banks at {bank_a} everywhere, blood moon {moon_a}):")
-    for name, gl in kinds.items():
+    for name, gl in GLOWS.items():
         hue = PROJECTILES[name]
         w = man[name]["w"]
         sheet = load_idx(os.path.join(ASSETS, "sprites", f"{name}.png"))
@@ -215,6 +229,127 @@ def effects_v2(floor, props, put, rgb, al, fog_mask, fog_rgb):
         good = min(mins) >= HERO_MIN
         ok &= good
         print(f"  hero {name:11s} over his glow: min {min(mins):.2f} (>= {HERO_MIN}) {'OK' if good else 'FAIL'}")
+    return ok
+
+
+def smooth_edge(u):
+    q = np.clip((1 - u) / 0.62, 0, 1)
+    return q * q * (3 - 2 * q)
+
+
+def smooth_pool(d):
+    return np.where(d < 1, (1 - np.minimum(d, 1) ** 2) ** 2, 0.0)
+
+
+class Light:
+    """The light of src/render/lightV2.ts: its constants from the source, its formula once more in numpy."""
+
+    def __init__(self):
+        text = open(os.path.join(ROOT, "src", "render", "lightV2.ts"), encoding="utf-8").read()
+        body = ts(r"export const LIGHT = \{(.*?)\n\} as const;", re.sub(r"/\*\*.*?\*/", "", text, flags=re.S), "LIGHT", re.S)
+        num = lambda pat: [float(v) for v in ts(pat, body, pat).split(",")]  # noqa: E731
+        obj = lambda src: {k: float(v) for k, v in re.findall(r"(\w+): (-?[\d.]+)", src)}  # noqa: E731
+        self.moon, self.warm, self.shaft = (np.array(num(rf"{k}: \[([^\]]*)\]")) for k in ("moon", "warm", "shaft"))
+        self.angle = math.radians(num(r"angleDeg: ([\d.]+)")[0])
+        self.sway = num(r"sway: ([\d.]+)")[0]
+        self.beams = [obj(b) for b in re.findall(r"\{([^}]*)\}", ts(r"beams: \[(.*?)\]", body, "beams", re.S))]
+        self.sheen, self.lamp, self.hero, self.boss = (obj(ts(rf"{k}: \{{([^}}]*)\}}", body, k)) for k in ("sheen", "lamp", "hero", "boss"))
+
+    def beam(self, b, xx, yy, shift):
+        sx, sy = math.sin(self.angle), math.cos(self.angle)
+        dx = xx - b["x"]
+        v = (dx * sx + yy * sy) / b["len"]
+        u = (dx * sy - yy * sx - shift) / b["half"]
+        start = np.where(v < 0.5, 0.12 + 1.76 * v, 1)
+        ends = np.clip(np.minimum(v / 0.06, (1 - v) / 0.45), 0, 1)
+        streak = 0.84 + 0.16 * np.cos(u * 9.4 + 1.1)
+        return np.where((np.abs(u) < 1) & (v > 0) & (v < 1), smooth_edge(np.abs(u)) * streak * start * ends * ends * (3 - 2 * ends), 0) * b["k"]
+
+    def sheen_at(self, xx, yy):
+        s = self.sheen
+        return smooth_pool(np.hypot((xx - s["x"]) / s["rx"], (yy - s["y"]) / s["ry"])) * s["k"]
+
+    def shafts_at(self, xx, yy, shift=0.0):
+        keep = 1.0
+        for b in self.beams:
+            keep = keep * (1 - self.beam(b, xx, yy, shift))
+        return 1 - keep
+
+    def check(self):
+        """Is this the same light as the game's? (samples written by tests/light_v2.test.ts)"""
+        q = json.load(open(os.path.join(ROOT, "tests", "fixtures", "light_v2_samples.json")))
+        worst = max(max(abs(float(self.sheen_at(x, y)) - a), abs(float(self.shafts_at(np.float64(x), np.float64(y))) - b)) for x, y, a, b in q)
+        if worst > 1e-3:
+            raise SystemExit(f"check_readability: the light formula differs from src/render/lightV2.ts by {worst:.4f}")
+
+
+def light_v2(floor, props, put, rgb, al, fog_mask, fog_rgb):
+    """Section 5. Returns ok."""
+    G = Light()
+    G.check()
+    lamps = lamp_places(props)
+    moon, warm = G.moon, G.warm
+    yy, xx = np.mgrid[0:floor.shape[0], 0:floor.shape[1]] + 0.5
+    blend = lambda img, col, a: img * (1 - a[..., None]) + col * a[..., None]  # noqa: E731
+    flat = lambda a: np.full(floor.shape[:2], a)  # noqa: E731
+
+    def lit(shift, hero=0.0, boss=0.0, tint=0.0):
+        img = floor * (1 - tint) + np.array(RGB[IDX["blood_dark"]]) * tint  # (the light lies above the tint)
+        img = blend(blend(img, moon, G.sheen_at(xx, yy)), G.shaft, G.shafts_at(xx, yy, shift))
+        for x, y in lamps:
+            img = blend(img, warm, smooth_pool(np.hypot((xx - x) / G.lamp["rx"], (yy - y) / G.lamp["ry"])) * G.lamp["k"])
+        return blend(blend(img, moon, flat(boss)), warm, flat(hero))
+
+    def seen(img):
+        put(img, rgb("fog_overlay"), fa)
+        put(img, rgb("vignette"), al.get("vignette", 1.0))
+        put(img, rgb("vignette_outer"), al.get("vignette_outer", 1.0))
+        put(img, rgb("forest_overhang"), OVERHANG_FADE)
+        return lum_rgb(img)
+
+    fa = al.get("fog_overlay", 1.0)
+    man = json.load(open(os.path.join(ASSETS, "atlas", "manifest.json")))["sprites"]
+    moon_a = float(ts(r"moonAlpha: ([\d.]+)", open(os.path.join(ROOT, "src", "render", "fxV2.ts"), encoding="utf-8").read(), "FX.moonAlpha"))
+    peak = G.hero["k"] + G.hero["parry"]
+    rest = [seen(lit(s)) for s in (-G.sway, 0.0, G.sway)]
+    pools = [seen(lit(0.0, hero=peak)), seen(lit(0.0, boss=G.boss["k"])), *(seen(lit(s, hero=peak, boss=G.boss["k"])) for s in (-G.sway, 0.0, G.sway))]
+    tinted = seen(lit(0.0, tint=moon_a))
+    ok = True
+    print("light v2 (sheen, beams at rest and swaying, lamps | the hero's / a boss's pool at its strongest everywhere | both, and swaying | with the glows of effects v2 | and the blood moon):")
+    for name, hue in PROJECTILES.items():
+        if name not in man:
+            continue
+        w = man[name]["w"]
+        sheet = load_idx(os.path.join(ASSETS, "sprites", f"{name}.png"))
+        frames = [sheet[:, i * w:(i + 1) * w] for i in range(sheet.shape[1] // w)]
+        run = lambda lum, g=None: sweep(lum, fog_mask, fog_rgb, fa, frames, hue, g).min()  # noqa: E731
+        mins = [min(run(q) for q in rest), run(pools[0]), run(pools[1]), min(run(q) for q in pools[2:])]
+        gl = GLOWS.get(name)
+        if gl:
+            glows = [load_idx(os.path.join(ASSETS, "sprites", f"{gl[0]}.png"))[:, i * 28:(i + 1) * 28] for i in ((0, 1) if gl[0] == "fx_glow_blood" else (gl[1],))]
+            mins += [min(run(q, g) for g in glows) for q in (rest[1], tinted)]
+        good = min(mins) >= TARGET[hue]
+        ok &= good
+        print(f"  {name:18s} ({hue:6s}) min " + " | ".join(f"{m:.2f}" for m in mins) + f" (>= {TARGET[hue]}) {'OK' if good else 'FAIL'}")
+    bodies = [(n, HERO_MIN, [seen(lit(s, hero=peak)) for s in (-G.sway, 0.0, G.sway)]) for n in hero_bodies(man)]
+    bodies += [(n, BOSS_MIN, [*rest, *(seen(lit(s, boss=G.boss["k"])) for s in (-G.sway, 0.0, G.sway))]) for n in BOSS_BODIES if n in man]
+    x0, y0, x1, y1 = L.ARENA
+    for name, need, scenes in bodies:
+        f = load_idx(os.path.join(ASSETS, "sprites", f"{name}.png"))[:, :man[name]["w"]]
+        body = (f != -1) & (f != IDX["bg0"]) & ((f != IDX["bg1"]) | (need == HERO_MIN))
+        l_body = float(lum_rgb(np.array([RGB[i] for i in f[body]], dtype=np.float64)).mean())
+        h, w = f.shape
+        silp = np.zeros((h + 6, w + 6), dtype=bool)
+        silp[3:3 + h, 3:3 + w] = f != -1
+        ring = np.zeros_like(silp)
+        for dy in range(-3, 4):
+            for dx in range(-3, 4):
+                ring |= np.roll(np.roll(silp, dy, 0), dx, 1)
+        ring &= ~silp
+        worst = min(float(((l_body + 0.05) / (ring_lum(q, ring, np.arange(y0 - 3, y1 - h - 3), np.arange(x0 - 3, x1 - w - 3)) + 0.05)).min()) for q in scenes)
+        good = worst >= need
+        ok &= good
+        print(f"  {name:22s} over its pool: min {worst:.2f} (>= {need}) {'OK' if good else 'FAIL'}")
     return ok
 
 
@@ -349,6 +484,7 @@ def main():
         print(f"  boss {name:18s} body vs ground: min {br.min():.2f} median {np.median(br):.2f} (>= {BOSS_MIN}) "
               f"{'OK' if ok else 'FAIL'}")
     failed |= not effects_v2(floor, props, put, rgb, al, fog_mask, fog_rgb)
+    failed |= not light_v2(floor, props, put, rgb, al, fog_mask, fog_rgb)
     g = load_idx(os.path.join(bgd, "arena_ground.png"))
     cx0, cy0, cx1, cy1 = L.CALM_ZONE
     z = LUM[g[cy0:cy1, cx0:cx1]]
