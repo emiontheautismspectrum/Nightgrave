@@ -40,12 +40,14 @@ def read_title():
 
 
 # Atlas frames stored trimmed to their opaque box (tools/nglib/pack.py): the big, mostly empty frames of the DARK
-# boss art and the DARK effects v2 only (never a production sprite, a tile or a shell part), so the atlas stays 512 x 1024.
+# boss art and the DARK effects v2 only (never a production sprite, a tile or a shell part).
 ATLAS_TRIM = ("thorn_mother_", "lich_king_", "toller_tp_", "toller_throw", "toller_strike", "fx_")
 # Frames packed LAST, into the free space the others leave (the ends of rows, gaps under low frames): adding one of them
 # never moves another frame.
 ATLAS_FILL = ("fx_",)
 ATLAS_WIDTH = 512
+# Stage H0: 1024 -> 2048, room for the hero sets of docs/HERO_ART_SPEC.md (~106k px with their gaps; ~38k were free at 1024).
+ATLAS_HEIGHT = 2048
 
 
 def png_bytes(a):
@@ -110,7 +112,8 @@ def build_all():
     assert not overlap, overlap
     sprites = {**game, **art["sprites"], **shells}
     groups = {**{n: "gameplay" for n in game}, **art["groups"], **{n: "shell" for n in shells}}
-    atlas, atlas_json = pack(sprites, width=ATLAS_WIDTH, trim=ATLAS_TRIM, fill=ATLAS_FILL)
+    atlas, atlas_json = pack(sprites, width=ATLAS_WIDTH, trim=ATLAS_TRIM, fill=ATLAS_FILL, min_height=ATLAS_HEIGHT)
+    assert atlas.shape == (ATLAS_HEIGHT, ATLAS_WIDTH), f"the atlas grew to {atlas.shape}: more texture memory is a decision"
     return game, art, shells, sprites, groups, atlas, atlas_json
 
 

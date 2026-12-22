@@ -111,10 +111,10 @@ def dust():
 
 
 def _ghost(src, body, core):
-    """A dash afterimage: the hero's dash silhouette, dithered (first denser, then sparser)."""
+    """A dash afterimage: the hero's dash silhouette in its own size, dithered (first denser, then sparser)."""
     frames = []
     for i, keep in enumerate((0.5, 0.25)):
-        a = C.new(16, 16)
+        a = C.new(src.shape[1], src.shape[0])
         op = src != C.T
         a[op] = C.ci(body)
         inner = op.copy()

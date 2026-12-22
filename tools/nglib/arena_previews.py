@@ -7,12 +7,7 @@ from PIL import Image
 from . import canvas as C
 from . import font
 from .palette import RGB
-from .scene import H, W, compose_rgb, paste_rgb, upscale
-
-
-def _hero(cx, cy):
-    """Hero actors exactly as GameScene places them (sprite centre y-4, shadow centre y+5)."""
-    return [("hero_shadow", 0, cx - 6, cy + 2, cy + 4, False), ("knight_idle", 0, cx - 8, cy - 12, cy + 4, False)]
+from .scene import H, W, compose_rgb, hero_actor, paste_rgb, upscale
 
 
 def arena_board(art, threat_sprites):
@@ -20,7 +15,7 @@ def arena_board(art, threat_sprites):
     L = art["layout"]
     rng = np.random.default_rng(777)
     cx, cy = L["heroSpawn"]
-    actors = _hero(cx, cy)
+    actors = hero_actor(sp, "knight_idle", 0, cx, cy)
     px, py = L["portal"]
     actors.append(("shade_rise", 4, px - 8, py - 18, py + 2, False))
     h = next(h for h in L["hollows"] if h["side"] == "right")
@@ -58,8 +53,8 @@ def translucency_demo(art, threat_sprites):
         x0 = int(np.clip(hx - cw // 2, 0, W - cw))
         y0 = int(np.clip(p["baseY"] - ch + 8, 0, H - ch))
         fade = 0.45 if p["w"] > 40 else 0.35
-        normal = compose_rgb(bg, sp, props, _hero(hx, hy), alphas=art["layout"]["alphas"])
-        faded = compose_rgb(bg, sp, props, _hero(hx, hy), alphas=art["layout"]["alphas"], prop_alpha={i: fade})
+        normal = compose_rgb(bg, sp, props, hero_actor(sp, "knight_idle", 0, hx, hy), alphas=art["layout"]["alphas"])
+        faded = compose_rgb(bg, sp, props, hero_actor(sp, "knight_idle", 0, hx, hy), alphas=art["layout"]["alphas"], prop_alpha={i: fade})
         crop = lambda im: im[y0:y0 + ch, x0:x0 + cw]  # noqa: E731
         tiles.append((crop(normal), crop(faded), f"FADED {int(fade * 100)}%"))
     pad = 6
@@ -86,7 +81,7 @@ def scene_only(art, threat_sprites):
     """The composed arena (props, forest, overhang) with the hero only: base for close-up previews."""
     sp = {**art["sprites"], **threat_sprites}
     cx, cy = art["layout"]["heroSpawn"]
-    return compose_rgb(art["backgrounds"], sp, art["props"], _hero(cx, cy), alphas=art["layout"]["alphas"])
+    return compose_rgb(art["backgrounds"], sp, art["props"], hero_actor(sp, "knight_idle", 0, cx, cy), alphas=art["layout"]["alphas"])
 
 
 def squint_test(board_rgb):

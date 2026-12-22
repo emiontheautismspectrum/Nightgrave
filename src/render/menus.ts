@@ -11,6 +11,7 @@ import { audio } from './audio';
 import { HERO_IDS, HEROES, type HeroId } from '../data/heroes';
 import { ATLAS, frame } from './assets';
 import { BEST_HEADER, fmtBestRow, fmtEntry } from './bestFormat';
+import { HERO_VIEWS, menuSprite } from './heroViews';
 import { C, FONT, type MenuPage, type MenuView } from './ui';
 import { chooseLang, getLang, LANG_SETTINGS_LIST, OWN_NAME, t, type Key, type LangSetting } from '../i18n';
 import { fmtDate, fmtDec, fmtInt } from '../i18n/format';
@@ -239,7 +240,8 @@ export function heroPage(back: () => void, onPick: () => void): MenuPage {
         HERO_IDS.forEach((h, i) => {
           const y = rowY(i);
           // the sprite (y-22..y+10) sits above the ability line (y+11..y+19): the line can stay centred on any width
-          const sp = scene.add.sprite(40, Math.round(y - 6), ATLAS, frame(`${h}_idle`)).setScale(2); // clear of the frame
+          const m = menuSprite(HERO_VIEWS[h], 'row');
+          const sp = scene.add.sprite(40, Math.round(y - 6) + m.dy, ATLAS, frame(`${h}_idle`)).setScale(m.scale); // clear of the frame
           if (scene.anims.exists(`${h}_idle`)) sp.play(`${h}_idle`);
           out.push(sp);
           HERO_LINES(h).forEach((l, k) => out.push(snap(addText(scene, W / 2, Math.round(y + 12 + k * 9), l, { color: C.dim }).setOrigin(0.5))));
@@ -249,7 +251,8 @@ export function heroPage(back: () => void, onPick: () => void): MenuPage {
       }
       HERO_IDS.forEach((h) => {
         const x = heroX(h);
-        const sp = scene.add.sprite(x, 98, ATLAS, frame(`${h}_idle`)).setScale(3).setDepth(1001);
+        const m = menuSprite(HERO_VIEWS[h], 'page');
+        const sp = scene.add.sprite(x, 98 + m.dy, ATLAS, frame(`${h}_idle`)).setScale(m.scale).setDepth(1001);
         if (scene.anims.exists(`${h}_idle`)) sp.play(`${h}_idle`);
         out.push(sp);
         HERO_LINES(h).forEach((l, k) => out.push(snap(addText(scene, x, 146 + k * 10, l, { color: C.dim }).setOrigin(0.5).setDepth(1001))));

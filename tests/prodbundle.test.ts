@@ -31,6 +31,11 @@ describe('production bundle', () => {
       // the FX_V2 effects (?fx=2, src/render/fxV2.ts) are dark: neither the parameter nor the layer is in the bundle
       expect(js).not.toMatch(/get\("fx"\)|get\('fx'\)/);
       expect(js).not.toContain('fx_v2_layer');
+      // the skin and hurtbox preview (?skin=, ?hitbox=1, src/render/heroViews.ts) is `npm run dev` only
+      expect(js).not.toMatch(/get\(["'`](skin|hitbox)["'`]\)/);
+      expect(js).not.toMatch(/hitbox/i);
+      expect(js).not.toMatch(/preview\?*\.skin|\bskin:/);
+      expect(js).not.toMatch(/unknown skin|no idle frames/);
       // nor are its clustered edge markers (src/render/markerView.ts; property names survive the minifier)
       const markerView = readFileSync(join(__dirname, '../src/render/markerView.ts'), 'utf8');
       for (const name of ['perEdge', 'swapTicks']) {

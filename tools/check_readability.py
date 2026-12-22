@@ -49,6 +49,11 @@ BOSS_BODIES = ("eye_sentinel_idle", "lich_mage_idle", "lich_king_idle", "thorn_m
 BOSS_MIN = 2.0
 
 
+def hero_bodies(man):
+    """The idle sprite of every skin that has one, from every side it is drawn."""
+    return [n for s in spec.HERO_SKINS for n in (f"{s}_idle{v}" for v in spec.HERO_VIEWS.values()) if n in man]
+
+
 def lum_table():
     def lin(c):
         c = c / 255
@@ -186,14 +191,16 @@ def effects_v2(floor, props, put, rgb, al, fog_mask, fog_rgb):
         good = min(mins) >= TARGET[hue]
         ok &= good
         print(f"  {name:11s} ({hue:6s}) min {mins[0]:.2f}, in fog {mins[1]:.2f}, blood moon {mins[2]:.2f} / {mins[3]:.2f} (>= {TARGET[hue]}) {'OK' if good else 'FAIL'}")
-    # the hero (drawn 4 px up) over his glow (2 px down), on the plain floor and under the tint
+    # the hero (his feet line 4 px under the sim position) over his glow (centred 2 px under it), on the plain floor and
+    # under the tint
     x0, y0, x1, y1 = L.ARENA
-    for name in ("knight_idle", "wisp_idle"):
-        f = spr(name, 0, 16)
+    for name in hero_bodies(man):
+        w, h = man[name]["w"], man[name]["h"]
+        f = spr(name, 0, w)
         body = (f != -1) & (f != IDX["bg0"])
         l_body = float(lum_rgb(np.array([RGB[i] for i in f[body]], dtype=np.float64)).mean())
-        silp = np.zeros((22, 22), dtype=bool)
-        silp[3:19, 3:19] = f != -1
+        silp = np.zeros((h + 6, w + 6), dtype=bool)
+        silp[3:3 + h, 3:3 + w] = f != -1
         ring = np.zeros_like(silp)
         for dy in range(-3, 4):
             for dx in range(-3, 4):
@@ -203,7 +210,7 @@ def effects_v2(floor, props, put, rgb, al, fog_mask, fog_rgb):
         for tint in (0.0, moon_a):
             img = scene * (1 - tint) + np.array(RGB[IDX["blood_dark"]]) * tint
             for i in (0, 1):
-                rl = ring_lum(lum_rgb(img), ring, np.arange(y0 - 3, y1 - 19), np.arange(x0 - 3, x1 - 19), spr("fx_glow_hero", i, 36), 6)
+                rl = ring_lum(lum_rgb(img), ring, np.arange(y0 - 3, y1 - h - 3), np.arange(x0 - 3, x1 - w - 3), spr("fx_glow_hero", i, 36), h // 2 - 2)
                 mins.append(float(((l_body + 0.05) / (rl + 0.05)).min()))
         good = min(mins) >= HERO_MIN
         ok &= good
@@ -285,9 +292,10 @@ def main():
               f" (>= {TARGET[hue]}) {'OK' if ok else 'FAIL'} | over props: {below * 100:.1f}% below target"
               f" (goal < {GOAL_OVER_PROPS[hue] * 100:.0f}%) {'OK' if goal_ok else 'MISSED'} | lit runes: min {rt.min():.2f}")
     # hero: body (all opaque pixels except its dark outline) vs the ground under it, everywhere in the arena
-    for name in ("knight_idle", "wisp_idle"):
+    man = json.load(open(os.path.join(ASSETS, "atlas", "manifest.json")))["sprites"]
+    for name in hero_bodies(man):
         sheet = load_idx(os.path.join(ASSETS, "sprites", f"{name}.png"))
-        f = sheet[:, :sheet.shape[0]]
+        f = sheet[:, :man[name]["w"]]
         body = (f != -1) & (f != IDX["bg0"])
         cols = np.array([RGB[i] for i in f[body]], dtype=np.float64)
         l_body = float(lum_rgb(cols).mean())
@@ -312,7 +320,6 @@ def main():
         failed |= not ok
         print(f"  hero {name:11s} body vs ground: min {hr.min():.2f} median {np.median(hr):.2f} (>= {HERO_MIN}) "
               f"{'OK' if ok else 'FAIL'}")
-    man = json.load(open(os.path.join(ASSETS, "atlas", "manifest.json")))["sprites"]
     for name in BOSS_BODIES:
         if name not in man:
             continue

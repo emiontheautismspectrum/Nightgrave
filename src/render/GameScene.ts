@@ -5,19 +5,20 @@
 import Phaser from 'phaser';
 import { addText, setTextColor, setTextValue, snap, type UIText } from './text';
 import { TITLE, VIEW_HEIGHT, VIEW_WIDTH } from '../config';
-import { TICK_RATE, type Difficulty } from '../data/tuning';
+import { TICK_RATE, TUNING, type Difficulty } from '../data/tuning';
 import { utcDateKey } from '../daily';
 import { encodeReplay, type Replay } from '../sim/replay';
 import { dashCooldownLeft, dashDirection, isDashing, isFading, isInvulnerable, isParryActive, parryCooldownLeft, parryCooldownOf, Sim } from '../sim/sim';
 import { drawHeroFx } from './heroView';
 import { arcGeom, arcPixels, type ArcGeom } from './knightArc';
 import { heroDef } from '../data/heroes';
+import { flipSide, heroAnchor, heroBox, HERO_VIEWS, pickFacing, poseKeys, ringPixels, type Facing, type HeroAnim, type HeroView, type PoseKeys, type SkinId } from './heroViews';
 import { HOLLOWS, RUNES } from '../data/arena';
 import type { BossKind, SimEvent } from '../sim/state';
 import type { ForceAttack } from '../sim/boss';
 import type { Features } from '../data/features';
 import { bestScore, mergeFromDisk, persist, recordRun, save, shouldSaveRun } from '../storage';
-import { ARENA_PROPS, ATLAS, MANIFEST, bgKey, createAnimations, frame, preloadAssets, type SpriteName } from './assets';
+import { ARENA_PROPS, ATLAS, MANIFEST, bgKey, createAnimations, frame, hasSprite, preloadAssets, type SpriteName } from './assets';
 import { audio } from './audio';
 import { pickMusic, SoundDiffer } from './audioLogic';
 import { BossView } from './BossView';
@@ -72,6 +73,8 @@ const ARENA_RECT = MANIFEST.layout.arena as [number, number, number, number];
 const OVERHANG_DEPTH = 8; // forest overhang reaches at most 8 px into the arena (arena_layout.OVERHANG_MAX)
 /** Base y of the portal altar prop: the shade and its ignite telegraph draw in front of it. */
 const ALTAR_BASE = ARENA_PROPS.props.find((p) => p.sprite === 'portal_altar')?.baseY ?? 0;
+/** The hero moved this much (px) since the last frame: he runs. */
+const MOVED_PX = 0.3;
 const FONT = '"Press Start 2P", monospace';
 
 export type HeroKind = HeroId;
@@ -96,9 +99,10 @@ export interface RunConfig {
   /**
    * Dev preview only (`npm run dev` with ?flags= / ?boss=, src/web/devPreview.ts): the run is simulated under these
    * variant flags and may force its first boss and that boss's attack. Never set in production builds; such a run has
-   * no replay, is never saved, never submitted, never a best, and shows a PREVIEW tag.
+   * no replay, is never saved, never submitted, never a best, and shows a PREVIEW tag. `skin`: the look of another
+   * skin over the same sim hero; `hitbox`: the true hurtbox is drawn (both render-only).
    */
-  preview?: { features: Features; firstBoss?: BossKind; forceAttack?: ForceAttack; fx?: boolean };
+  preview?: { features: Features; firstBoss?: BossKind; forceAttack?: ForceAttack; fx?: boolean; skin?: SkinId; hitbox?: boolean };
   isTouch: () => boolean;
   /** Quit to the title screen. */
   quit: (scene: Phaser.Scene) => void;
@@ -138,6 +142,13 @@ export class GameScene extends Phaser.Scene {
   lastReplay: Replay | null = null;
 
   private hero!: Phaser.GameObjects.Sprite;
+  /** The look of this run's hero (src/render/heroViews.ts), its sprite keys, and what is being shown of it. */
+  private view!: HeroView;
+  private poses!: PoseKeys;
+  private pose: HeroAnim = 'idle';
+  private face: Facing = 'side';
+  private facePos = { x: 0, y: 0 };
+  private declare hitboxGfx?: Phaser.GameObjects.Graphics;
   private shadow!: Phaser.GameObjects.Image;
   private pulse!: Phaser.GameObjects.Sprite;
   private reticle!: Phaser.GameObjects.Image;
@@ -209,8 +220,9 @@ export class GameScene extends Phaser.Scene {
     this.events.on(Phaser.Scenes.Events.PRE_RENDER, this.filterCameras, this);
     this.buildArena();
     // y-sorted world: props, casters, hero, projectiles and effects all use depth = Y_SORT + base y
-    this.shadow = this.add.image(0, 0, ATLAS, frame('hero_shadow'));
-    this.hero = this.add.sprite(0, 0, ATLAS, frame(`${this.cfg.hero}_idle`));
+    this.takeView();
+    this.shadow = this.add.image(0, 0, ATLAS, frame(this.view.shadow as SpriteName));
+    this.hero = this.add.sprite(0, 0, ATLAS, frame(this.poses.idle.side as SpriteName)).setOrigin(0.5, 1); // y = the feet line
     this.pulse = this.add.sprite(0, 0, ATLAS, frame('parry_pulse')).setVisible(false);
     // fog, vignette and the thin near-forest overhang above the world, then telegraph copies, reticle, HUD
     // flat layers are palette-pure PNGs made translucent here (alphas shared with previews/checks via the manifest)
@@ -328,6 +340,7 @@ export class GameScene extends Phaser.Scene {
         orbs: this.orbs,
         heroParts: [this.hero, this.pulse, this.heroFx, this.chevron],
         score: this.hudScore,
+        hero: () => this.view,
         // the edge of the screen: the arena, cut by the zoomed camera window
         view: () => {
           const [x0, y0, x1, y1] = ARENA_RECT;
@@ -862,8 +875,56 @@ export class GameScene extends Phaser.Scene {
     if (save().settings.hintParrySeen) this.ctxHints.shown.add('parry');
     if (save().settings.hintDashSeen) this.ctxHints.shown.add('dash');
     if (!save().settings.touchHintSeen && !this.hint) this.showTouchHint();
-    this.hero.setVisible(true).play(`${this.cfg.hero}_idle`);
-    this.shadow.setVisible(true);
+    this.takeView();
+    this.hero.setVisible(true);
+    this.playHero('idle');
+    this.shadow.setVisible(true).setFrame(frame(this.view.shadow as SpriteName));
+  }
+
+  /** The look for this run: the hero's own skin (dev preview only: `?skin=` puts another one over the same sim hero). */
+  private takeView(): void {
+    const skin: SkinId = (import.meta.env.DEV ? this.cfg.preview?.skin : undefined) ?? this.cfg.hero;
+    this.view = HERO_VIEWS[skin];
+    this.poses = poseKeys(skin, hasSprite);
+    this.face = 'side';
+  }
+
+  /** Start one of the hero's animations from its first frame, seen from the current facing. */
+  private playHero(anim: HeroAnim): void {
+    this.pose = anim;
+    this.hero.play(this.poses[anim][this.face]);
+  }
+
+  /** The hero turned while a loop plays: the same loop goes on from the same frame, seen from the new side. */
+  private turnHero(): void {
+    const key = this.poses[this.pose][this.face];
+    const a = this.hero.anims;
+    if (a.currentAnim?.key === key) return;
+    const { currentFrame, accumulator, nextTick } = a;
+    this.hero.play({ key, startFrame: (currentFrame?.index ?? 1) - 1 }); // (Phaser counts a frame's index from 1)
+    a.accumulator = accumulator;
+    a.nextTick = nextTick;
+  }
+
+  /**
+   * Which side of the hero is seen (render-only, from sim state): his movement, his dash, or the aim of a parry. The
+   * parry's view is chosen at the press (`press`) and held while the pose lasts, so the pose never starts over.
+   */
+  private faceHero(press = false): void {
+    const st = this.sim.state;
+    const h = st.hero;
+    const step = { x: h.x - this.facePos.x, y: h.y - this.facePos.y }; // (not dirX / dirY: stale in a dash's last tick)
+    const moved = Math.abs(step.x) + Math.abs(step.y) > MOVED_PX;
+    if (!press) this.facePos = { x: h.x, y: h.y };
+    const aim = { x: h.aimX, y: h.aimY };
+    if (press) this.face = pickFacing(this.face, aim, aim, 'parry');
+    else if (isDashing(st, this.sim.params)) this.face = pickFacing(this.face, { x: h.dashDirX, y: h.dashDirY }, aim, 'dash');
+    else if (!this.parrying()) this.face = pickFacing(this.face, step, aim, moved ? 'move' : 'idle');
+  }
+
+  /** The parry pose is still being shown (it outlasts the pulse a little). */
+  private parrying(): boolean {
+    return (this.pose === 'parry' && this.hero.anims.isPlaying) || isParryActive(this.sim.state, this.sim.params);
   }
 
   override update(_time: number, delta: number): void {
@@ -910,7 +971,7 @@ export class GameScene extends Phaser.Scene {
     if (this.pointsThisTick > 0) {
       // the points of this tick's parry, gold under Double Score, clear of projectiles, kills and the multiplier label
       const txt = `+${Math.round(this.pointsThisTick)}`;
-      const at = labelSpot(this.sim.state, this.labelBounds(), this.killsThisTick, txt.length * 8);
+      const at = labelSpot(this.sim.state, this.labelBounds(), this.killsThisTick, txt.length * 8, this.view.size);
       this.floatLabel(txt, at.x, at.y, doubleActive(this.sim.state) ? LABEL.pointsDouble : LABEL.points);
     }
     if (FX_BUILD) this.fx2?.tick(this.sim.state, this.sim.params);
@@ -952,7 +1013,8 @@ export class GameScene extends Phaser.Scene {
           this.pulse.setVisible(true).setScale(scale).play('parry_pulse');
           this.pulse.once(Phaser.Animations.Events.ANIMATION_COMPLETE, () => this.pulse.setVisible(false));
         }
-        this.hero.play(this.cfg.hero === 'knight' ? 'knight_parry' : 'wisp_pulse');
+        this.faceHero(true);
+        this.playHero('parry');
         break;
       }
       case 'parry_hit':
@@ -962,10 +1024,10 @@ export class GameScene extends Phaser.Scene {
         this.killsThisTick.push({ x: e.x, y: e.y });
         this.pointsThisTick += e.points;
         if (!this.lowFx()) this.burst('parry_spark', e.x, e.y);
-        if (this.cfg.hero === 'knight' && this.hero.anims.isPlaying) {
+        if (this.view.hitPause > 0 && this.hero.anims.isPlaying) {
           // render-only hit-stop: the parry pose holds for a moment (the sim never pauses)
           this.hero.anims.pause();
-          this.time.delayedCall(60, () => this.hero.anims.resume());
+          this.time.delayedCall(this.view.hitPause, () => this.hero.anims.resume());
         }
         this.vibrate(12);
         break;
@@ -973,7 +1035,7 @@ export class GameScene extends Phaser.Scene {
         // the full guard absorbed a hit: the projectile shatters, a short shake (the hero blinks through the i-frames)
         this.parried.add(e.id);
         this.burst('parry_spark', e.x, e.y);
-        this.floatLabel(tr('label.guard'), h.x, h.y - 18, LABEL.step);
+        this.floatLabel(tr('label.guard'), h.x, h.y + this.view.labelY, LABEL.step);
         if (save().settings.shake) this.cameras.main.shake(90, this.reducedFx() ? 0.003 : 0.006);
         this.vibrate(40);
         break;
@@ -984,18 +1046,19 @@ export class GameScene extends Phaser.Scene {
         if (!this.lowFx()) this.burst('parry_spark', e.x, e.y);
         break;
       case 'dash_start': {
-        const trail = this.cfg.hero === 'knight' ? 'knight_cloak_trail' : 'dash_trail'; // cloak vs flame streak
+        const trail = this.view.dashTrail as SpriteName; // cloak vs flame streak
         const t = this.add.sprite(h.x, h.y, ATLAS, frame(trail)).setFlipX(e.dirX < 0);
         t.setDepth(D_YSORT + h.y + 3);
         t.play(trail).once(Phaser.Animations.Events.ANIMATION_COMPLETE, () => t.destroy());
-        this.hero.play(`${this.cfg.hero}_dash`);
+        this.faceHero();
+        this.playHero('dash');
         break;
       }
       case 'mult_step': {
         // a small label near the hero, away from the nearest projectile; the HUD multiplier pulses
         const m = fmtDec(e.multiplier, 2);
         const txt = e.perfect ? tr('label.perfect', { m }) : tr('label.mult', { m });
-        const at = labelSpot(this.sim.state, this.labelBounds(), this.killsThisTick, txt.length * 8);
+        const at = labelSpot(this.sim.state, this.labelBounds(), this.killsThisTick, txt.length * 8, this.view.size);
         this.floatLabel(txt, at.x, at.y, e.perfect ? LABEL.perfect : LABEL.step);
         this.killsThisTick.push({ x: at.x, y: at.y, w: txt.length * 8 }); // the points popup keeps clear of it
         if (!this.reducedFx()) {
@@ -1087,7 +1150,7 @@ export class GameScene extends Phaser.Scene {
     // a dev start-wave or preview run is not a real run: no replay (neither is recorded) and never saved
     const dev = this.devRun();
     this.lastReplay = dev ? null : encodeReplay(st.seed, st.difficulty, hero, this.sim.log, meta);
-    this.hero.play(`${hero}_death`);
+    this.playHero('death');
     this.shadow.setVisible(false);
     this.burst('death_burst', st.hero.x, st.hero.y);
     if (save().settings.shake) this.cameras.main.shake(120, save().settings.reducedFlashes ? 0.004 : 0.01);
@@ -1137,7 +1200,7 @@ export class GameScene extends Phaser.Scene {
     const h = st.hero;
     const hx = Math.round(h.x);
     const hy = Math.round(h.y);
-    this.hero.setPosition(hx, hy - 4).setFlipX(h.facing < 0).setDepth(D_YSORT + hy + 4);
+    this.hero.setPosition(...heroAnchor(h.x, h.y)).setDepth(D_YSORT + hy + 4);
     // guard i-frames (isInvulnerable: the same rule as the sim): the hero blinks; steady and dimmed with reduced flashes
     const guardIframes = st.alive && st.tick < h.guardInvulnUntil && isInvulnerable(st, p);
     this.hero.setAlpha(!guardIframes ? 1 : this.reducedFx() ? 0.6 : Math.floor(this.time.now / 70) % 2 ? 0.35 : 1);
@@ -1150,15 +1213,13 @@ export class GameScene extends Phaser.Scene {
     this.drawChevron();
     this.drawKnightArc();
     if (st.alive) {
-      const anim = this.hero.anims.currentAnim?.key ?? '';
-      const busy = this.hero.anims.isPlaying && (anim.endsWith('_parry') || anim.endsWith('_pulse'));
-      if (isDashing(st, p)) {
-        if (!anim.endsWith('_dash')) this.hero.play(`${this.cfg.hero}_dash`);
-      } else if (!busy && !isParryActive(st, p)) {
-        const target = `${this.cfg.hero}_${this.cfg.hero === 'knight' && this.moving() ? 'run' : 'idle'}`;
-        if (anim !== target) this.hero.play(target);
-      }
+      this.faceHero();
+      const want = isDashing(st, p) ? 'dash' : this.parrying() ? null : this.view.anims.run && this.moving() ? 'run' : 'idle';
+      if (want && want !== this.pose) this.playHero(want);
+      else if (want) this.turnHero();
     }
+    this.hero.setFlipX(flipSide(this.hero.anims.currentAnim?.key ?? '', h.facing));
+    if (import.meta.env.DEV && this.cfg.preview?.hitbox) this.hitboxGfx = drawHitbox(this.hitboxGfx?.active ? this.hitboxGfx : this.add.graphics(), h.x, h.y);
 
     // projectiles: sync sprite pool with sim state by id
     const seen = new Set<number>();
@@ -1275,14 +1336,14 @@ export class GameScene extends Phaser.Scene {
     // the true parry zone (sampled from the sim's zone function), the aim indicator, guard pips and the ember trail
     const fx = this.heroFx;
     fx.clear().setDepth(D_YSORT + st.hero.y + 4.2);
-    drawHeroFx(fx, st, p, isParryActive(st, p), isDashing(st, p), this.time.now, this.reducedFx());
+    drawHeroFx(fx, st, p, isParryActive(st, p), isDashing(st, p), this.time.now, this.reducedFx(), this.view.pipsY);
     this.dust(st);
     // an arc hero (Knight) has no chevron: its always-visible shield arc shows the aim instead
     if (!st.alive || isDashing(st, p) || !p.parryFull) return;
     const h = st.hero;
     const [dx, dy] = dashDirection(h, this.input2.peek(), p);
     const cx = h.x + dx * 10;
-    const cy = h.y - 2 + dy * 10;
+    const cy = h.y + this.view.chevronY + dy * 10;
     const px = -dy;
     const py = dx;
     const ready = dashCooldownLeft(st, p) === 0;
@@ -1315,8 +1376,8 @@ export class GameScene extends Phaser.Scene {
     const g = this.arcGfx;
     g.clear();
     if (!geom) return publishArc(null);
-    // above every y-sorted prop (a prop never hides part of the shield), below the fog; the 24 px arc never overlaps
-    // the 16 px hero sprite
+    // above every y-sorted prop (a prop never hides part of the shield), below the fog; the 23 px arc clears a 16 px
+    // sprite and only crosses the corners of a 24 px one
     g.setDepth(D_FOG - 0.5);
     const px = this.arcPx;
     const outer = arcPixels(geom, 0, px);
@@ -1332,9 +1393,9 @@ export class GameScene extends Phaser.Scene {
   }
 
   private lastDir = { x: 1, y: 0, at: 0 };
-  /** Knight: small dust puffs on sharp direction changes (render-only). */
+  /** Small dust puffs on sharp direction changes (HeroView.dust, render-only). */
   private dust(st: { alive: boolean; hero: { x: number; y: number; dirX: number; dirY: number } }): void {
-    if (this.cfg.hero !== 'knight' || !st.alive || this.lowFx()) return;
+    if (!this.view.dust || !st.alive || this.lowFx()) return;
     const h = st.hero;
     const dot = h.dirX * this.lastDir.x + h.dirY * this.lastDir.y;
     if (dot < 0 && this.moving() && this.time.now - this.lastDir.at > 150) {
@@ -1574,7 +1635,8 @@ export class GameScene extends Phaser.Scene {
     const st = this.sim.state;
     const boxes: [number, number, number, number, number][] = [];
     const h = st.hero;
-    boxes.push([h.x - 8, h.y - 12, h.x + 8, h.y + 5, h.y + 4]); // also while dying: the death burst stays visible
+    const hb = heroBox(this.view, h.x, h.y);
+    boxes.push([hb.x0, hb.y0, hb.x1, h.y + 5, h.y + 4]); // also while dying: the death burst stays visible
     for (const pr of st.projectiles) {
       const hh = (this.orbs.get(pr.id)?.height ?? 12) / 2; // same base as the sprite's depth
       boxes.push([pr.x - hh, pr.y - hh, pr.x + hh, pr.y + hh, pr.y + hh]);
@@ -1610,13 +1672,24 @@ export class GameScene extends Phaser.Scene {
     }
   }
 
+  /** Stateful (it stores the position): a second call in the same frame says no. */
   private moving(): boolean {
     const h = this.sim.state.hero;
     const last = this.lastPos;
     this.lastPos = { x: h.x, y: h.y };
-    return Math.abs(h.x - last.x) + Math.abs(h.y - last.y) > 0.3;
+    return Math.abs(h.x - last.x) + Math.abs(h.y - last.y) > MOVED_PX;
   }
   private lastPos = { x: 0, y: 0 };
+}
+
+/**
+ * Dev preview only (?hitbox=1; not in a production bundle: tests/prodbundle.test.ts): the TRUE hurtbox, a ring round the
+ * sim position, whatever the size of the sprite.
+ */
+function drawHitbox(g: Phaser.GameObjects.Graphics, x: number, y: number): Phaser.GameObjects.Graphics {
+  g.setDepth(D_FOG - 0.4).clear().fillStyle(0xd9d2c0, 0.6);
+  for (const [px, py] of ringPixels(x, y, TUNING.hero.radius)) g.fillRect(px, py, 1, 1);
+  return g;
 }
 
 /**

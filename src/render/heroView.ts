@@ -61,8 +61,8 @@ const GOLD = 0xffd86b;
 const EMBER = 0xff7a2f;
 const BONE = 0xd9d2c0;
 
-/** Everything above, into one Graphics (cleared by the caller). `reduced`: no pulsing or flicker. */
-export function drawHeroFx(g: Phaser.GameObjects.Graphics, st: SimState, p: SimParams, parryActive: boolean, dashing: boolean, now: number, reduced: boolean): void {
+/** Everything above, into one Graphics (cleared by the caller). `reduced`: no pulsing or flicker; `pipsY`: HeroView. */
+export function drawHeroFx(g: Phaser.GameObjects.Graphics, st: SimState, p: SimParams, parryActive: boolean, dashing: boolean, now: number, reduced: boolean, pipsY: number): void {
   const h = st.hero;
   const hx = h.x;
   const hy = h.y - 2;
@@ -91,7 +91,7 @@ export function drawHeroFx(g: Phaser.GameObjects.Graphics, st: SimState, p: SimP
     const n = p.ability.charges;
     const full = h.guardCharges >= n;
     const x0 = Math.round(hx - (n * 3 - 1) / 2);
-    const y = Math.round(h.y - 13);
+    const y = Math.round(h.y + pipsY);
     for (let i = 0; i < n; i++) {
       const on = i < h.guardCharges;
       const a = !on ? 0.3 : full && !reduced ? 0.7 + 0.3 * Math.sin(now / 180) : 1;

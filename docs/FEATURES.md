@@ -421,6 +421,11 @@ production build the code is dead (`tests/prodbundle.test.ts`).
 - with `?wave=3` the first boss comes at once, `&play=1` skips the title;
 - `?fx=2`: the dark effects FX_V2 (render-only: `src/render/fxV2.ts`, docs/ASSETS_SPEC.md "Effects v2"); works alone or
   with the others and changes nothing in the Sim. Cut-over = `FX_V2 = true` in that file.
+- `?skin=knight|wisp|mage|monk`: the look of that skin (docs/HERO_ART_SPEC.md) over the hero of the run (`?hero=`, else the
+  saved one): the rules, the hurtbox and the replay hero stay his. A skin whose idle frame is not in the atlas yet is
+  ignored with a console warning;
+- `?hitbox=1`: a 1 px ring at the TRUE hurtbox (`TUNING.hero.radius`, 3 px, round the sim position). Both are render-only,
+  work alone or with everything here, and make the run a preview run;
 - `?attack=<pattern>`: EVERY attack of the first boss is that one (another unrecorded option, `forceAttack`). The name
   alone picks the boss: eye `ring beam spawns`; lich `fan wraiths triple soulfire grasp`; thorn `hedge bloom lash
   spores`; toller `toll pendulum knell peal echo chains`. `&chain=iron|break` fixes the variant of the chains. A pair
@@ -434,7 +439,7 @@ tolls); an iron chain with the dash on cooldown is a toll (do not waste the dash
 chain also waits for a clear field as always.
 
 Examples: `http://localhost:5173/?fx=2`, `http://localhost:5173/?flags=bosses&boss=thorn&wave=3`, `http://localhost:5173/?flags=toller&boss=toller&wave=3&play=1`,
-`http://localhost:5173/?flags=bosses,knot,briar&wave=3`, the whole of U3b:
+`http://localhost:5173/?flags=bosses,knot,briar&wave=3`, `http://localhost:5173/?skin=wisp&hero=knight&hitbox=1&play=1`, the whole of U3b:
 `http://localhost:5173/?flags=bosses,bossOrder,bossMotion,bossMoves&play=1` (with `&boss=toller&wave=3` for the
 Toller at once).
 

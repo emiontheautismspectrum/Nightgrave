@@ -5,6 +5,8 @@ for it, so the ends of earlier rows are filled). Frames whose name starts with o
 their opaque bounding box (Phaser restores the full frame from `spriteSourceSize` / `sourceSize`, so origins and
 positions are unchanged); every other frame keeps its full rectangle, as before. Frames whose name starts with one of
 `fill` are placed last, each at the first free spot (top to bottom, left to right) of what the shelves leave empty.
+The height is the power of two that holds the shelves, never less than `min_height` (a taller atlas moves no frame: the
+room is at the bottom).
 """
 import numpy as np
 
@@ -33,7 +35,7 @@ def _first_free(used, w, h):
     return (int(hit[0][1]), int(hit[0][0])) if len(hit) else None
 
 
-def pack(sheets, width=256, trim=(), fill=()):
+def pack(sheets, width=256, trim=(), fill=(), min_height=1):
     """sheets: dict name -> list of frames. Returns (atlas_array, json_dict)."""
     items = []
     late = []
@@ -58,7 +60,7 @@ def pack(sheets, width=256, trim=(), fill=()):
         sh[2] += bw + PAD
     height = y_next - PAD
     hp = 1
-    while hp < height:
+    while hp < max(height, min_height):
         hp *= 2
     if late:
         used = np.zeros((hp + PAD, width + PAD), dtype=bool)  # the padding of the last row / column may hang out

@@ -68,6 +68,8 @@ export class FakeObject extends Emitter {
   anims = {
     isPlaying: false,
     currentAnim: null as null | { key: string },
+    /** Where the animation was started (Phaser counts a frame's index from 1); `frame` always names the first one. */
+    currentFrame: null as null | { index: number },
     pause: (): void => void (this.anims.isPlaying = false),
     resume: (): void => void (this.anims.isPlaying = true),
   };
@@ -136,11 +138,13 @@ export class FakeObject extends Emitter {
     [this.width, this.height] = [w, h];
     return this;
   }
-  play(k: string | { key: string }): this {
+  play(k: string | { key: string; startFrame?: number }): this {
     const key = typeof k === 'string' ? k : k.key;
+    const first = typeof k === 'string' ? 0 : k.startFrame ?? 0;
     const a = this.scene.anims.defs.get(key);
     this.anims.currentAnim = { key };
     this.anims.isPlaying = true;
+    this.anims.currentFrame = { index: first + 1 };
     this.setFrame(`${key}_0`);
     this.animEnd = a && a.repeat === 0 ? this.scene.time.now + (1000 * a.frames) / a.frameRate : Infinity;
     return this;

@@ -1,0 +1,143 @@
+# Hero art: the contract
+
+For every stage that draws a hero. Since stage H0 a hero sprite may have any even size and up to three facings; the code
+reads both from one table (`HERO_VIEWS` in `src/render/heroViews.ts`). The palette, the outline and the general rules are in
+[ASSETS_SPEC.md](ASSETS_SPEC.md); this file adds what is special about heroes.
+
+**A skin is only a look.** The rules of a run come from the sim's hero (`HERO_IDS`: knight, wisp; append only, its index is
+the replay byte). A skin never enters the sim, a replay, a score or the fingerprint. **The real hurtbox is a circle of 3 px
+(`TUNING.hero.radius`) round the sim position, whatever the size of the sprite** (`?hitbox=1` draws it): a bigger hero is
+not easier to hit, so the art must not promise a bigger body than it needs.
+
+## Skins
+
+| Skin | Frame | Facings | State |
+|---|---|---|---|
+| `knight` | 16x16 today, **24x24** with his new art | side, front, back (front and back not drawn yet) | in the game |
+| `wisp` | 16x16, unchanged | omni (one set) | in the game |
+| `mage` | **16x24** | side, front, back | no frames yet |
+| `monk` | **20x20** | side, front, back | no frames yet |
+
+## Frames
+
+| Animation | Frames | Views | Sprite names |
+|---|---|---|---|
+| idle (loop) | 6 | side, front, back | `<skin>_idle`, `_idle_dn`, `_idle_up` |
+| run (loop) | 8 | side, front, back | `<skin>_run`, `_run_dn`, `_run_up` |
+| parry (once) | 4 | side, front, back | `<skin>_parry`, `_parry_dn`, `_parry_up`; the Mage's is `cast`: `mage_cast`, ... |
+| dash (loop) | 3 | side, front, back | `<skin>_dash`, `_dash_dn`, `_dash_up`; the Mage's is `blink`: `mage_blink`, ... |
+| death (once) | 8 | side only | `<skin>_death` |
+
+- One set = 71 frames: side 29 (with the death), front 21, back 21. `_dn` = front (he walks down, towards the player),
+  `_up` = back. A front or back animation has exactly as many frames as its side animation: a turn keeps the frame index.
+- The Wisp keeps his set: idle 4, pulse 3 (his parry), dash 2, death 6, no run (he glides on his idle loop).
+- A missing view falls back to the side set, one animation at a time, so views can arrive in any order.
+
+## Placement
+
+- **Feet line.** The bottom row of the frame is where the feet touch the ground: it lies 4 px below the sim position for
+  every size. A pose may lift off the row (a jump, the Wisp's flame); it never needs room below it.
+- **Centred.** The body stands on the middle of the frame (between the columns w/2 - 1 and w/2). Weapons, cloaks and the
+  shield may reach to one side; the body does not move over to make room for them.
+- **Even width and height**, so every anchor is a whole pixel.
+- The shadow (`hero_shadow` 12x6, or the skin's own) lies 5 px below the sim position. The guard pips, the GUARD label and
+  the dash chevron move up with the height (`pipsY` = 3 - h, `labelY` = -2 - h, `chevronY` = 6 - h/2). The parry zone, the
+  Knight's arc (radius 23), the pulse ring and the dash effects stay round the sim position.
+
+## Facing and light
+
+- The side view faces RIGHT; the game mirrors it when the hero goes left. Front and back are never mirrored.
+- **The light comes from the top-left in every view** (the moon). The mirrored side view is lit from the wrong side: keep
+  the rim light soft enough that it does not show.
+- What the game shows (`pickFacing`, render-only): moving = the movement; standing = the last view; a parry = the aim at the
+  press, held while the pose is shown; a dash = its direction. The larger axis wins, and another axis needs 1.25x to take over,
+  so a diagonal never flickers. The Knight's shield is on the side of the aim: in the parry's front view it is towards the
+  player, in the back view beyond the body.
+
+## Colours
+
+One rule for every sprite whose name starts with a skin's prefix (`tools/validate_palette.py`), per frame, as a share of the
+opaque pixels:
+
+- never `violet`, `violet_dark` (parryable), `blood`, `blood_dark` (unparryable), `teal` (Slow Time), `fern`, `loam`, `mist`
+  (ground only);
+- the decor-only `earth`, `dry`, `moon` only as small accents: at most 10% together;
+- `amber` + `ember` + `gold` up to the cap of the skin (`HERO_WARM_MAX`), on the living rows. The death and the effect
+  sprites (`knight_bash`, `knight_cloak_trail`) have no cap.
+
+| Skin | Warm cap now | With the new art |
+|---|---|---|
+| knight | 0.049 (measured 0.039) | 0.22 |
+| wisp | 0.737 (measured 0.727) | unchanged |
+| mage | 0.12 (no frames yet) | 0.12 |
+| monk | 0.06 (no frames yet) | 0.06 |
+
+One exception from before the rule: `knight_death` has 8 px of `blood_dark` (`HERO_LEGACY`). The new Knight removes the row.
+
+Readability (`tools/check_readability.py`): the body of every `<skin>_idle` (all pixels but the `bg0` outline) must have a
+contrast of at least 4.0 against the floor everywhere in the arena, also over his glow and under the blood moon.
+
+## Atlas room
+
+`assets/atlas/nightgrave.png` is 512 x 2048 since stage H0 (it was 512 x 1024). Three sets of 71 frames (Knight 24x24, Mage
+16x24, Monk 20x20) are 96,560 px, 105,861 with the 1 px gaps; at 1024 only 68,324 px were unused, 38,192 with the gaps. With
+all three added the packer uses 1206 rows of the 2048 (today: 1008). The build stops if the atlas would grow again: more texture memory is a decision, not
+an accident.
+
+## In the hero menu
+
+Whole scales only: the largest that fits the 32 px box (a phone row) and the 48 px box (the desktop page); the feet stay on
+the bottom of the box. Heights on the screen, in game px:
+
+| Skin | Phone row | Desktop page |
+|---|---|---|
+| knight 16x16 (today) | 2x = 32 | 3x = 48 |
+| knight 24x24 | 1x = 24 | 2x = 48 |
+| wisp 16x16 | 2x = 32 | 3x = 48 |
+| mage 16x24 | 1x = 24 | 2x = 48 |
+| monk 20x20 | 1x = 20 | 2x = 40 |
+
+## Adding the art of a skin
+
+1. Draw it in `tools/nglib/` (like `heroes.py`): a `SPRITES` dict of functions returning lists of frames; add the module to
+   `gameplay_sprites()` in `tools/gen_assets.py`.
+2. Register the rows in `tools/nglib/spec.py`:
+   `**hero_set("mage", 16, 24, {"idle": 6, "run": 8, "cast": 4, "blink": 3, "death": 8})` (it adds the `_dn` / `_up` rows;
+   `views=("side",)` while only the side is drawn). For the Knight, replace his old rows and set his cap to 0.22.
+3. `HERO_VIEWS` in `src/render/heroViews.ts`: `available: true` (`tests/hero_views.test.ts` compares it, the size and the frame
+   counts with the atlas). For the 24x24 Knight also `size: [24, 24]`, `pipsY: -21`, `labelY: -26`, `chevronY: -6`,
+   `menuScale: { row: 1, page: 2 }`.
+4. Frame rates come by rule (`heroRate`): `_dn` / `_up` play at the rate of the side animation. A skin without rows of its own
+   in `ANIM` (`src/render/assets.ts`) uses the defaults of `heroViews.ts`; add side rows there only to change the rate.
+5. `npm run assets`, then `npm test`. `tests/fixtures/atlas_frames.json` (every frame of before stage H0) and
+   `tests/fixtures/look_production.json` protect the production look: they change only in the stage that is meant to replace
+   the 16x16 Knight. That stage also updates, in `tests/hero_views.test.ts`, "the Knight and the Wisp keep the numbers the game
+   had before the table" and "with the atlas of today", and the size of `fx_ghost_knight` in `spec.py` (the afterimage of the
+   dark effects is cut from his dash frame).
+6. Not covered by the table: the chain coils of the dark Toller (`chain_wrap_*`, 16x16, 4 px above the sim position). The Mage
+   and the Monk borrow the Knight's afterimage and the plain dash trail until they get their own.
+
+## Known limits of the animation (older than this contract, kept as they were)
+
+- **Above 60 Hz the run hardly shows.** `moving()` in `GameScene.ts` asks "did he move since the last frame?"; on a 90 / 120 /
+  144 Hz display some frames have no sim tick, so the pose falls back to idle and the run starts again from frame 0. Fix it
+  before an 8-frame run is drawn: it changes the live look, so it is a decision of its own.
+- **A late parry hit cuts the pose.** The hit pause stops the animation, and once the 0.10 s pulse is over a stopped parry
+  gives way to run / idle. On a hit 3 or more ticks after the press the later parry frames are not shown.
+
+A skin becomes a HERO (selectable, with rules) only through CLAUDE.md "Adding a hero": that is a rules change.
+
+## Review
+
+`python3 tools/hero_sheet.py` (part of `npm run assets`, deterministic, checked by `tools/check_repro.py`) writes
+`docs/screenshots/hero_<skin>/` for every skin that has frames, under 600 KB each:
+
+- `sheet.png`: every frame at 8x, one labelled row per animation and view. Look for jumping pixels, a drifting centre, feet
+  off the bottom row.
+- `squint.png`: the squint test. One frame per pose on the arena floor at 3x and 1x, next to the idle of every other hero, and
+  the side poses at 1x in the dark corner. Step back and half close your eyes: each pose, and each hero, must be told from
+  the others by its shape alone.
+- `anim.gif`: the poses in motion at 4x.
+
+In the game: `npm run dev`, then `http://localhost:5173/?skin=<skin>&hero=knight&hitbox=1&play=1` (docs/FEATURES.md "Dev
+preview"; `docs/screenshots/hero_views/skin_wisp_hitbox.png` shows the Wisp over the Knight, with the hurtbox).

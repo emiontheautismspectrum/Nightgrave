@@ -12,8 +12,10 @@ import { isDashing } from '../sim/sim';
 import type { SimParams } from '../sim/params';
 import type { SimEvent, SimState } from '../sim/state';
 import type { LabelBounds } from './multFeedback';
+import { heroDef } from '../data/heroes';
 import { ARENA_PROPS, ATLAS, frame, type SpriteName } from './assets';
 import { bossLook, useNewBossArt } from './bossArt';
+import { FEET_Y, type HeroView } from './heroViews';
 import {
   FX, FX_COL, FX_DEPTH, FxDice, fogLane, fxModes, glowFrame, KeepOut, nearMiss, Particles, P_FADE, P_FALL, P_MOTE, P_TOP, PICKUP_DEPTH, pulseShape,
   spriteHalf, stampThreats, type FxControls, type FxModes,
@@ -30,6 +32,8 @@ export interface FxHost {
   controls: () => FxControls;
   /** The visible part of the world (the arena, or the camera window of the zoomed portrait view). */
   view: () => { x0: number; y0: number; x1: number; y1: number };
+  /** The look of the hero in this run (its size, its afterimage). */
+  hero: () => HeroView;
   /** The game's own objects whose DEPTH the layer changes while a pickup lies near them (nothing else of them). */
   pickup: Phaser.GameObjects.Sprite;
   pickupGlow: Phaser.GameObjects.Sprite;
@@ -222,9 +226,10 @@ export class FxView {
 
   /** The hero falls apart into embers that rise and go out. */
   private dissolve(x: number, y: number, n: number): void {
+    const [w, h] = this.host.hero().size;
     for (let i = 0; i < n; i++) {
       const c = this.dice.next();
-      this.parts.add(x + this.dice.span(-6, 6), y + this.dice.span(-10, 4), this.dice.span(-0.5, 0.5), this.dice.span(-1.9, -0.4), this.dice.span(30, 95),
+      this.parts.add(x + this.dice.span(2 - w / 2, w / 2 - 2), y + this.dice.span(FEET_Y + 2 - h, FEET_Y), this.dice.span(-0.5, 0.5), this.dice.span(-1.9, -0.4), this.dice.span(30, 95),
         c < 0.4 ? FX_COL.ember : c < 0.75 ? FX_COL.amber : FX_COL.dry, i % 4 === 0 ? 2 : 1, P_FADE);
     }
   }
@@ -395,7 +400,7 @@ export class FxView {
           const x = Math.round(ring.x + Math.cos(a) * (ring.r + d));
           const y = Math.round(ring.y + Math.sin(a) * (ring.r + d));
           if (projectileNear(st, x, y, 12)) continue;
-          if (Math.abs(x - st.hero.x) < 10 && Math.abs(y - st.hero.y + 3) < 12) continue;
+          if (this.onHero(st.hero, x, y)) continue;
           g.fillRect(x, y, full ? 2 : 1, full ? 2 : 1); // (the keep-out grid marks the whole circle, its openings too: checked by hand here)
         }
       }
@@ -464,6 +469,7 @@ export class FxView {
 
   private drawLabels(st: SimState): void {
     const h = st.hero;
+    const [sw, sh] = this.host.hero().size;
     for (let i = 0; i < this.labels.length; i++) {
       const o = this.labels[i];
       if (!o) continue;
@@ -472,7 +478,7 @@ export class FxView {
         continue;
       }
       const [hw, hh] = [o.width / 2, o.height / 2]; // origin 0.5
-      const hero = st.alive && Math.abs(o.x - h.x) < hw + 8 && Math.abs(o.y - (h.y - 4)) < hh + 8;
+      const hero = st.alive && Math.abs(o.x - h.x) < hw + sw / 2 && Math.abs(o.y - (h.y - (sh / 2 - FEET_Y))) < hh + sh / 2;
       if (!hero && !this.keep.touches(o.x - hw, o.y - hh, o.x + hw, o.y + hh)) continue;
       o.setVisible(false); // it never comes back: its message is in the HUD
       this.labels[i] = null;
@@ -490,7 +496,8 @@ export class FxView {
       if (m.dash === 'full' ? (this.now - d.at) % 3 === 1 : m.dash === 'quiet' && this.now - d.at === 1) {
         const g = this.ghosts[this.ghostNext++ % this.ghosts.length]!;
         g.at = this.now;
-        g.img.setPosition(Math.round(st.hero.x), Math.round(st.hero.y) - 4).setFlipX(d.flip);
+        g.img.setFrame(GHOSTS[this.host.hero().ghost][0]!);
+        g.img.setPosition(Math.round(st.hero.x), Math.round(st.hero.y) + FEET_Y - g.img.height / 2).setFlipX(d.flip);
       }
     }
     const up = st.boss && st.boss.deathTick < 0 ? 1 : -1;
@@ -604,7 +611,8 @@ export class FxView {
     pickup.setDepth(PICKUP_DEPTH);
     this.pickGlow.setDepth(PICKUP_DEPTH - 0.05);
     const h = st.hero;
-    const hero = Math.abs(h.x - pk.x) < 26 && Math.abs(h.y - pk.y) < 28;
+    const [sw, sh] = this.host.hero().size;
+    const hero = Math.abs(h.x - pk.x) < 18 + sw / 2 && Math.abs(h.y - pk.y) < 12 + sh;
     for (const pr of st.projectiles) {
       const near = 16 + spriteHalf(pr.kind);
       // (also the ones round a raised hero: they keep their order with him)
@@ -654,9 +662,9 @@ export class FxView {
     return false;
   }
 
-  /** Afterimages on the floor along the dash, and (Knight; the Wisp has its burning trail) a thinning pale streak. */
+  /** Afterimages on the floor along the dash, and (not for a hero with a burning trail) a thinning pale streak. */
   private drawDash(st: SimState, m: FxModes): void {
-    const names = st.heroId === 'wisp' ? GHOST_WISP : GHOST_KNIGHT;
+    const names = GHOSTS[this.host.hero().ghost];
     for (const g of this.ghosts) {
       const age = this.now - g.at;
       const on = m.dash !== 'off' && age < GHOST_TICKS;
@@ -665,7 +673,7 @@ export class FxView {
     }
     const d = this.dash;
     if (d && d.end < 0 && !st.alive) d.end = this.now; // (he died in the dash: the sim's ticks, which end it, have stopped)
-    if (!d || m.dash !== 'full' || st.heroId === 'wisp') return;
+    if (!d || m.dash !== 'full' || heroDef(st.heroId).ability.kind === 'trail') return;
     const age = d.end < 0 ? 0 : this.now - d.end;
     if (age >= 10) return void (this.dash = null);
     const h = st.hero;
@@ -699,10 +707,15 @@ export class FxView {
   /** Set while the pickup's cues are drawn (they lie above the hero): his box stays free. */
   private maskHero: { x: number; y: number } | null = null;
 
+  /** Is (x, y) on the hero's sprite or right beside it? */
+  private onHero(at: { x: number; y: number }, x: number, y: number): boolean {
+    const [w, h] = this.host.hero().size;
+    return Math.abs(x - at.x) < w / 2 + 2 && Math.abs(y - (at.y - (h / 2 - 5))) < h / 2 + 4;
+  }
+
   /** One pixel (or a small square) of a bright effect, unless a threat is near. */
   private px(g: Phaser.GameObjects.Graphics, x: number, y: number, size = 1): void {
-    const h = this.maskHero;
-    if (h && Math.abs(x - h.x) < 10 && Math.abs(y - (h.y - 3)) < 12) return;
+    if (this.maskHero && this.onHero(this.maskHero, x, y)) return;
     if (!this.keep.hit(x, y) && (size === 1 || !this.keep.hit(x + size - 1, y + size - 1))) g.fillRect(x, y, size, size);
   }
 
@@ -771,8 +784,8 @@ const FISSURE = [0, 1, 2, 3].map((i) => frame('fx_ground_crack', i));
 /** The root tips round the Thorn Mother's hem [dx, dy]. */
 const TIPS: readonly (readonly [number, number])[] = [[-32, 0], [-24, 8], [-13, 12], [13, 12], [24, 8], [32, 0]];
 const GHOST_TICKS = 16;
-const GHOST_KNIGHT = [0, 1].map((i) => frame('fx_ghost_knight', i));
-const GHOST_WISP = [0, 1].map((i) => frame('fx_ghost_wisp', i));
+const ghost = (n: HeroView['ghost']): string[] => [frame(n, 0), frame(n, 1)];
+const GHOSTS: Record<HeroView['ghost'], string[]> = { fx_ghost_knight: ghost('fx_ghost_knight'), fx_ghost_wisp: ghost('fx_ghost_wisp') };
 const GLOW_VIOLET = [0, 1, 2].map((i) => frame('fx_glow_violet', i));
 const GLOW_RED = [0, 1].map((i) => frame('fx_glow_blood', i));
 const GLOW_TEAL = [0, 1, 2].map((i) => frame('fx_glow_teal', i));

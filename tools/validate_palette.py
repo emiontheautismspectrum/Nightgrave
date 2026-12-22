@@ -72,6 +72,19 @@ VIOLET_ROWS = ("_cast", "_charge", "_soulfire")
 RED_ROWS = ("lich_king_grasp",)
 NEW_BODIES = ("thorn_mother_", "lich_king_")
 WARM_MAX = 0.02
+# Heroes (docs/HERO_ART_SPEC.md): ONE rule for every sprite of every skin (its name starts with the skin's prefix).
+# Never a colour with a gameplay meaning (violet, red, teal) or of the ground; the decor-only earth / dry / moon as small
+# accents; amber / ember / gold up to the cap of the skin, per frame of the living body rows. A death may burn away and an
+# effect sprite (a skin's sprite that is no pose, like knight_bash) may be all light: no cap there.
+HERO_NEVER = {"violet", "violet_dark", "blood", "blood_dark", "teal"} | GROUND_ONLY
+HERO_ACCENTS = {"earth", "dry", "moon"}
+HERO_ACCENT_MAX = 0.10
+HERO_WARM = {"amber", "ember", "gold"}
+# knight, wisp: the measured maximum of today's frames + 1 point (3.88% in knight_run, 72.7% in wisp_pulse). The new Knight
+# raises his to 0.22 with his art.
+HERO_WARM_MAX = {"knight": 0.049, "wisp": 0.737, "mage": 0.12, "monk": 0.06}
+# The 16 x 16 Knight's death (made before the rule) has a dark red outline round the embers; it goes with his new art.
+HERO_LEGACY = {"knight_death": {"blood_dark"}}
 # Effects v2 (tools/nglib/fx_v2.py, docs/ASSETS_SPEC.md "Effects v2"): the exact colours each sprite may use. Violet and
 # red exist only in the glow of a violet / red threat and in the grasp's fissures, teal only in the Slow Time glow.
 FX_COLORS = {
@@ -108,6 +121,19 @@ def check_pixels(path, px):
     if off.any():
         y, x = np.argwhere(off)[0]
         err(f"{os.path.relpath(path, ROOT)}: {int(off.sum())} off-palette px, first #{key[y, x]:06x} at ({x},{y})")
+
+
+def hero_colours(where, px, legacy, warm_max):
+    """The hero colour rule on one frame (RGBA)."""
+    bad = [c for c in sorted(HERO_NEVER - legacy) if color_share(px, {c})]
+    if bad:
+        err(f"{where} (hero) uses {bad}: never on a hero")
+    accents = color_share(px, HERO_ACCENTS)
+    if accents > HERO_ACCENT_MAX:
+        err(f"{where} (hero) has {accents * 100:.1f}% earth / dry / moon (max {HERO_ACCENT_MAX * 100:.0f}%)")
+    warm = color_share(px, HERO_WARM)
+    if warm_max is not None and warm > warm_max:
+        err(f"{where} (hero) has {warm * 100:.1f}% amber / ember / gold (max {warm_max * 100:.1f}%, HERO_WARM_MAX)")
 
 
 def check_board(images, bp, scale=3):
@@ -162,6 +188,19 @@ def main():
                 err(f"sprites/{n}.png has {gshare * 100:.1f}% ground-only colors (max {GROUND_ONLY_PROP_MAX * 100:.0f}% on a boss)")
         elif gshare > 0:
             err(f"sprites/{n}.png (gameplay) uses ground-only colors")
+    # heroes (see HERO_NEVER above)
+    if set(HERO_WARM_MAX) != set(spec.HERO_SKINS):
+        err("HERO_WARM_MAX needs one row per skin of spec.HERO_SKINS")
+    for skin in spec.HERO_SKINS:
+        living = {n for n, pose, _ in spec.hero_rows(skin, spec.SPRITES) if pose != "death"}
+        for n in sorted(k for k in spec.SPRITES if k.startswith(skin + "_")):
+            px = images.get(os.path.join(ASSETS, "sprites", f"{n}.png"))
+            if px is None:
+                continue
+            fw = spec.SPRITES[n][0]
+            for i in range(px.shape[1] // fw):
+                hero_colours(f"sprites/{n}.png frame {i}", px[:, i * fw:(i + 1) * fw], HERO_LEGACY.get(n, set()),
+                             HERO_WARM_MAX[skin] if n in living else None)
     # boss colour language (see the table above)
     for n in sorted(spec.SPRITES):
         fam = next((f for f in spec.BOSS_FAMILIES if n.startswith(f + "_")), None)
