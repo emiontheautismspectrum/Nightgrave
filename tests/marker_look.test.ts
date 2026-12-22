@@ -13,7 +13,7 @@ import { withFeatures } from '../src/data/features';
 import { PORTRAIT } from '../src/data/view';
 import type { FollowCam } from '../src/render/camera';
 import { edgeMarkers } from '../src/render/edgeMarkers';
-import { clusterMarkers, MARKER_RULES, MarkerMemory } from '../src/render/markerView';
+import { clusterMarkers, drawMarkers, MARKER_RULES, MarkerMemory } from '../src/render/markerView';
 import { portraitGameSize, setScreen } from '../src/web/screen';
 import { fakeBrowser } from './fake_phaser';
 import { describeObject, fnv, startScene, type LookRun } from './look_tools';
@@ -78,8 +78,10 @@ describe('the effects look (?fx=2)', () => {
         const raw = edgeMarkers(st, scene.sim.params, cam, PORTRAIT.horizonTicks);
         const want = clusterMarkers(raw, cam, MARKER_RULES, { hero: st.hero, tick: st.tick, memory });
         const cmds = layer(scene).cmds;
-        expect(cmds.filter((c) => c[0] === 'fillCircle')).toHaveLength(0);
-        expect(cmds.filter((c) => c[0] === 'fillTriangle')).toHaveLength(2 * want.length);
+        const pen: (string | number)[][] = [];
+        const rec = (k: string) => (...a: number[]) => pen.push([k, ...a]);
+        drawMarkers({ fillStyle: rec('fillStyle'), fillTriangle: rec('fillTriangle'), fillRect: rec('fillRect') }, want);
+        expect(cmds).toEqual(pen); // exactly these: no disc, the right places, colours and order
         if (want.length < raw.length) fewer++;
         out.push(JSON.stringify(cmds));
       }

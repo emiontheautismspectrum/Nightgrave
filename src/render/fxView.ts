@@ -752,7 +752,6 @@ export class FxView {
     }
   }
 
-  /** Numbers for the tests and the performance script. */
   /** The edge markers of the zoomed phone view, merged (src/render/markerView.ts); returns how many are drawn. */
   markers(g: MarkerPen, raw: readonly EdgeMarker[], rect: ViewRect, st: SimState): number {
     const list = clusterMarkers(raw, rect, MARKER_RULES, { hero: st.hero, tick: st.tick, memory: this.marks });
@@ -760,6 +759,7 @@ export class FxView {
     return list.length;
   }
 
+  /** Numbers for the tests and the performance script. */
   stats(): { parts: number; motes: number; rings: number; glows: number; modes: FxModes } {
     return { parts: this.parts.count, motes: this.parts.motes, rings: this.rings.filter((r) => r.at >= 0 && this.now - r.at < r.ticks).length, glows: this.glows.filter((o) => o.visible).length, modes: this.modes };
   }

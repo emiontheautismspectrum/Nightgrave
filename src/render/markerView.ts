@@ -11,7 +11,9 @@
  * - a red marker of size 3 and the boss are never folded by a cap (they only join a head within `merge`); a wall's gap
  *   never joins anything (it says WHERE it is safe).
  * No flicker: a member stays with its head until it is out of reach, and a head is replaced only when it is gone, meets
- * a more urgent head, or a member has been a size more urgent for `swapTicks`.
+ * a more urgent head, or a member has been a size more urgent for `swapTicks`. A cap never touches a marker that has been
+ * drawn for less than `holdTicks` (it would blink), nor gives an older one's place to such a newcomer: it yields for that
+ * moment.
  */
 import type { ViewRect } from './camera';
 import { MARKER_INSET, type EdgeMarker } from './edgeMarkers';
@@ -25,12 +27,14 @@ export interface MarkerRules {
   slack: number;
   /** A member must be a size more urgent than its head for this long to take its place. */
   swapTicks: number;
+  /** A drawn marker is not folded, nor given an older one's place, before it has been drawn this long. */
+  holdTicks: number;
   /** Drawn markers per window edge and in total, where the promise allows it. */
   perEdge: number;
   total: number;
 }
 
-export const MARKER_RULES: MarkerRules = { merge: 14, reach: 48, slack: 4, swapTicks: 10, perEdge: 3, total: 5 };
+export const MARKER_RULES: MarkerRules = { merge: 14, reach: 48, slack: 4, swapTicks: 10, holdTicks: 6, perEdge: 3, total: 5 };
 
 export interface DrawMarker extends EdgeMarker {
   /** How many raw markers it stands for (itself included). */
@@ -51,10 +55,11 @@ export function edgeOf(m: { x: number; y: number }, v: ViewRect): Edge {
   return t <= b ? 'top' : 'bottom';
 }
 
-/** What the clusters remember from tick to tick, by marker key: the head it belongs to, and since when it outranks it. */
+/** What the clusters remember from tick to tick, by marker key. */
 export class MarkerMemory {
   tick = -1;
-  of = new Map<string, { head: string; rise: number }>();
+  /** Its head, since when it outranks that head (-1: it does not), and since when it is drawn itself (heads). */
+  of = new Map<string, { head: string; rise: number; since: number }>();
 }
 
 export interface MarkerLive {
@@ -75,6 +80,9 @@ interface Node {
   alone: boolean;
   head: Node;
   rise: number;
+  /** Heads: the tick from which this place is drawn, and is it drawn for the first time now? */
+  since: number;
+  fresh: boolean;
 }
 
 /** Most urgent first: size, then the nearest source, then the key (never the order of the list). */
@@ -89,7 +97,7 @@ export function clusterMarkers(markers: readonly EdgeMarker[], rect: ViewRect, r
   if (memory && tick < memory.tick) memory.of.clear(); // a new run
   const nodes = markers.map((m): Node => {
     const edge = edgeOf(m, rect);
-    const n = { m, edge, lane: edge + m.color, at: edge === 'left' || edge === 'right' ? m.y : m.x, far: Math.hypot(m.sx - hero.x, m.sy - hero.y), alone: m.key.startsWith('g'), rise: -1 } as Node;
+    const n = { m, edge, lane: edge + m.color, at: edge === 'left' || edge === 'right' ? m.y : m.x, far: Math.hypot(m.sx - hero.x, m.sy - hero.y), alone: m.key.startsWith('g'), rise: -1, since: tick, fresh: true } as Node;
     n.head = n;
     return n;
   });
@@ -142,6 +150,8 @@ export function clusterMarkers(markers: readonly EdgeMarker[], rect: ViewRect, r
     for (const n of nodes)
       if (memory.of.get(n.m.key)?.head === n.m.key && !old.has(n.m.key)) {
         old.set(n.m.key, n);
+        n.since = memory.of.get(n.m.key)!.since;
+        n.fresh = false;
         heads.add(n);
       }
   settle(
@@ -160,22 +170,25 @@ export function clusterMarkers(markers: readonly EdgeMarker[], rect: ViewRect, r
   for (const n of nodes) n.rise = n.m.size > n.head.m.size ? (n.rise < 0 ? tick : n.rise) : -1;
   for (const h of [...heads]) {
     const next = heads.has(h) ? membersOf(h).find((n) => n.rise >= 0 && tick - n.rise >= rules.swapTicks) : undefined;
-    if (next) dissolve(h, next);
+    if (!next) continue;
+    [next.since, next.fresh] = [h.since, h.fresh];
+    dissolve(h, next);
   }
   // 3. heads that have come together merge into the more urgent one
   for (const h of [...heads].sort(urgency).reverse()) {
     const to = nearest(h, rules.merge, (o) => urgency(o, h) < 0);
     if (to) dissolve(h, to);
   }
-  // 4. over a cap: the least urgent cluster whose every member finds another head in reach that is itself at least as
-  // urgent folds, and so on (so a fold never starts a swap)
+  // 4. over a cap: the least urgent cluster (of equal ones the youngest) whose every member finds another head in reach
+  // that is itself at least as urgent folds, and so on (so a fold never starts a swap)
+  const settled = (h: Node): boolean => tick - h.since >= rules.holdTicks;
   const sizeOf = (h: Node): EdgeMarker['size'] => membersOf(h).reduce<EdgeMarker['size']>((s, n) => (n.m.size > s ? n.m.size : s), 1);
   const fold = (edge?: Edge): boolean => {
-    const list = [...heads].filter((h) => !edge || h.edge === edge).sort((a, b) => sizeOf(a) - sizeOf(b) || urgency(b, a));
+    const list = [...heads].filter((h) => !edge || h.edge === edge).sort((a, b) => sizeOf(a) - sizeOf(b) || +b.fresh - +a.fresh || b.since - a.since || urgency(b, a));
     for (const h of list) {
       const all = membersOf(h);
-      if (h.alone || all.some(urgent)) continue;
-      const to = all.map((n) => nearest(n, rules.reach - rules.slack, (o) => o !== h && o.m.size >= n.m.size));
+      if (h.alone || all.some(urgent) || !(h.fresh || settled(h))) continue;
+      const to = all.map((n) => nearest(n, rules.reach - rules.slack, (o) => o !== h && o.m.size >= n.m.size && (h.fresh || settled(o))));
       if (to.some((t) => !t)) continue;
       heads.delete(h);
       all.forEach((n, i) => join(n, to[i]!));
@@ -190,10 +203,11 @@ export function clusterMarkers(markers: readonly EdgeMarker[], rect: ViewRect, r
   if (memory) {
     memory.tick = tick;
     memory.of.clear();
-    for (const n of nodes) memory.of.set(n.m.key, { head: n.head.m.key, rise: n.rise });
+    for (const n of nodes) memory.of.set(n.m.key, { head: n.head.m.key, rise: n.rise, since: n.since });
   }
-  // the most urgent is drawn last (on top)
-  return [...heads].sort(urgency).reverse().map((h) => ({ ...h.m, size: sizeOf(h), count: membersOf(h).length }));
+  // what must not be covered comes last (on top): lethal over parryable, a wall's gap over all; then the most urgent
+  const rank = (n: Node): number => (n.alone ? 3 : n.m.color === 'red' ? 2 : n.m.color === 'bone' ? 1 : 0);
+  return [...heads].sort((a, b) => rank(a) - rank(b) || sizeOf(a) - sizeOf(b) || urgency(b, a)).map((h) => ({ ...h.m, size: sizeOf(h), count: membersOf(h).length }));
 }
 
 // ------------------------------------------------------------------ the look

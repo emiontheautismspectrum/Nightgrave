@@ -76,6 +76,22 @@ describe('caps', () => {
     expect(clusterMarkers(l, V, R)).toHaveLength(5);
   });
 
+  it('a fold keeps `slack` in hand: farther than reach - slack it does not start', () => {
+    const rules = { ...R, perEdge: 1 };
+    const two = (d: number) => clusterMarkers([right('p1', 60, 'violet', 2), right('p2', 60 + d)], V, rules);
+    expect(two(R.reach - R.slack)).toHaveLength(1);
+    expect(two(R.reach - R.slack + 1)).toHaveLength(2);
+  });
+
+  it('a marker folds only into a head that is itself at least as urgent (not one that only has an urgent member)', () => {
+    const memory = new MarkerMemory();
+    const rules = { ...R, perEdge: 1 };
+    const [a, b] = [right('p1', 110), right('p2', 100)]; // p1 leads: nearer
+    clusterMarkers([a, b], V, rules, { hero: HERO, tick: 0, memory });
+    const got = clusterMarkers([a, { ...b, size: 3 }, right('p3', 75, 'violet', 2)], V, rules, { hero: HERO, tick: 1, memory });
+    expect(got.map((m) => [m.key, m.size])).toEqual([['p3', 2], ['p1', 3]]);
+  });
+
   it('the total cap folds on every edge', () => {
     const step = R.merge + 1;
     const l = [right('a1', 60), right('a2', 60 + step), right('a3', 200), top('b1', 150), top('b2', 150 + step), top('b3', 250)];
@@ -90,6 +106,20 @@ describe('caps', () => {
     expect(keys(clusterMarkers(boss, V, R))).toContain('b');
     const gaps = [1, 2, 3, 4, 5, 6].map((i) => right(`g${i}`, 40 + 3 * i, 'bone', 3));
     expect(clusterMarkers(gaps, V, R)).toHaveLength(6);
+  });
+});
+
+describe('what lies on top', () => {
+  it('a lethal marker is never under a parryable one, a gap is never under anything', () => {
+    // the Eye fires its beam while it winds up the next attack: two markers on one pixel
+    const beam = { ...right('m6', 100, 'red', 3), sx: 330 };
+    const boss = { ...right('b', 100, 'violet', 3), sx: 330 };
+    for (const l of [[beam, boss], [boss, beam]]) expect(clusterMarkers(l, V, R).map((m) => m.key)).toEqual(['b', 'm6']);
+    expect(clusterMarkers([right('g1', 120, 'bone', 3, 20), right('p1', 120, 'red', 3, 5), right('r2', 120, 'bone', 2), right('p3', 120, 'violet', 3, 1)], V, R).map((m) => m.key)).toEqual(['p3', 'r2', 'p1', 'g1']);
+  });
+
+  it('inside a colour the most urgent is drawn last', () => {
+    expect(clusterMarkers([right('p1', 60, 'violet', 3), right('p2', 120, 'violet', 1), right('p3', 180, 'violet', 2)], V, R).map((m) => m.key)).toEqual(['p2', 'p3', 'p1']);
   });
 });
 
@@ -219,6 +249,38 @@ describe('stable clusters', () => {
     const at = live();
     at([right('p1', 100, 'violet', 3), right('p2', 104), right('p3', 108, 'violet', 2)], 0);
     expect(at([right('p2', 104), right('p3', 108, 'violet', 2)], 1)).toEqual([{ ...right('p3', 108, 'violet', 2), count: 2 }]);
+  });
+
+  /** How often a marker that was drawn disappears although its raw marker is still there, after less than holdTicks. */
+  const blinks = (frames: (t: number) => EdgeMarker[], ticks: number): number => {
+    const at = live();
+    const born = new Map<string, number>();
+    let n = 0;
+    for (let t = 0; t < ticks; t++) {
+      const l = frames(t);
+      const now = new Set(at(l, t).map((m) => m.key));
+      for (const [k, b] of born) if (!now.has(k)) (born.delete(k), l.some((m) => m.key === k) && t - b < R.holdTicks && n++);
+      for (const k of now) if (!born.has(k)) born.set(k, t);
+    }
+    return n;
+  };
+
+  it('over a cap an established marker does not give way to a newcomer, however near its source', () => {
+    const at = live();
+    const old = [right('p1', 60, 'violet', 2, 40), right('p2', 140, 'violet', 2, 40), right('p3', 220, 'violet', 2, 40)];
+    for (let t = 0; t < 30; t++) at(old, t);
+    for (let t = 30; t < 80; t++) expect(keys(at(t % 2 ? [...old, right('p9', 115, 'violet', 2, 5)] : old, t))).toEqual(['p1', 'p2', 'p3']);
+    // a more urgent newcomer is drawn too (the cap yields) and takes over only once it has lasted
+    const big = [...old, right('p8', 115, 'violet', 3, 5)];
+    for (let t = 80; t < 80 + R.holdTicks; t++) expect(keys(at(big, t))).toEqual(['p1', 'p2', 'p3', 'p8']);
+    expect(keys(at(big, 80 + R.holdTicks))).toEqual(['p1', 'p3', 'p8']);
+  });
+
+  it('a red marker between two sizes and a marker on a corner do not blink', () => {
+    const three = [right('p1', 60, 'red', 3), right('p2', 150, 'red', 3), right('p3', 220, 'red', 3)];
+    expect(blinks((t) => [...three, right('p4', 90, 'red', t % 2 ? 3 : 2)], 100)).toBe(0);
+    const rest = [right('p1', 60, 'violet', 2), right('p2', 120, 'violet', 2), right('p3', 180, 'violet', 2)];
+    expect(blinks((t) => [...rest, t % 2 ? { ...top('p4', V.x1 - 6), y: V.y0 + 6.5 } : { ...top('p4', V.x1 - 6.5) }], 100)).toBe(0);
   });
 
   it('a cluster stays one cluster when its head is gone, also when it had been folded over a cap', () => {
