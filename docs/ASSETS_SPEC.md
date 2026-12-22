@@ -27,10 +27,10 @@ forest eyes, caster sprites and their spawn effects. No red in decor at all: red
 (violet >= 3.0, blood >= 2.5 against the ground, fog and vignette included) and a calm central zone.
 
 ## Asset list (name: size, frames)
-Heroes (16x16 canvas each today; any even size, three facings, new skins: the contract is
+Heroes (the Knight 16x16 today, the Wisp 20x24; any even size, three facings, new skins: the contract is
 [HERO_ART_SPEC.md](HERO_ART_SPEC.md); review sheets `docs/screenshots/hero_<skin>/` by `tools/hero_sheet.py`)
 - knight_idle 4f, knight_run 6f, knight_parry 3f, knight_dash 2f, knight_death 6f
-- wisp_idle 4f, wisp_pulse 3f, wisp_dash 2f, wisp_death 6f
+- wisp_idle 8f, wisp_pulse 4f, wisp_dash 3f, wisp_death 8f (20x24, omni, `tools/nglib/wisp.py`)
 - mage_* 16x24 (a skin only, `tools/nglib/mage.py`): idle 6f, run 8f, cast 4f, blink 3f, each also `_dn` / `_up`; death 8f;
   mage_ward 24x24 4f, mage_blink_flash 16x16 3f
 - hero_shadow 12x6 (soft dither ellipse)

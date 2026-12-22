@@ -16,7 +16,7 @@ import gen_arena  # noqa: E402
 import numpy as np  # noqa: E402
 from PIL import Image  # noqa: E402
 from nglib import arena_previews as AP  # noqa: E402
-from nglib import board, bosses, bosses2, effects, fx_v2, heroes, lich_king, mage, shell, thorn_queen, threats, toller_fx  # noqa: E402
+from nglib import board, bosses, bosses2, effects, fx_v2, heroes, lich_king, mage, shell, thorn_queen, threats, toller_fx, wisp  # noqa: E402
 from nglib import canvas as C  # noqa: E402
 from nglib import spec  # noqa: E402
 from nglib.pack import pack  # noqa: E402
@@ -68,7 +68,7 @@ def save(a, path):
 
 def gameplay_sprites():
     builders = {}
-    for mod in (heroes.SPRITES, mage.SPRITES, threats.SPRITES, effects.SPRITES, bosses.SPRITES, bosses2.SPRITES, thorn_queen.SPRITES,
+    for mod in (heroes.SPRITES, wisp.SPRITES, mage.SPRITES, threats.SPRITES, effects.SPRITES, bosses.SPRITES, bosses2.SPRITES, thorn_queen.SPRITES,
                 lich_king.SPRITES, toller_fx.SPRITES, fx_v2.SPRITES):
         builders.update(mod)
     assert set(builders) == set(spec.SPRITES), set(builders) ^ set(spec.SPRITES)
@@ -178,7 +178,28 @@ def boss_board(art, game):
     return np.repeat(np.repeat(img, 3, 0), 3, 1)
 
 
-def write_web_manifest(title, game):
+# The icon of the site: the Wisp without the crown, 16 x 16 (the size of the favicon; his sprite of 20 x 24 does not fit).
+ICON_WISP = [
+    "................",
+    "................",
+    ".......KK.......",
+    "......KAAK......",
+    "...A..KGGK......",
+    ".....KEGGEK.....",
+    "....KEAGGAEK....",
+    "....KEAGGAEK....",
+    "...KEAAGGAAEK...",
+    "...KEAGGGGAEK...",
+    "...KEAKGGKAEK...",
+    "...KEAAGGAAEK...",
+    "...KEEAAAAEEK...",
+    "....KEEEEEEK....",
+    ".....KKKKKK.....",
+    "................",
+]
+
+
+def write_web_manifest(title):
     """public/manifest.webmanifest + home-screen icons (the wisp on the night colour), so "Add to Home Screen" opens the
     game fullscreen (any orientation: portrait has its own layout). Name comes from the TITLE constant."""
     pub = os.path.join(ROOT, "public")
@@ -186,7 +207,7 @@ def write_web_manifest(title, game):
     os.makedirs(icons, exist_ok=True)
     from nglib.palette import RGB
     pal = np.array(RGB, dtype=np.uint8)
-    spr = game["wisp_idle"][0]
+    spr = C.from_ascii(ICON_WISP, {"K": "bg0", "E": "ember", "A": "amber", "G": "gold"})
     for size in (192, 512):
         k = size // 24  # 16 px sprite with a margin, integer scaled
         img = np.zeros((size, size, 3), dtype=np.uint8)
@@ -363,7 +384,7 @@ def main():
     rgb(boss_board(art, game), "boss_board.png")
     rgb(heroes_compare(game), "heroes_compare.png")
     rgb(shell.board(shells, title), "shell_parts.png")
-    write_web_manifest(read_title(), game)
+    write_web_manifest(read_title())
     import gen_font  # noqa: E402  pixel-exact bitmap font for the game's text
     gen_font.main()
     og_image(art, game, read_title().upper())

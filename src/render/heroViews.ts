@@ -46,8 +46,8 @@ export const HERO_VIEWS: Record<SkinId, HeroView> = {
     dashTrail: 'knight_cloak_trail', dust: true, ghost: 'fx_ghost_knight', available: true,
   },
   wisp: {
-    size: [16, 16], facings: 'omni', anims: { idle: 'idle', parry: 'pulse', dash: 'dash', death: 'death' },
-    shadow: 'hero_shadow', pipsY: -13, labelY: -18, chevronY: -2, menuScale: { row: 2, page: 3 }, hitPause: 0,
+    size: [20, 24], facings: 'omni', anims: { idle: 'idle', parry: 'pulse', dash: 'dash', death: 'death' },
+    shadow: 'hero_shadow', pipsY: -21, labelY: -26, chevronY: -6, menuScale: { row: 1, page: 2 }, hitPause: 0,
     dashTrail: 'dash_trail', dust: false, ghost: null, available: true,
   },
   mage: {

@@ -80,9 +80,9 @@ HERO_NEVER = {"violet", "violet_dark", "blood", "blood_dark", "teal"} | GROUND_O
 HERO_ACCENTS = {"earth", "dry", "moon"}
 HERO_ACCENT_MAX = 0.10
 HERO_WARM = {"amber", "ember", "gold"}
-# knight, wisp: the measured maximum of today's frames + 1 point (3.88% in knight_run, 72.7% in wisp_pulse). The new Knight
+# knight, wisp: the measured maximum of the frames + 1 point (3.88% in knight_run, 68.6% in wisp_pulse). The new Knight
 # raises his to 0.22 with his art.
-HERO_WARM_MAX = {"knight": 0.049, "wisp": 0.737, "mage": 0.12, "monk": 0.06}
+HERO_WARM_MAX = {"knight": 0.049, "wisp": 0.696, "mage": 0.12, "monk": 0.06}
 # The 16 x 16 Knight's death (made before the rule) has a dark red outline round the embers; it goes with his new art.
 HERO_LEGACY = {"knight_death": {"blood_dark"}}
 # Effects v2 (tools/nglib/fx_v2.py, docs/ASSETS_SPEC.md "Effects v2"): the exact colours each sprite may use. Violet and

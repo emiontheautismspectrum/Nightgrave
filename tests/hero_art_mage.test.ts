@@ -1,11 +1,10 @@
 /**
  * The art of the Mage (a skin only, tools/nglib/mage.py, docs/HERO_ART_SPEC.md): every frame is in the atlas in the size
  * and the number of the contract, she stands on the feet line, no frame repeats its neighbour, and the colour rule holds.
- * She changes nothing else: no hero, no rule, not a pixel of the Wisp. (The production draw lists are held by
+ * She changes nothing else: no hero, no rule. (The production draw lists are held by
  * tests/boss_art.test.ts and the look fixtures.)
  */
 import { spawnSync } from 'node:child_process';
-import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import manifest from '../assets/atlas/manifest.json';
@@ -116,12 +115,6 @@ describe('the wiring', () => {
     expect(src).toMatch(/^ {2}mage_blink_flash: \{ fps: \d+, loop: false \}/m);
     const fps = Number(/^ {2}mage_blink: \{ fps: (\d+), loop: false \}/m.exec(src)![1]);
     expect(POSES.blink / fps).toBeLessThanOrEqual(0.2 + 1e-9); // the whole blink fits into the dash
-  });
-
-  it('the Wisp keeps every pixel', () => {
-    const h = createHash('sha256');
-    for (const [n, frames] of [['idle', 4], ['pulse', 3], ['dash', 2], ['death', 6]] as const) for (let i = 0; i < frames; i++) h.update(JSON.stringify(pixels(`wisp_${n}_${i}`)));
-    expect(h.digest('hex')).toBe('4c4559f84c6abc4823df1252e43ad0ac19f32fa3e7fc368a2118aeddbf5b7b7c');
   });
 });
 

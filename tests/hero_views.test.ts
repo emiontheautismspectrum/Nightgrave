@@ -1,6 +1,6 @@
 /**
- * Stage H0: the hero view table (src/render/heroViews.ts, pure): any even size, three facings, one feet line. The two
- * existing heroes must land on exactly the pixels they always did.
+ * Stage H0: the hero view table (src/render/heroViews.ts, pure): any even size, three facings, one feet line. The
+ * 16 x 16 Knight must land on exactly the pixels he always did.
  */
 import { readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
@@ -22,7 +22,7 @@ const has = (key: string): boolean => key in SPRITES;
 const ANIMS: HeroAnim[] = ['idle', 'run', 'parry', 'dash', 'death'];
 const FACINGS: Facing[] = ['side', 'down', 'up'];
 /** The sizes of docs/HERO_ART_SPEC.md (the Knight's 24 x 24 is his FUTURE size). */
-const SIZES = [[16, 16], [24, 24], [16, 24], [20, 20]] as const;
+const SIZES = [[16, 16], [24, 24], [16, 24], [20, 24], [20, 20]] as const;
 
 describe('the table', () => {
   it('has a row per skin; the skins that are not heroes stay out of HERO_IDS (the replay byte order)', () => {
@@ -47,10 +47,9 @@ describe('the table', () => {
     }
   });
 
-  it('the Knight and the Wisp keep the numbers the game had before the table', () => {
-    const common = { size: [16, 16], shadow: 'hero_shadow', pipsY: -13, labelY: -18, chevronY: -2, menuScale: { row: 2, page: 3 } };
-    expect(HERO_VIEWS.knight).toMatchObject({ ...common, facings: 'dir3', hitPause: 60, dashTrail: 'knight_cloak_trail', dust: true, ghost: 'fx_ghost_knight' });
-    expect(HERO_VIEWS.wisp).toMatchObject({ ...common, facings: 'omni', hitPause: 0, dashTrail: 'dash_trail', dust: false, ghost: null });
+  it('the Knight keeps the numbers the game had before the table, the Wisp has those of his new art (20 x 24)', () => {
+    expect(HERO_VIEWS.knight).toMatchObject({ size: [16, 16], shadow: 'hero_shadow', pipsY: -13, labelY: -18, chevronY: -2, menuScale: { row: 2, page: 3 }, facings: 'dir3', hitPause: 60, dashTrail: 'knight_cloak_trail', dust: true, ghost: 'fx_ghost_knight' });
+    expect(HERO_VIEWS.wisp).toMatchObject({ size: [20, 24], shadow: 'hero_shadow', pipsY: -21, labelY: -26, chevronY: -6, menuScale: { row: 1, page: 2 }, facings: 'omni', hitPause: 0, dashTrail: 'dash_trail', dust: false, ghost: null });
     expect(HERO_VIEWS.knight.anims).toEqual({ idle: 'idle', run: 'run', parry: 'parry', dash: 'dash', death: 'death' });
     expect(HERO_VIEWS.wisp.anims).toEqual({ idle: 'idle', parry: 'pulse', dash: 'dash', death: 'death' });
   });
@@ -260,11 +259,11 @@ describe('nothing else moved', () => {
     const rows = [...src.matchAll(/^ {2}((?:knight|wisp)_(?:idle|run|parry|pulse|dash|death)): \{ fps: (\d+), loop: (true|false) \}/gm)].map((m) => `${m[1]} ${m[2]} ${m[3]}`);
     expect(rows).toEqual([
       'knight_idle 4 true', 'knight_run 12 true', 'knight_parry 20 false', 'knight_dash 10 true', 'knight_death 10 false',
-      'wisp_idle 6 true', 'wisp_pulse 20 false', 'wisp_dash 10 true', 'wisp_death 10 false',
+      'wisp_idle 8 true', 'wisp_pulse 20 false', 'wisp_dash 15 true', 'wisp_death 10 false',
     ]);
   });
 
-  it('the atlas still holds every frame it had before the stage, in the same size', () => {
+  it('the atlas still holds every frame it had before the stage, in the same size (the Wisp: in the size of his new art)', () => {
     const old = OLD as unknown as Record<string, [number, number, number]>;
     expect(Object.keys(old).length).toBeGreaterThan(150);
     for (const [n, [w, h, frames]] of Object.entries(old)) {

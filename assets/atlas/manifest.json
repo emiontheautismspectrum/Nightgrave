@@ -1651,28 +1651,28 @@
    "w": 12
   },
   "wisp_dash": {
-   "frames": 2,
-   "group": "gameplay",
-   "h": 16,
-   "w": 16
-  },
-  "wisp_death": {
-   "frames": 6,
-   "group": "gameplay",
-   "h": 16,
-   "w": 16
-  },
-  "wisp_idle": {
-   "frames": 4,
-   "group": "gameplay",
-   "h": 16,
-   "w": 16
-  },
-  "wisp_pulse": {
    "frames": 3,
    "group": "gameplay",
-   "h": 16,
-   "w": 16
+   "h": 24,
+   "w": 20
+  },
+  "wisp_death": {
+   "frames": 8,
+   "group": "gameplay",
+   "h": 24,
+   "w": 20
+  },
+  "wisp_idle": {
+   "frames": 8,
+   "group": "gameplay",
+   "h": 24,
+   "w": 20
+  },
+  "wisp_pulse": {
+   "frames": 4,
+   "group": "gameplay",
+   "h": 24,
+   "w": 20
   },
   "workbench_0": {
    "frames": 2,

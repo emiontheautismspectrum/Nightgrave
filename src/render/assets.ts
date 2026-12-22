@@ -32,9 +32,9 @@ const ANIM: Partial<Record<SpriteName, { fps: number; loop: boolean }>> = {
   knight_parry: { fps: 20, loop: false },
   knight_dash: { fps: 10, loop: true },
   knight_death: { fps: 10, loop: false },
-  wisp_idle: { fps: 6, loop: true },
+  wisp_idle: { fps: 8, loop: true },
   wisp_pulse: { fps: 20, loop: false },
-  wisp_dash: { fps: 10, loop: true },
+  wisp_dash: { fps: 15, loop: true }, // its 3 frames fill the 0.2 s of a dash
   wisp_death: { fps: 10, loop: false },
   mage_idle: { fps: 5, loop: true },
   mage_run: { fps: 12, loop: true },

@@ -14,7 +14,7 @@ not easier to hit, so the art must not promise a bigger body than it needs.
 | Skin | Frame | Facings | State |
 |---|---|---|---|
 | `knight` | 16x16 today, **24x24** with his new art | side, front, back (front and back not drawn yet) | in the game |
-| `wisp` | 16x16, unchanged | omni (one set) | in the game |
+| `wisp` | **20x24** (was 16x16) | omni (one set) | in the game, with his new art (`tools/nglib/wisp.py`) |
 | `mage` | **16x24** | side, front, back | drawn (`tools/nglib/mage.py`); a look only, dev preview `?skin=mage` |
 | `monk` | **20x20** | side, front, back | no frames yet |
 
@@ -32,8 +32,24 @@ not easier to hit, so the art must not promise a bigger body than it needs.
   `_up` = back. A front or back animation has exactly as many frames as its side animation: a turn keeps the frame index.
 - The Mage's effects (side only, no pose): `mage_ward` 24x24 4f (loop: the glyph her parry will leave on the ground, not used by
   the game yet) and `mage_blink_flash` 16x16 3f (once: the motes where she vanished, her `dashTrail`).
-- The Wisp keeps his set: idle 4, pulse 3 (his parry), dash 2, death 6, no run (he glides on his idle loop).
+- The Wisp has a set of his own, one for every direction (omni: a slight 3/4 front): idle 8 (at 8 fps), pulse 4 (his parry),
+  dash 3 (at 15 fps: they fill the 0.2 s of a dash), death 8, no run (he glides on his idle loop).
 - A missing view falls back to the side set, one animation at a time, so views can arrive in any order.
+
+## The Wisp's crown
+
+The ember spirit of before under a floating crown of charred obsidian (`docs/art_refs/heroes/wisp_sheet.png` is the author's
+design, a guide only: nothing is sampled from it).
+
+- **Layers**, back to front: the crown's far wall, the flame (tip, lobes, body) with its outline, the crown's front, the light.
+  So the tip of the flame passes THROUGH the ring and ends 3-4 px above the tallest spike.
+- **The crown is its own outline**: black and charcoal (`bg0`, `bg1`, `fog`, `stone_dark`), a rim of `stone` / `moon` on the left
+  edges, a 1 px glow line under it. The notches between its five spikes stay open: filled with outline they read as a
+  witch's hat. It lies above the body core (the hurtbox is on the flame) and promises no bigger body.
+- **The corona**: at most 6 px in the idle loop, amber / ember / gold, never further than 6 px from the crown. It is baked into
+  the frames, like the bob (1 px, one frame behind the flame, the left side of the crown before the right one).
+- His dash trail is the plain `dash_trail`; he has no afterimage (`ghost: null`).
+- The icons of the site (`ICON_WISP` in `tools/gen_assets.py`) keep the 16x16 Wisp without a crown: 20x24 does not fit a favicon.
 
 ## Placement
 
@@ -70,7 +86,7 @@ opaque pixels:
 | Skin | Warm cap now | With the new art |
 |---|---|---|
 | knight | 0.049 (measured 0.039) | 0.22 |
-| wisp | 0.737 (measured 0.727) | unchanged |
+| wisp | 0.696 (measured 0.686 in `wisp_pulse`; 0.737 before his crown) | 0.696 |
 | mage | 0.12 (measured 0.100 in `mage_blink_up`) | 0.12 |
 | monk | 0.06 (no frames yet) | 0.06 |
 
@@ -83,7 +99,7 @@ contrast of at least 4.0 against the floor everywhere in the arena, also over hi
 
 `assets/atlas/nightgrave.png` is 512 x 2048 since stage H0 (it was 512 x 1024). Three sets of 71 frames (Knight 24x24, Mage
 16x24, Monk 20x20) are 96,560 px, 105,861 with the 1 px gaps; at 1024 only 68,324 px were unused, 38,192 with the gaps. With
-all three added the packer uses 1206 rows of the 2048 (1008 with stage H0, 1073 with the Mage). The build stops if the atlas would grow again: more texture memory is a decision, not
+all three added the packer uses 1225 rows of the 2048 (1008 with stage H0, 1073 with the Mage, 1089 with the new Wisp). The build stops if the atlas would grow again: more texture memory is a decision, not
 an accident.
 
 ## In the hero menu
@@ -95,7 +111,7 @@ the bottom of the box. Heights on the screen, in game px:
 |---|---|---|
 | knight 16x16 (today) | 2x = 32 | 3x = 48 |
 | knight 24x24 | 1x = 24 | 2x = 48 |
-| wisp 16x16 | 2x = 32 | 3x = 48 |
+| wisp 20x24 | 1x = 24 | 2x = 48 |
 | mage 16x24 | 1x = 24 | 2x = 48 |
 | monk 20x20 | 1x = 20 | 2x = 40 |
 
@@ -113,8 +129,8 @@ the bottom of the box. Heights on the screen, in game px:
    in `ANIM` (`src/render/assets.ts`) uses the defaults of `heroViews.ts`; add side rows there only to change the rate.
 5. `npm run assets`, then `npm test`. `tests/fixtures/atlas_frames.json` (every frame of before stage H0) and
    `tests/fixtures/look_production.json` protect the production look: they change only in the stage that is meant to replace
-   the 16x16 Knight. That stage also updates, in `tests/hero_views.test.ts`, "the Knight and the Wisp keep the numbers the game
-   had before the table" and "with the atlas of today", and the size of `fx_ghost_knight` in `spec.py` (the afterimage of the
+   the 16x16 Knight (the new Wisp has replaced his rows). That stage also updates, in `tests/hero_views.test.ts`, "the Knight
+   keeps the numbers the game had before the table" and "with the atlas of today", and the size of `fx_ghost_knight` in `spec.py` (the afterimage of the
    dark effects is cut from his dash frame).
 6. Not covered by the table: the chain coils of the dark Toller (`chain_wrap_*`, 16x16, 4 px above the sim position). The Mage
    and the Monk borrow the Knight's afterimage, the Monk also the plain dash trail, until they get their own.
@@ -146,5 +162,6 @@ A skin becomes a HERO (selectable, with rules) only through CLAUDE.md "Adding a 
 
 In the game: `npm run dev`, then `http://localhost:5173/?skin=<skin>&hero=knight&hitbox=1&play=1` (docs/FEATURES.md "Dev
 preview"; `docs/screenshots/hero_views/skin_wisp_hitbox.png` shows the Wisp over the Knight, with the hurtbox;
-`skin_mage_poses.png` and `skin_mage_toller.png` beside it show the Mage. Screenshots of the game go there: a `hero_<skin>/` folder
+`skin_wisp_poses.png` and `skin_wisp_toller.png` beside it show him in his own runs, `skin_mage_poses.png` and
+`skin_mage_toller.png` the Mage. Screenshots of the game go there: a `hero_<skin>/` folder
 holds generated files only, `check_repro.py` refuses any other).
