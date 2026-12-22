@@ -175,7 +175,7 @@ for (const m of ['fillStyle', 'lineStyle', 'fillRect', 'strokeRect', 'fillCircle
     this.cmds.push([m, ...(a as (string | number)[])]);
     return this;
   } as Fn;
-for (const m of ['setInteractive', 'disableInteractive', 'setStrokeStyle', 'setFillStyle', 'setCenterAlign', 'setLineSpacing', 'setMaxWidth', 'setDisplayOrigin', 'setTintFill', 'add', 'setScrollFactor'])
+for (const m of ['setInteractive', 'disableInteractive', 'setStrokeStyle', 'setFillStyle', 'setCenterAlign', 'setLineSpacing', 'setMaxWidth', 'setDisplayOrigin', 'setTintFill', 'add', 'setScrollFactor', 'setName'])
   (FakeObject.prototype as unknown as Record<string, Fn>)[m] = function (this: FakeObject) {
     return this;
   } as unknown as Fn;

@@ -40,6 +40,10 @@ SPRITES = {
     "chain_iron": (8, 8, 2), "chain_violet": (8, 8, 2), "chain_wrap_iron": (16, 16, 2), "chain_wrap_violet": (16, 16, 2),
     # pickups
     "pickup_slow_time": (12, 12, 4), "pickup_double_score": (12, 12, 4), "pickup_glow": (16, 16, 4),
+    # effects v2 (src/render/fxV2.ts, tools/nglib/fx_v2.py; dark: drawn only with FX_V2 / ?fx=2)
+    "fx_glow_violet": (28, 28, 3), "fx_glow_blood": (28, 28, 2), "fx_glow_hero": (36, 36, 2), "fx_glow_teal": (28, 28, 3),
+    "fx_glow_gold": (28, 28, 3), "fx_light": (56, 26, 2), "fx_fog": (96, 16, 2), "fx_crack": (14, 8, 4), "fx_dust": (10, 6, 3),
+    "fx_ghost_knight": (16, 16, 2), "fx_ghost_wisp": (16, 16, 2), "fx_root_tip": (10, 14, 4), "fx_ground_crack": (36, 26, 3),
 }
 
 # Gameplay sprites above; arena decor/landmark/caster sprites are defined by tools/gen_arena.py (layout-dependent).

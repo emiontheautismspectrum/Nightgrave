@@ -3,7 +3,8 @@
 Frames are sorted by height and placed first-fit into shelves (a frame goes into the first shelf that still has room
 for it, so the ends of earlier rows are filled). Frames whose name starts with one of `trim` are stored TRIMMED to
 their opaque bounding box (Phaser restores the full frame from `spriteSourceSize` / `sourceSize`, so origins and
-positions are unchanged); every other frame keeps its full rectangle, as before.
+positions are unchanged); every other frame keeps its full rectangle, as before. Frames whose name starts with one of
+`fill` are placed last, each at the first free spot (top to bottom, left to right) of what the shelves leave empty.
 """
 import numpy as np
 
@@ -21,14 +22,27 @@ def _bbox(f):
     return int(xs[0]), int(ys[0]), int(xs[-1] - xs[0] + 1), int(ys[-1] - ys[0] + 1)
 
 
-def pack(sheets, width=256, trim=()):
+def _first_free(used, w, h):
+    """Top-left corner (x, y) of the first free w x h box in `used` (bool array), or None. Summed-area table."""
+    s = np.zeros((used.shape[0] + 1, used.shape[1] + 1), dtype=np.int32)
+    s[1:, 1:] = used.cumsum(0).cumsum(1)
+    if used.shape[0] < h or used.shape[1] < w:
+        return None
+    box = s[h:, w:] - s[:-h, w:] - s[h:, :-w] + s[:-h, :-w]
+    hit = np.argwhere(box == 0)
+    return (int(hit[0][1]), int(hit[0][0])) if len(hit) else None
+
+
+def pack(sheets, width=256, trim=(), fill=()):
     """sheets: dict name -> list of frames. Returns (atlas_array, json_dict)."""
     items = []
+    late = []
     for name, frames in sheets.items():
         for i, f in enumerate(frames):
             box = _bbox(f) if name.startswith(tuple(trim)) and trim else (0, 0, f.shape[1], f.shape[0])
-            items.append((f"{name}_{i}", f, box))
-    items.sort(key=lambda it: (-it[2][3], -it[2][2], it[0]))
+            (late if fill and name.startswith(tuple(fill)) else items).append((f"{name}_{i}", f, box))
+    for part in (items, late):
+        part.sort(key=lambda it: (-it[2][3], -it[2][2], it[0]))
     shelves = []  # [y, height, next x]
     placed = []
     y_next = 0
@@ -46,6 +60,17 @@ def pack(sheets, width=256, trim=()):
     hp = 1
     while hp < height:
         hp *= 2
+    if late:
+        used = np.zeros((hp + PAD, width + PAD), dtype=bool)  # the padding of the last row / column may hang out
+        for _, _, fx, fy, (_, _, bw, bh) in placed:
+            used[max(0, fy - PAD):fy + bh + PAD, max(0, fx - PAD):fx + bw + PAD] = True
+        for key, f, (bx, by, bw, bh) in late:
+            at = _first_free(used[:hp, :width], bw, bh)
+            assert at, f"{key} does not fit in the {width} x {hp} atlas"
+            fx, fy = at
+            placed.append((key, f, fx, fy, (bx, by, bw, bh)))
+            used[max(0, fy - PAD):fy + bh + PAD, max(0, fx - PAD):fx + bw + PAD] = True
+            height = max(height, fy + bh)
     atlas = C.new(width, hp)
     frames = {}
     for key, f, fx, fy, (bx, by, bw, bh) in sorted(placed, key=lambda p: p[0]):

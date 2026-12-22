@@ -16,7 +16,7 @@ import gen_arena  # noqa: E402
 import numpy as np  # noqa: E402
 from PIL import Image  # noqa: E402
 from nglib import arena_previews as AP  # noqa: E402
-from nglib import board, bosses, bosses2, effects, heroes, lich_king, shell, thorn_queen, threats, toller_fx  # noqa: E402
+from nglib import board, bosses, bosses2, effects, fx_v2, heroes, lich_king, shell, thorn_queen, threats, toller_fx  # noqa: E402
 from nglib import canvas as C  # noqa: E402
 from nglib import spec  # noqa: E402
 from nglib.pack import pack  # noqa: E402
@@ -40,8 +40,11 @@ def read_title():
 
 
 # Atlas frames stored trimmed to their opaque box (tools/nglib/pack.py): the big, mostly empty frames of the DARK
-# boss art only (never a production sprite, a tile or a shell part), so the atlas stays 512 x 1024.
-ATLAS_TRIM = ("thorn_mother_", "lich_king_", "toller_tp_", "toller_throw", "toller_strike")
+# boss art and the DARK effects v2 only (never a production sprite, a tile or a shell part), so the atlas stays 512 x 1024.
+ATLAS_TRIM = ("thorn_mother_", "lich_king_", "toller_tp_", "toller_throw", "toller_strike", "fx_")
+# Frames packed LAST, into the free space the others leave (the ends of rows, gaps under low frames): adding one of them
+# never moves another frame.
+ATLAS_FILL = ("fx_",)
 ATLAS_WIDTH = 512
 
 
@@ -64,7 +67,7 @@ def save(a, path):
 def gameplay_sprites():
     builders = {}
     for mod in (heroes.SPRITES, threats.SPRITES, effects.SPRITES, bosses.SPRITES, bosses2.SPRITES, thorn_queen.SPRITES,
-                lich_king.SPRITES, toller_fx.SPRITES):
+                lich_king.SPRITES, toller_fx.SPRITES, fx_v2.SPRITES):
         builders.update(mod)
     assert set(builders) == set(spec.SPRITES), set(builders) ^ set(spec.SPRITES)
     sprites = {}
@@ -107,7 +110,7 @@ def build_all():
     assert not overlap, overlap
     sprites = {**game, **art["sprites"], **shells}
     groups = {**{n: "gameplay" for n in game}, **art["groups"], **{n: "shell" for n in shells}}
-    atlas, atlas_json = pack(sprites, width=ATLAS_WIDTH, trim=ATLAS_TRIM)
+    atlas, atlas_json = pack(sprites, width=ATLAS_WIDTH, trim=ATLAS_TRIM, fill=ATLAS_FILL)
     return game, art, shells, sprites, groups, atlas, atlas_json
 
 

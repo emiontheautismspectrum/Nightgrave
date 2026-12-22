@@ -72,6 +72,14 @@ VIOLET_ROWS = ("_cast", "_charge", "_soulfire")
 RED_ROWS = ("lich_king_grasp",)
 NEW_BODIES = ("thorn_mother_", "lich_king_")
 WARM_MAX = 0.02
+# Effects v2 (tools/nglib/fx_v2.py, docs/ASSETS_SPEC.md "Effects v2"): the exact colours each sprite may use. Violet and
+# red exist only in the glow of a violet / red threat and in the grasp's fissures, teal only in the Slow Time glow.
+FX_COLORS = {
+    "fx_glow_violet": {"violet_dark"}, "fx_glow_blood": {"blood_dark"}, "fx_ground_crack": {"blood_dark", "bg0"},
+    "fx_glow_teal": {"teal"}, "fx_glow_gold": {"gold", "amber"}, "fx_glow_hero": {"earth", "dry"},
+    "fx_light": {"earth", "dry"}, "fx_fog": {"fog"}, "fx_crack": {"bg0", "stone_dark"}, "fx_dust": {"stone", "moon"},
+    "fx_ghost_knight": {"moon", "bone"}, "fx_ghost_wisp": {"ember", "amber"}, "fx_root_tip": {"bg0", "earth", "dry"},
+}
 
 
 def err(msg):
@@ -178,6 +186,18 @@ def main():
             err(f"sprites/{n}.png (boss body) uses hero colours {sorted(warm)}")
         elif "ember" in warm or color_share(px, {"gold", "amber"}) > WARM_MAX:
             err(f"sprites/{n}.png: gold / amber are a few pixels only (<= {WARM_MAX * 100:.0f}%), never ember")
+    # effects v2: every fx_ sprite is in the table and uses nothing else
+    fx = {n for n in spec.SPRITES if n.startswith("fx_")}
+    if fx != set(FX_COLORS):
+        err(f"FX_COLORS does not match the fx_ sprites: {sorted(fx ^ set(FX_COLORS))}")
+    for n in sorted(fx & set(FX_COLORS)):
+        px = images.get(os.path.join(ASSETS, "sprites", f"{n}.png"))
+        if px is None:
+            continue
+        rgb = px[..., :3][px[..., 3] == 255]
+        used = {NAMES[RGB.index(tuple(c))] for c in np.unique(rgb.reshape(-1, 3), axis=0) if tuple(c) in RGB_SET_}
+        if used - FX_COLORS[n]:
+            err(f"sprites/{n}.png uses colours outside its row of FX_COLORS: {sorted(used - FX_COLORS[n])}")
     # The phone-portrait shell (UI art, docs/ASSETS_SPEC.md "Shell"): ONLY the body colours (bg0, bg1, fog, stone_dark,
     # stone, bone) and, for the lamps, amber / gold / teal (they already mean hero / double score / slow time in the
     # HUD). Never red or violet (unparryable / parryable), ember, decor-only or ground-only colours.
@@ -268,7 +288,7 @@ def main():
                     err(f"atlas missing frame {name}_{i}")
                     continue
                 f, src, ss = fr["frame"], fr["sourceSize"], fr["spriteSourceSize"]
-                # a frame is stored whole, or (the dark boss art only) trimmed to its opaque box: then the box must
+                # a frame is stored whole, or (the dark boss art and effects only) trimmed to its opaque box: then the box must
                 # hold every opaque pixel of the source frame and sit inside it
                 trimmed = (f["w"], f["h"]) != (fw, fh)
                 if trimmed != fr["trimmed"] or (trimmed and not name.startswith(gen_assets.ATLAS_TRIM)):

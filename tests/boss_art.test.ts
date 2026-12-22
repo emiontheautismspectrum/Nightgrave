@@ -356,8 +356,8 @@ describe('boss art: atlas', () => {
     expect(atlas.meta.size).toEqual({ w: 512, h: 1024 });
   });
 
-  it('only the dark boss frames are stored trimmed; every other frame is whole', () => {
-    const trim = /^(thorn_mother_|lich_king_|toller_tp_|toller_throw|toller_strike)/;
+  it('only the dark boss frames and the dark effects (fx_) are stored trimmed; every other frame is whole', () => {
+    const trim = /^(thorn_mother_|lich_king_|toller_tp_|toller_throw|toller_strike|fx_)/;
     let trimmed = 0;
     for (const [n, f] of Object.entries(FRAMES)) {
       if (f.trimmed) {
