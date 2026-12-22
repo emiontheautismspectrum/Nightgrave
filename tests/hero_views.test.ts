@@ -1,6 +1,6 @@
 /**
  * Stage H0: the hero view table (src/render/heroViews.ts, pure): any even size, three facings, one feet line. The two
- * existing heroes must land on exactly the pixels they always did.
+ * heroes of the first release stood on exactly the pixels a centred 16 x 16 sprite had; the Knight is 24 x 24 since his new art.
  */
 import { readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
@@ -21,7 +21,7 @@ const FRAMES = atlas.frames as Record<string, { sourceSize: { w: number; h: numb
 const has = (key: string): boolean => key in SPRITES;
 const ANIMS: HeroAnim[] = ['idle', 'run', 'parry', 'dash', 'death'];
 const FACINGS: Facing[] = ['side', 'down', 'up'];
-/** The sizes of docs/HERO_ART_SPEC.md (the Knight's 24 x 24 is his FUTURE size). */
+/** The sizes of docs/HERO_ART_SPEC.md. */
 const SIZES = [[16, 16], [24, 24], [16, 24], [20, 20]] as const;
 
 describe('the table', () => {
@@ -47,10 +47,12 @@ describe('the table', () => {
     }
   });
 
-  it('the Knight and the Wisp keep the numbers the game had before the table', () => {
-    const common = { size: [16, 16], shadow: 'hero_shadow', pipsY: -13, labelY: -18, chevronY: -2, menuScale: { row: 2, page: 3 } };
-    expect(HERO_VIEWS.knight).toMatchObject({ ...common, facings: 'dir3', hitPause: 60, dashTrail: 'knight_cloak_trail', dust: true, ghost: 'fx_ghost_knight' });
-    expect(HERO_VIEWS.wisp).toMatchObject({ ...common, facings: 'omni', hitPause: 0, dashTrail: 'dash_trail', dust: false, ghost: null });
+  it('the Wisp keeps the numbers the game had before the table; the Knight has those of his 24 x 24 art', () => {
+    expect(HERO_VIEWS.knight).toMatchObject({
+      size: [24, 24], shadow: 'hero_shadow_knight', pipsY: -21, labelY: -26, chevronY: -6, menuScale: { row: 1, page: 2 },
+      facings: 'dir3', hitPause: 60, dashTrail: 'knight_cloak_trail', dust: true, ghost: 'fx_ghost_knight',
+    });
+    expect(HERO_VIEWS.wisp).toMatchObject({ size: [16, 16], shadow: 'hero_shadow', pipsY: -13, labelY: -18, chevronY: -2, menuScale: { row: 2, page: 3 }, facings: 'omni', hitPause: 0, dashTrail: 'dash_trail', dust: false, ghost: null });
     expect(HERO_VIEWS.knight.anims).toEqual({ idle: 'idle', run: 'run', parry: 'parry', dash: 'dash', death: 'death' });
     expect(HERO_VIEWS.wisp.anims).toEqual({ idle: 'idle', parry: 'pulse', dash: 'dash', death: 'death' });
   });
@@ -137,11 +139,12 @@ describe('resolveKey', () => {
     expect(resolveKey('wisp', 'run', 'side', none)).toBe('wisp_idle');
   });
 
-  it('with the atlas of today: every pose of both heroes, seen from anywhere, is the side sprite it always was', () => {
+  it('with the atlas of today: the Knight has a view of his own for every side but the death, the Wisp one set', () => {
     for (const s of HERO_IDS) {
       const keys = poseKeys(s, has);
       for (const a of ANIMS) for (const f of FACINGS) {
-        expect(keys[a][f]).toBe(keys[a].side);
+        const own = s === 'knight' && a !== 'death' ? { side: '', down: '_dn', up: '_up' }[f] : '';
+        expect(keys[a][f]).toBe(keys[a].side + own);
         expect(FRAMES[`${keys[a][f]}_0`]).toBeDefined();
       }
     }
@@ -259,12 +262,12 @@ describe('nothing else moved', () => {
     const src = readFileSync('src/render/assets.ts', 'utf8');
     const rows = [...src.matchAll(/^ {2}((?:knight|wisp)_(?:idle|run|parry|pulse|dash|death)): \{ fps: (\d+), loop: (true|false) \}/gm)].map((m) => `${m[1]} ${m[2]} ${m[3]}`);
     expect(rows).toEqual([
-      'knight_idle 4 true', 'knight_run 12 true', 'knight_parry 20 false', 'knight_dash 10 true', 'knight_death 10 false',
+      'knight_idle 5 true', 'knight_run 12 true', 'knight_parry 20 false', 'knight_dash 15 false', 'knight_death 10 false',
       'wisp_idle 6 true', 'wisp_pulse 20 false', 'wisp_dash 10 true', 'wisp_death 10 false',
     ]);
   });
 
-  it('the atlas still holds every frame it had before the stage, in the same size', () => {
+  it('the atlas still holds every frame it had before the stage, in the same size (the Knight: in the size of his new art)', () => {
     const old = OLD as unknown as Record<string, [number, number, number]>;
     expect(Object.keys(old).length).toBeGreaterThan(150);
     for (const [n, [w, h, frames]] of Object.entries(old)) {

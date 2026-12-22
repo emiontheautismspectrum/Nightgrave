@@ -37,8 +37,9 @@ def hero_effects(skin, sprites):
 
 SPRITES = {
     # heroes
-    "knight_idle": (16, 16, 4), "knight_run": (16, 16, 6), "knight_parry": (16, 16, 3),
-    "knight_dash": (16, 16, 2), "knight_death": (16, 16, 6),
+    # the Knight (tools/nglib/knight.py) and his own, wider shadow
+    **hero_set("knight", 24, 24, {"idle": 6, "run": 8, "parry": 4, "dash": 3, "death": 8}),
+    "hero_shadow_knight": (18, 8, 1),
     "wisp_idle": (16, 16, 4), "wisp_pulse": (16, 16, 3), "wisp_dash": (16, 16, 2), "wisp_death": (16, 16, 6),
     "hero_shadow": (12, 6, 1),
     # the Mage (a skin only, tools/nglib/mage.py): her poses, the glyph her cast leaves, the motes her blink leaves
@@ -52,7 +53,7 @@ SPRITES = {
     "hex_knot": (12, 12, 4), "briar_tile": (8, 8, 2), "briar_post": (8, 12, 1), "edge_gap": (5, 5, 1),
     # effects
     "parry_pulse": (24, 24, 4), "parry_spark": (4, 4, 8), "dash_trail": (16, 16, 3),
-    "knight_bash": (32, 32, 4), "knight_cloak_trail": (16, 16, 3), "dust_puff": (8, 8, 4),
+    "knight_bash": (32, 32, 4), "knight_cloak_trail": (24, 24, 3), "dust_puff": (8, 8, 4),
     "hit_flash": (16, 16, 2), "death_burst": (32, 32, 6), "ember_particle": (2, 2, 4),
     "cursor_reticle": (9, 9, 1),
     # UI
@@ -81,7 +82,7 @@ SPRITES = {
     # effects v2 (src/render/fxV2.ts, tools/nglib/fx_v2.py; dark: drawn only with FX_V2 / ?fx=2)
     "fx_glow_violet": (28, 28, 3), "fx_glow_blood": (28, 28, 2), "fx_glow_hero": (36, 36, 2), "fx_glow_teal": (28, 28, 3),
     "fx_glow_gold": (28, 28, 3), "fx_light": (56, 26, 2), "fx_fog": (96, 16, 2), "fx_crack": (14, 8, 4), "fx_dust": (10, 6, 3),
-    "fx_ghost_knight": (16, 16, 2), "fx_root_tip": (10, 14, 4), "fx_ground_crack": (36, 26, 4),
+    "fx_ghost_knight": (24, 24, 2), "fx_root_tip": (10, 14, 4), "fx_ground_crack": (36, 26, 4),
 }
 
 # Gameplay sprites above; arena decor/landmark/caster sprites are defined by tools/gen_arena.py (layout-dependent).

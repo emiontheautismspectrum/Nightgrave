@@ -615,8 +615,8 @@
   "fx_ghost_knight": {
    "frames": 2,
    "group": "gameplay",
-   "h": 16,
-   "w": 16
+   "h": 24,
+   "w": 24
   },
   "fx_glow_blood": {
    "frames": 2,
@@ -846,6 +846,12 @@
    "h": 6,
    "w": 12
   },
+  "hero_shadow_knight": {
+   "frames": 1,
+   "group": "gameplay",
+   "h": 8,
+   "w": 18
+  },
   "hex_knot": {
    "frames": 4,
    "group": "gameplay",
@@ -897,38 +903,86 @@
   "knight_cloak_trail": {
    "frames": 3,
    "group": "gameplay",
-   "h": 16,
-   "w": 16
+   "h": 24,
+   "w": 24
   },
   "knight_dash": {
-   "frames": 2,
-   "group": "gameplay",
-   "h": 16,
-   "w": 16
-  },
-  "knight_death": {
-   "frames": 6,
-   "group": "gameplay",
-   "h": 16,
-   "w": 16
-  },
-  "knight_idle": {
-   "frames": 4,
-   "group": "gameplay",
-   "h": 16,
-   "w": 16
-  },
-  "knight_parry": {
    "frames": 3,
    "group": "gameplay",
-   "h": 16,
-   "w": 16
+   "h": 24,
+   "w": 24
   },
-  "knight_run": {
+  "knight_dash_dn": {
+   "frames": 3,
+   "group": "gameplay",
+   "h": 24,
+   "w": 24
+  },
+  "knight_dash_up": {
+   "frames": 3,
+   "group": "gameplay",
+   "h": 24,
+   "w": 24
+  },
+  "knight_death": {
+   "frames": 8,
+   "group": "gameplay",
+   "h": 24,
+   "w": 24
+  },
+  "knight_idle": {
    "frames": 6,
    "group": "gameplay",
-   "h": 16,
-   "w": 16
+   "h": 24,
+   "w": 24
+  },
+  "knight_idle_dn": {
+   "frames": 6,
+   "group": "gameplay",
+   "h": 24,
+   "w": 24
+  },
+  "knight_idle_up": {
+   "frames": 6,
+   "group": "gameplay",
+   "h": 24,
+   "w": 24
+  },
+  "knight_parry": {
+   "frames": 4,
+   "group": "gameplay",
+   "h": 24,
+   "w": 24
+  },
+  "knight_parry_dn": {
+   "frames": 4,
+   "group": "gameplay",
+   "h": 24,
+   "w": 24
+  },
+  "knight_parry_up": {
+   "frames": 4,
+   "group": "gameplay",
+   "h": 24,
+   "w": 24
+  },
+  "knight_run": {
+   "frames": 8,
+   "group": "gameplay",
+   "h": 24,
+   "w": 24
+  },
+  "knight_run_dn": {
+   "frames": 8,
+   "group": "gameplay",
+   "h": 24,
+   "w": 24
+  },
+  "knight_run_up": {
+   "frames": 8,
+   "group": "gameplay",
+   "h": 24,
+   "w": 24
   },
   "leaves_0": {
    "frames": 2,

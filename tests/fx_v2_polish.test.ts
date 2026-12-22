@@ -283,7 +283,7 @@ describe('5. the combat effects reach about a third less far', () => {
   type Layer = { quiet(): void; onEvent(e: SimEvent, st: SimState): void; parts: Pool; rings: { at: number; x: number; y: number; r0: number; r1: number }[] };
 
   async function reaches(): Promise<Record<string, number>> {
-    const run = await startScene({ seed: dailySeed('2026-11-25'), hero: 'knight', startWave: 3, preview: { features: flagged, firstBoss: 'toller', fx: true } });
+    const run = await startScene({ seed: dailySeed('2026-11-25'), hero: 'knight', startWave: 3, preview: { features: flagged, firstBoss: 'toller', fx: true, skin: 'wisp' } }); // (a 16 x 16 body, like the Knight BEFORE was measured with: the embers of a death start all over it)
     while (!run.scene.sim.state.boss) run.tick();
     for (let i = 0; i < 5; i++) run.tick();
     const fx = (run.scene as unknown as { fx2: Layer }).fx2;
