@@ -27,14 +27,23 @@ def _glow(size, r, layers, ox=0, squash=1.0, h=None):
     return a
 
 
+def _halo(r, core, col, cover, ox):
+    """A glow that leaves the first pixels round the threat (radius `core`) almost free: its edge stays readable."""
+    a = _glow(28, r, [(col, cover, 1.0)], ox=ox)
+    xx, yy = C.grid(28, 28)
+    near = np.sqrt((xx - 14) ** 2 + (yy - 14) ** 2) < core
+    a[near & (_glow(28, r, [(col, 0.05, 1.0)], ox=ox) == -1)] = -1
+    return a
+
+
 def glow_violet():
     """Under violet projectiles, by their size (small orb / shard, large orb, wraith): violet_dark only."""
-    return [_glow(28, r, [("violet_dark", 0.72, 1.0)], ox=i) for i, r in enumerate((9.0, 11.0, 13.5))]
+    return [_halo(r, c, "violet_dark", 0.62, i) for i, (r, c) in enumerate(((11.0, 7.0), (12.5, 8.5), (14.0, 9.5)))]
 
 
 def glow_blood():
     """Under blades (two flicker sizes): sparse blood_dark, so the blade's own red keeps its contrast to the floor."""
-    return [_glow(28, r, [("blood_dark", c, 1.0)], ox=i) for i, (r, c) in enumerate(((13.0, 0.36), (13.9, 0.33)))]
+    return [_halo(r, 10.0, "blood_dark", c, i) for i, (r, c) in enumerate(((13.4, 0.6), (14.0, 0.55)))]
 
 
 def glow_hero():
@@ -56,7 +65,7 @@ def glow_gold():
 
 def light():
     """A lamp's pool of light on the ground (flat ellipse), two flicker sizes."""
-    return [_glow(56, r, [("earth", 0.75, 1.0), ("dry", 0.26, 0.7)], ox=i, squash=0.46, h=26)
+    return [_glow(56, r, [("earth", 0.7, 1.0), ("dry", 0.1, 0.7)], ox=i, squash=0.46, h=26)
             for i, r in enumerate((26.0, 27.8))]
 
 

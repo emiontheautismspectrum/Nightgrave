@@ -3,6 +3,7 @@ import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { FEATURES, withFeatures } from '../src/data/features';
 import type { BossKind } from '../src/sim/state';
 import { dailySeed } from '../src/daily';
+import { FX, FX_COL, FX_DEPTH } from '../src/render/fxV2';
 import { fakeBrowser, type FakeObject } from './fake_phaser';
 import { describeObject, startScene, type LookRun, type Scene } from './look_tools';
 
@@ -83,9 +84,10 @@ describe('pickups', () => {
         frames++;
         const L = s.drawList();
         const glow = L.filter((q) => q.frame.startsWith(pk.kind === 'slow' ? 'fx_glow_teal' : 'fx_glow_gold'));
-        expect(glow).toHaveLength(1);
+        const crowd = s.sim.state.projectiles.some((q) => Math.abs(q.x - pk.x) < 32 && Math.abs(q.y - pk.y) < 32);
+        expect(glow.length === 1 || (crowd && glow.length === 0)).toBe(true); // (it yields to a threat beside it)
         expect(L.some((q) => q.frame.startsWith('pickup_glow'))).toBe(false);
-        expect(glow[0]!.depth).toBeLessThan(o.depth);
+        if (glow[0]) expect(glow[0].depth).toBeLessThan(o.depth);
         for (const pr of s.sim.state.projectiles) {
           const sp = L.find((q) => q.type === 'Sprite' && q.x === Math.round(pr.x) && q.y === Math.round(pr.y) && !/^(fx_|pickup)/.test(q.frame));
           if (!sp) continue; // (still fading in)
@@ -137,7 +139,7 @@ describe('action feedback', () => {
     const embers = (): number => run.scene.drawList().filter(isFx).flatMap((o) => o.cmds).filter((c) => c[0] === 'fillRect').length;
     run.tick();
     expect(embers()).toBeGreaterThan(10);
-    for (let i = 0; i < 160; i++) run.tick();
+    for (let i = 0; i < 290; i++) run.tick(); // (the floating motes live longest, 280 ticks)
     expect(embers()).toBe(0);
   });
 });
@@ -186,5 +188,51 @@ describe('cues of the new boss moves (flagged runs)', () => {
 
   it('a production run emits none of them', async () => {
     await play(day('2026-11-03', { startWave: 3 }), 700, (s) => expect(keys(s).filter((k) => /^fx_(root_tip|ground_crack)/.test(k))).toEqual([]));
+  });
+});
+
+describe('guarantees of the layer', () => {
+  it('the automatic drop to low effects still triggers on slow frames, and quiets the layer', async () => {
+    const run = await startScene(day('2026-11-02'));
+    const glows = (): number => run.scene.drawList().filter((o) => o.frame.startsWith('fx_glow') || o.frame.startsWith('fx_fog') || o.frame.startsWith('fx_light')).length;
+    for (let i = 0; i < 30; i++) run.tick();
+    expect(glows()).toBeGreaterThan(0);
+    for (let i = 0; i < 140; i++) run.tick(25); // 3.5 s of 25 ms frames
+    expect((run.scene as unknown as { fxLow: boolean }).fxLow).toBe(true);
+    expect(glows()).toBe(0);
+  });
+
+  it('draws below every telegraph, threat and prop (only the pickup and its cues lie higher), and blends only what the game may blend', async () => {
+    for (const r of [day('2026-11-02'), day('2026-11-03', { startWave: 3 })])
+      await play(r, 900, (s) => {
+        for (const o of s.drawList()) {
+          const fx = o.frame.startsWith('fx_');
+          if (fx && !/^fx_glow_(teal|gold)/.test(o.frame)) expect(isFx(o), o.frame).toBe(true);
+          // alpha: fog, the vignette pulse and the blood-moon tint; sprites and particles are opaque pixels
+          if (fx && o.frame.startsWith('fx_fog')) expect(o.alpha).toBeLessThanOrEqual(FX.fog.alpha);
+          else if (fx) expect(o.alpha, o.frame).toBe(1);
+          if (!isFx(o) || o.type !== 'Graphics') continue;
+          if (Math.abs(o.depth - FX_DEPTH.moon) < 1e-9) expect(o.alpha).toBeLessThanOrEqual(FX.moonAlpha + 1e-9);
+          const fills = o.cmds.filter((c) => c[0] === 'fillStyle');
+          if (Math.abs(o.depth - FX_DEPTH.edge) < 1e-9) for (const c of fills) expect([c[1], Number(c[2]) <= FX.edge.nearMiss]).toEqual([FX_COL.bg0, true]);
+          else if (Math.abs(o.depth - FX_DEPTH.moon) > 1e-9)
+            for (const c of fills) {
+              expect(c[2]).toBe(1);
+              expect([FX_COL.violet, FX_COL.violetDark, FX_COL.bloodDark], 'a signal colour without a threat').not.toContain(c[1]);
+            }
+        }
+      });
+  });
+
+  it('teal belongs to the Slow Time pickup only', async () => {
+    let teal = 0;
+    await play(day('2026-11-04', { hero: 'wisp' }), 1500, (s) => {
+      const st = s.sim.state;
+      const uses = s.drawList().some((o) => o.frame.startsWith('fx_glow_teal') || (o.type === 'Graphics' && (isFx(o) || Math.abs(o.depth - 996.9) < 1e-3) && o.cmds.some((c) => c[0] === 'fillStyle' && c[1] === FX_COL.teal)));
+      if (!uses) return;
+      teal++;
+      expect(st.pickup?.kind === 'slow' || st.tick < st.slowUntil).toBe(true);
+    });
+    expect(teal).toBeGreaterThan(50);
   });
 });

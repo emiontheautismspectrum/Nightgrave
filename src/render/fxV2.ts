@@ -111,6 +111,8 @@ export const FX = {
   motes: 24,
   /** Glow sprites under projectiles (the pool; further projectiles just have none). */
   glows: 64,
+  /** No second glow within this distance (px, per axis) of one that is drawn. */
+  glowGap: 18,
   rings: 12,
   /** Free space kept round every threat by the bright effects (px beyond its sprite). */
   keepOut: 4,
@@ -120,7 +122,7 @@ export const FX = {
   /** A lethal projectile that passed with less than this gap (px) between the edges is a near miss. */
   nearMissPx: 7,
   fog: { alpha: 0.5, laneClear: 26, laneFull: 56 },
-  moonAlpha: 0.12,
+  moonAlpha: 0.1,
   moonFadeTicks: 60,
   /** A rune stone within this distance of the parry answers it. */
   runeReach: 58,

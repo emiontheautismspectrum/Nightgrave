@@ -581,7 +581,9 @@ export class FxView {
     this.pickGlow.setDepth(PICKUP_DEPTH - 0.05);
     for (const pr of st.projectiles) {
       const near = 16 + spriteHalf(pr.kind);
-      if (Math.abs(pr.x - pk.x) < near && Math.abs(pr.y - pk.y) < near) raise(orbs.get(pr.id));
+      if (Math.abs(pr.x - pk.x) >= near || Math.abs(pr.y - pk.y) >= near) continue;
+      raise(orbs.get(pr.id));
+      this.pickGlow.setVisible(false); // the bright glow would swallow the threat's edge: it waits until the threat is gone
     }
     if (Math.abs(st.hero.x - pk.x) < 26 && Math.abs(st.hero.y - pk.y) < 28) for (const o of heroParts) raise(o);
   }
@@ -610,13 +612,21 @@ export class FxView {
       for (const pr of st.projectiles) {
         if (n >= FX.glows) break;
         if (st.tick - pr.born < FX.glowDelayTicks || (pr.expires >= 0 && st.tick >= pr.expires)) continue; // fading in / out
+        const [x, y] = [Math.round(pr.x), Math.round(pr.y)];
+        if (this.glowNear(x, y, n)) continue; // two overlapping glows would be too dense to read the threats on them
         const red = pr.kind === 'blade';
         const f = red ? (m.glow === 'full' ? (st.tick >> 3) & 1 : 0) : glowFrame(pr.kind);
-        this.glows[n++]!.setVisible(true).setFrame(red ? GLOW_RED[f]! : GLOW_VIOLET[f]!).setPosition(Math.round(pr.x), Math.round(pr.y));
+        this.glows[n++]!.setVisible(true).setFrame(red ? GLOW_RED[f]! : GLOW_VIOLET[f]!).setPosition(x, y);
       }
     for (let i = n; i < FX.glows; i++) this.glows[i]!.setVisible(false);
     this.heroGlow.setVisible(st.alive && m.glow !== 'off').setPosition(Math.round(st.hero.x), Math.round(st.hero.y) + 2)
       .setFrame(GLOW_HERO[m.glow === 'full' ? (st.tick >> 5) & 1 : 0]!);
+  }
+
+  private glowNear(x: number, y: number, n: number): boolean {
+    for (let i = 0; i < n; i++) if (Math.abs(this.glows[i]!.x - x) < FX.glowGap && Math.abs(this.glows[i]!.y - y) < FX.glowGap) return true;
+    for (const l of this.lights) if (l.visible && Math.abs(l.x - x) < 32 && Math.abs(l.y - y) < 17) return true; // a lamp's pool lights the ground already
+    return false;
   }
 
   /** Afterimages on the floor along the dash, and (Knight; the Wisp has its burning trail) a thinning pale streak. */
