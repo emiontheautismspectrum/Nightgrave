@@ -11,6 +11,7 @@ import { isDashing } from '../sim/sim';
 import type { SimParams } from '../sim/params';
 import type { SimEvent, SimState } from '../sim/state';
 import type { LabelBounds } from './multFeedback';
+import { RUNES } from '../data/arena';
 import { heroDef } from '../data/heroes';
 import { ARENA_PROPS, ATLAS, frame, type SpriteName } from './assets';
 import { bossLook, useNewBossArt } from './bossArt';
@@ -253,7 +254,12 @@ export class FxView {
           const a = (2 * Math.PI * i) / 14;
           const [cx, cy] = [Math.cos(a), Math.sin(a)];
           this.parts.add(this.bossX + cx * 12, this.bossY - 8 + cy * 17, cx * 0.47, cy * 0.33 - 0.2, this.dice.span(20, 34), i & 1 ? FX_COL.moon : FX_COL.bone, 1, P_FADE);
-          this.parts.add(e.x + cx * 29, e.y - 6 + cy * 32, -cx * 0.75, -cy * 0.75, 24, i & 1 ? FX_COL.moon : FX_COL.bone);
+        }
+        // (they close in from his two sides: his body hides whatever flies over it)
+        for (let i = 0; i < 10; i++) {
+          const s = i & 1 ? 1 : -1;
+          const dy = (i >> 1) * 6 - 12;
+          this.parts.add(e.x + s * (36 - (dy * dy) / 48), e.y - 6 + dy, -s * 0.42, 0, 24, i % 4 < 2 ? FX_COL.moon : FX_COL.bone);
         }
         break;
       }
@@ -332,10 +338,10 @@ export class FxView {
       }
       if (b.kind === 'lich' && a && b.deathTick < 0) {
         if (a.pattern === 'soulfire' && t >= a.windStart && t <= a.fire && full && fresh && t % 2 === 0) {
-          // embers of the violet fire are drawn in from all sides (they stop short of its own flames)
-          const q = this.dice.span(0, Math.PI * 2);
-          const [cx, cy] = [Math.cos(q), Math.sin(q)];
-          this.parts.add(b.x + cx * 37, b.y - 15 + cy * 34, -cx * 0.9, -cy * 0.8, 22, t & 2 ? FX_COL.violet : FX_COL.violetDark);
+          // embers of the violet fire are drawn in from both sides and from above (they stop short of its own flames)
+          const side = Math.floor(this.dice.next() * 3) - 1;
+          const off = this.dice.span(-15, 15);
+          this.parts.add(b.x + (side ? side * 37 : off), b.y - 15 + (side ? off : -37), -side * 0.65, side ? 0 : 0.65, 22, t & 2 ? FX_COL.violet : FX_COL.violetDark);
         }
         if (a.pattern === 'grasp' && t >= a.windStart && t <= a.fire) for (const [x, y] of a.points) cracks = this.crack(cracks, x, y, Math.min(2, Math.floor(((t - a.windStart) / Math.max(1, a.fire - a.windStart)) * 3)));
       }
@@ -404,6 +410,7 @@ export class FxView {
 
   /** The pickup's cue: appearing (a ring closes, motes fall in) or taken (motes fly out; the gold ring is the game's). */
   private cue(x: number, y: number, col: number, appear: boolean, full: boolean): void {
+    if (RUNES.some((r) => Math.hypot(r.x - x, r.y - y) < FX.runeClear)) return; // (a circle there reads as a rune burst)
     const n = full ? (appear ? 8 : 14) : 5;
     for (let i = 0; i < n; i++) {
       const a = (2 * Math.PI * (i + 0.5 * this.dice.next())) / n;
@@ -670,7 +677,7 @@ export class FxView {
     const { x0, y0, x1, y1 } = this.host.view();
     g.fillStyle(FX_COL.bg0, k);
     for (let i = 4; i >= 1; i--) {
-      const d = (FX.edge.depthPx * i) / 4;
+      const d = Math.round((FX.edge.depthPx * i) / 4);
       g.fillRect(x0, y0, x1 - x0, d).fillRect(x0, y1 - d, x1 - x0, d).fillRect(x0, y0 + d, d, y1 - y0 - 2 * d).fillRect(x1 - d, y0 + d, d, y1 - y0 - 2 * d);
     }
   }

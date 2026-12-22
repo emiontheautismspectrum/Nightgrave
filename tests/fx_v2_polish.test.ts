@@ -98,6 +98,9 @@ describe('1. no red on boss waves', () => {
     ['eye, knight', fight('eye', '2026-11-03', 'knight')], ['eye, wisp', fight('eye', '2026-11-03', 'wisp')],
     ['thorn', fight('thorn', '2026-11-04', 'wisp')], ['toller', fight('toller', '2026-11-25', 'knight')], ['lich', fight('lich', '2026-11-17', 'wisp')],
     ['lich, grasp', fight('lich', '2026-11-17', 'knight', { boss: 'lich', pattern: 'grasp' })],
+    ['lich, production', { ...fight('lich', '2026-11-17', 'knight'), preview: { features: withFeatures(), firstBoss: 'lich', fx: true } }],
+    ['toller, reduced flashes', { ...fight('toller', '2026-11-25', 'knight'), settings: { reducedFlashes: true } }],
+    ['toller, effects low', { ...fight('toller', '2026-11-25', 'knight'), settings: { effects: 'low' } }],
     ['eye, a hero who stands still', { ...fight('eye', '2026-11-03', 'knight'), idle: true }],
   ];
   for (const [name, r] of FIGHTS)
@@ -115,6 +118,7 @@ describe('1. no red on boss waves', () => {
             continue;
           }
           const used = o.type === 'Graphics' ? o.cmds.filter((c) => c[0] === 'fillStyle' || c[0] === 'lineStyle').map((c) => Number(c[c[0] === 'fillStyle' ? 1 : 2])) : colours(o.frame);
+          if (o.tint !== 0xffffff) used.push(o.tint);
           for (const c of used) if (reddish(c)) red.add(`${o.frame || 'drawn in code'} at depth ${o.depth}: ${c.toString(16)}`);
         }
       };
@@ -146,7 +150,7 @@ describe('3. a rune stone never answers a parry', () => {
   const REACH = 58;
   type Ring = { at: number; x: number; y: number };
 
-  /** Play a run; at every parry, what the layer spawns: rings (anywhere but round the hero) and pixels round the runes. */
+  /** Play a run; at every parry, the rings the layer spawns anywhere but round the hero. */
   async function parries(hero: HeroId, telegraph: 'none' | 'nearest', settings: Record<string, unknown> = {}): Promise<{ near: number; stray: string[] }> {
     const run = await startScene({ seed: dailySeed('2026-11-02'), hero, settings, preview: { features: withFeatures(), fx: true } });
     const fx = (run.scene as unknown as { fx2: { rings: Ring[]; onEvent(e: SimEvent, st: SimState): void } }).fx2;
@@ -182,6 +186,37 @@ describe('3. a rune stone never answers a parry', () => {
           expect(r.near).toBeGreaterThan(5);
           expect(r.stray).toEqual([]);
         });
+
+  it('prefers-reduced-motion: no ring near any rune', async () => {
+    fakeBrowser({ reducedMotion: true });
+    try {
+      const r = await parries('knight', 'none');
+      expect(r.near).toBeGreaterThan(5);
+      expect(r.stray).toEqual([]);
+    } finally {
+      fakeBrowser();
+    }
+  });
+
+  it('a pickup lying on a rune appears and is taken without a ring; beside it the rings come', async () => {
+    const run = await startScene({ seed: dailySeed('2026-11-02'), hero: 'knight', preview: { features: withFeatures(), fx: true } });
+    const fx = (run.scene as unknown as { fx2: { rings: Ring[]; parts: { count: number }; quiet(): void; onEvent(e: SimEvent, st: SimState): void } }).fx2;
+    run.tick();
+    const st = run.scene.sim.state;
+    const rings = (dx: number): number[] =>
+      RUNES.flatMap((r) => {
+        const at = { id: 1, kind: 'slow' as const, x: r.x + dx, y: r.y };
+        st.pickup = { ...at, born: st.tick, expires: st.tick + 600 } as unknown as SimState['pickup'];
+        return ([{ type: 'pickup_spawn', ...at }, { type: 'pickup_take', ...at }] as unknown as SimEvent[]).map((e) => {
+          fx.quiet();
+          fx.onEvent(e, st);
+          return fx.rings.filter((q) => q.at >= 0).length;
+        });
+      });
+    expect(new Set(rings(0))).toEqual(new Set([0]));
+    expect(new Set(rings(8))).toEqual(new Set([0]));
+    expect(Math.min(...rings(16))).toBeGreaterThan(0);
+  });
 });
 
 describe('2. the glow under a flying threat is small and faint', () => {
@@ -242,6 +277,8 @@ describe('5. the combat effects reach about a third less far', () => {
     parry: 30, 'perfect parry': 46, 'trail kill': 22.5, 'guard break': 29.5, death: 39.5, 'boss intro': 96, 'boss death': 96,
     'pickup cue': 22, 'pickup take': 27.8, 'ring cut': 33, 'chain bind': 40, 'chain free': 38.7, arrival: 43.8,
   };
+  /** (the boss's own body hides the middle of his arrival: its motes shrink less, or none would be seen) */
+  const LIMIT: Record<string, number> = { arrival: 0.85 };
   type Pool = { life: Int16Array; x: Float32Array; y: Float32Array; step(): void };
   type Layer = { quiet(): void; onEvent(e: SimEvent, st: SimState): void; parts: Pool; rings: { at: number; x: number; y: number; r0: number; r1: number }[] };
 
@@ -294,6 +331,72 @@ describe('5. the combat effects reach about a third less far', () => {
     const now = await reaches();
     expect(Object.keys(now)).toEqual(Object.keys(BEFORE));
     // (not below a half either: an effect has to stay readable)
-    for (const [k, v] of Object.entries(now)) expect([v / BEFORE[k]! <= 0.75, v / BEFORE[k]! >= 0.5], `${k}: ${BEFORE[k]} -> ${v}`).toEqual([true, true]);
+    for (const [k, v] of Object.entries(now)) expect([v / BEFORE[k]! <= (LIMIT[k] ?? 0.75), v / BEFORE[k]! >= 0.5], `${k}: ${BEFORE[k]} -> ${v}`).toEqual([true, true]);
+  });
+
+  /** Of the motes alive on each tick, how many the keep-out of the boss and his cue leaves visible. */
+  async function seen(kind: 'lich' | 'toller', force: ForceAttack | null, from: (e: SimEvent[], st: SimState) => boolean, ticks: number): Promise<[seen: number, alive: number][]> {
+    const date = kind === 'lich' ? '2026-11-17' : '2026-11-25';
+    const run = await startScene({ seed: dailySeed(date), hero: 'knight', startWave: 3, preview: { features: flagged, firstBoss: kind, ...(force ? { forceAttack: force } : {}), fx: true } });
+    const fx = (run.scene as unknown as { fx2: { parts: Pool & { flags: Uint8Array }; keep: { hit(x: number, y: number): boolean } } }).fx2;
+    const out: [number, number][] = [];
+    let on = false;
+    for (let i = 0; i < 3000 && out.length < ticks && run.scene.sim.state.alive; i++) {
+      const st = run.tick();
+      if (!(on ||= from(st.events, st))) continue;
+      const b = st.boss!;
+      const n: [number, number] = [0, 0];
+      for (let k = 0; k < fx.parts.life.length; k++) {
+        const [x, y] = [fx.parts.x[k]!, fx.parts.y[k]!];
+        if (fx.parts.life[k]! <= 0 || fx.parts.flags[k] !== 0 || Math.hypot(x - b.x, y - b.y + 10) > 60) continue;
+        n[1]++;
+        if (!fx.keep.hit(Math.round(x), Math.round(y))) n[0]++;
+      }
+      out.push(n);
+    }
+    expect(out.length).toBe(ticks);
+    return out;
+  }
+
+  it('the motes of an arrival are seen for as long as they fly, not hidden behind the boss', async () => {
+    for (const kind of ['lich', 'toller'] as const) {
+      const n = await seen(kind, null, (e) => e.some((x) => x.type === 'boss_teleport'), 22);
+      expect(Math.min(...n.map((q) => q[0])), `${kind}: ${n.join(' ')}`).toBeGreaterThanOrEqual(4);
+    }
+  });
+
+  it('most motes drawn into the soulfire are seen', async () => {
+    const n = await seen('lich', { boss: 'lich', pattern: 'soulfire' }, (_, st) => st.boss?.attack?.pattern === 'soulfire' && st.tick >= st.boss.attack.windStart + 22, 20);
+    const [visible, alive] = [0, 1].map((k) => n.reduce((s, q) => s + q[k]!, 0)) as [number, number];
+    expect(alive).toBeGreaterThan(80);
+    expect(visible / alive, n.join(' ')).toBeGreaterThan(0.75);
+  });
+
+  it('the first stage of a fissure already shows a lit lip outside the crack of the hand itself', () => {
+    const at = (name: string): Map<string, number> => {
+      const { frame: f, spriteSourceSize: o, sourceSize: z } = FRAMES[name]!;
+      const m = new Map<string, number>();
+      for (let j = 0; j < f.h; j++) for (let i = 0; i < f.w; i++) {
+        const q = ((f.y + j) * sheet.w + f.x + i) * 4;
+        if (sheet.px[q + 3]) m.set(`${o.x + i - z.w / 2},${o.y + j - z.h / 2}`, sheet.px.readUIntBE(q, 3));
+      }
+      return m;
+    };
+    const hand = at('grasp_crack_0');
+    const lit = [...at('fx_ground_crack_0')].filter(([k, c]) => c !== 0x0b0d12 && !hand.has(k)).length;
+    expect(lit).toBeGreaterThanOrEqual(8);
+  });
+
+  it('the bands of the edge pulse are whole pixels', async () => {
+    const run = await startScene({ seed: dailySeed('2026-11-25'), hero: 'knight', startWave: 3, preview: { features: flagged, firstBoss: 'toller', fx: true } });
+    let drawn = 0;
+    for (let i = 0; i < 900 && run.scene.sim.state.alive; i++) {
+      run.tick();
+      for (const c of (run.scene as unknown as { fx2: { edge: FakeObject } }).fx2.edge.cmds) if (c[0] === 'fillRect') {
+        drawn++;
+        expect(c.slice(1).every((v) => Number.isInteger(v)), c.join(' ')).toBe(true);
+      }
+    }
+    expect(drawn).toBeGreaterThan(0);
   });
 });

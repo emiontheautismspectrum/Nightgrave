@@ -35,6 +35,10 @@ const SHOTS = [
   ['5_bosses', L.boss('thorn', '2026-11-04'), 's.boss && s.boss.attack && s.boss.attack.tpIn > s.boss.attack.tpOut && s.tick >= s.boss.attack.tpIn - 3', 0, null, 480, 270, 1],
   ['5_bosses', { ...L.boss('lich', '2026-11-17'), query: `${L.boss('lich', '2026-11-17').query}&attack=soulfire` }, 's.boss && s.boss.attack && s.tick >= s.boss.attack.windStart + 20', 0, null, 480, 270, 1],
   ['5_bosses', L.boss('toller', '2026-11-25'), "s.events.some((e) => e.type === 'boss_ring')", 6, null, 480, 270, 1],
+  // the arrival, the soulfire and the first stage of a grasp, close up
+  ['5_moves', L.boss('toller', '2026-11-25'), "s.events.some((e) => e.type === 'boss_teleport')", 8, 's.boss', 160, 110, 3],
+  ['5_moves', { ...L.boss('lich', '2026-11-17'), query: `${L.boss('lich', '2026-11-17').query}&attack=soulfire` }, 's.boss && s.boss.attack && s.tick >= s.boss.attack.windStart + 24', 0, 's.boss', 160, 110, 3],
+  ['5_moves', { ...L.boss('lich', '2026-11-17'), query: `${L.boss('lich', '2026-11-17').query}&attack=grasp` }, 's.boss && s.boss.attack && s.tick >= s.boss.attack.windStart + 4', 0, '{ x: s.boss.attack.points[0][0], y: s.boss.attack.points[0][1] }', 160, 110, 3],
 ];
 
 (async () => {

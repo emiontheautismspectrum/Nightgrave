@@ -78,8 +78,8 @@ The light is a blend TOWARDS a dark light colour, not an addition: dark stone is
 light is not, and lights over each other cannot add up past it.
 
 - `tools/check_readability.py`, section "light v2": every threat at every position in the arena, beams at rest and at both ends
-  of the sway, with the strongest part of the hero's pool, a boss's pool and both under it, with the glows and the tint of effects v2. All
-  pass. Worst cases: violet 3.55 (target 3.0), red 2.52 (2.5; 2.50 without the light), hero 4.50 (4.0), a boss's body 2.01 (2.0,
+  of the sway, with the strongest part of the hero's pool, a boss's pool and both under it, with the glows of effects v2. All
+  pass. Worst cases: violet 3.57 (target 3.0), red 2.52 (2.5; 2.50 without the light), hero 4.50 (4.0), a boss's body 2.01 (2.0,
   the Toller). There is no room left for more light. The formula is checked against samples of the TypeScript one,
   and `tests/light_v2_scene.test.ts` checks that the scene draws every light where, as large and as strong as that formula says.
 - `LOOK=light=1 node tests-e2e/fx_audit.cjs`, seven real runs, light on against off: 0 of 132,116 pixels of threats, telegraphs

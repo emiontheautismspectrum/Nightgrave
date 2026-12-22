@@ -158,7 +158,7 @@ def ground_crack():
     scar that stays when the hand is gone."""
     frames = []
     arms = ((0.25, 11), (1.35, 8), (2.35, 10), (3.45, 11), (4.4, 8), (5.45, 10))
-    for stage in (0.45, 0.72, 1.0, 1.0):
+    for stage in (0.64, 0.82, 1.0, 1.0):
         a = C.new(36, 26)
         for k, (ang, ln) in enumerate(arms):
             x, y = 18.0, 13.0

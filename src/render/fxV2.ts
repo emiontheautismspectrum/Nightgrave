@@ -22,8 +22,8 @@ export const FX_BUILD = FX_V2 || import.meta.env.DEV || import.meta.env.VITE_SMO
  * 3. the glow of a threat is the dark shade of its own colour (violet_dark / blood_dark);
  * 4. red means "unparryable": no effect is red (nor crimson, blood or ember red) but the glow under a blade. FX_COL has no
  *    red at all (tests/fx_v2_polish.test.ts scans the boss fights);
- * 5. the ground runes belong to the rune bursts: no effect draws a ring, a dotted shape or a glow on a rune stone (a
- *    circle there would read as a telegraph).
+ * 5. the ground runes belong to the rune bursts: no effect is centred on a rune stone (a circle there would read as a
+ *    telegraph). A pickup lying on one keeps only its glow; the shockwave of a parry is round the hero, wherever he stands.
  */
 import type { SimParams } from '../sim/params';
 import type { Projectile, SimState } from '../sim/state';
@@ -118,6 +118,8 @@ export const FX = {
   keepOut: 4,
   /** A projectile gets its glow once its own fade-in (120 ms) is over. */
   glowDelayTicks: 8,
+  /** A pickup closer than this to a rune stone has no cue: only its sprite and its glow show it (px). */
+  runeClear: 12,
   edge: { depthPx: 14, ticks: 26, nearMiss: 0.3, telegraph: 0.22, cooldown: 45 },
   /** A lethal projectile that passed with less than this gap (px) between the edges is a near miss. */
   nearMissPx: 7,
