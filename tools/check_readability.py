@@ -256,7 +256,7 @@ def boss_scene(floor, props, put, rgb, al, fog_mask, fog_rgb):
                 img[y, x] = img[y, x] * (1 - alpha) + np.array(RGB[s[yy, xx]], dtype=np.float64) * alpha
 
     def scene(dusk=0.0, lamp=1.0, fog=0.0, mist=0.0, cold=0, vine=False, flare=0.0):
-        img = floor * (1 - dusk) + col("bg0") * dusk
+        img = floor * (1 - dusk)
         for x, y in lamp_places(props):
             stamp(img, spr("fx_light", 1, 56), x, y, lamp)
         img = img * (1 - fog) + col("fog") * fog

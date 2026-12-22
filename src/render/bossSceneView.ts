@@ -22,6 +22,8 @@ type Img = Phaser.GameObjects.Image;
 export interface SceneHost {
   /** The far tree lines and their parallax factors. */
   forest: readonly { sprite: Phaser.GameObjects.TileSprite; k: number }[];
+  /** The still pictures of the floor and the forest. */
+  floor: readonly { setTint(c: number): unknown }[];
   /** The game's props (their places and their translucency). */
   props: readonly { s: Phaser.GameObjects.Sprite; x0: number; y0: number }[];
   /** Is the box clear of every threat and telegraph (and of the hero, when he is given)? */
@@ -30,7 +32,7 @@ export interface SceneHost {
   dot: (x: number, y: number, col: number, size: number) => void;
 }
 
-const DEPTH = { dusk: 2.05, mist: 2.21, vines: 2.23, ripples: 2.25, flare: 2.3, eyes: 1003, birds: 996 } as const;
+const DEPTH = { mist: 2.21, vines: 2.23, ripples: 2.25, flare: 2.3, eyes: 1003, birds: 996 } as const;
 /** Where the flame stands in each lamp's glass [x, y in its sprite]. */
 const GLASS: Partial<Record<string, readonly [number, number]>> = { gas_lamp_0: [5, 4], gas_lamp_short: [8, 3], hunter_wagon: [5, 10], cabin_window: [3, 2] };
 
@@ -43,7 +45,8 @@ const FLAME = [0, 1].map((i) => frame('fx_lamp_flame', i));
 
 export class BossSceneView {
   readonly scene: BossScene;
-  private readonly dusk: Phaser.GameObjects.Graphics;
+  /** The tint of the floor now (a grey: the dusk). A tint costs nothing; a dark layer over the whole screen did 1.2 ms on a phone. */
+  private tint = 0xffffff;
   /** The turn of each lamp (lamps are in the order of the light pools; they go out from left to right). */
   private readonly turn: number[] = [];
   private readonly flares: Img[] = [];
@@ -69,8 +72,6 @@ export class BossSceneView {
     const img = (name: SpriteName, f: number, depth: number, x = 0, y = 0): Img => scene.add.image(x, y, ATLAS, frame(name, f)).setDepth(depth).setVisible(false);
     this.scene = new BossScene(lights.length);
     lampOrder(lights).forEach((lamp, i) => (this.turn[lamp] = i));
-    this.dusk = scene.add.graphics().setDepth(DEPTH.dusk).setName('fx_boss_scene').setVisible(false);
-    this.dusk.fillStyle(FX_COL.bg0, 1).fillRect(0, 0, 480, 270);
     const find = (x: number, y: number): Phaser.GameObjects.Sprite | null => host.props.find((q) => q.x0 === x && q.y0 === y)?.s ?? null;
     for (const p of ARENA_PROPS.props) {
       const glass = GLASS[p.sprite];
@@ -106,7 +107,7 @@ export class BossSceneView {
   private clear(): void {
     if (this.shown) {
       this.shown = false;
-      this.dusk.setVisible(false);
+      this.dusk(0);
       this.pane?.setVisible(false);
       for (const list of [this.flares, this.flames, this.birds, this.mist, this.cold, this.vines, this.eyes, this.ripples, this.wisps]) for (const o of list) o.setVisible(false);
       for (const c of this.crows) {
@@ -157,10 +158,18 @@ export class BossSceneView {
 
   // ---------------------------------------------------------------- A: the lamps
 
+  /** The floor and the forest `k` (0..1) of the way into the dusk. */
+  private dusk(k: number): void {
+    const c = Math.round(255 * (1 - SCENE.dusk * k)) * 0x10101;
+    if (c === this.tint) return;
+    this.tint = c;
+    for (let i = 0; i < this.host.floor.length; i++) this.host.floor[i]!.setTint(c);
+  }
+
   private drawLamps(m: FxModes): void {
     const s = this.scene;
     const on = m.lamps !== 'off';
-    this.dusk.setVisible(on && s.gloom > 0).setAlpha(SCENE.dusk * s.gloom);
+    this.dusk(on ? s.gloom : 0);
     if (this.pane) {
       const dark = 1 - this.lamp(this.paneLamp, m);
       this.pane.setVisible(dark > 0).setAlpha(dark * (this.paneProp?.alpha ?? 1));

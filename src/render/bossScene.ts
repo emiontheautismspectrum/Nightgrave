@@ -19,15 +19,15 @@ export type ScenePhase = 'none' | 'dread' | 'fight' | 'relief';
 export const SCENE = {
   /** What is left of a lamp's pool during the fight. */
   lampLow: 0.15,
-  /** Alpha of the dusk over the floor (bg0, under the hero's light, every threat and telegraph). */
-  dusk: 0.3,
+  /** The dusk: how much darker the floor and the forest get (nothing that stands or moves on them, nor the hero's light). */
+  dusk: 0.22,
   /** Sway and mist in the fight, as a share of their peak in the dread. */
   hold: 0.55,
   /** Alpha of the mist at the edges, of the Lich's cold mist, of the lamp's flare, and the lift of the two outer rows of fog, at their peak. */
-  mist: 0.5,
+  mist: 0.4,
   cold: 0.26,
   flare: 0.6,
-  fogLift: 1.4,
+  fogLift: 1.25,
   /** Sway of the far tree lines (px) and its period (ticks). */
   swayPx: 2,
   swayTicks: 260,

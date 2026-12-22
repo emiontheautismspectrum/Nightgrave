@@ -44,6 +44,8 @@ export interface FxHost {
   score: Label;
   /** The far tree lines and the props: the boss scene moves the ones and hides the crows among the others. */
   forest: SceneHost['forest'];
+  /** The still pictures of the floor and the forest: the dusk of a boss fight tints them. */
+  floor: SceneHost['floor'];
   props: SceneHost['props'];
 }
 type Deep = { depth: number; setDepth(d: number): unknown };
@@ -120,7 +122,7 @@ export class FxView {
     for (const p of ARENA_PROPS.props)
       if (LAMPS[p.sprite]) this.lights.push(img('fx_light', FX_DEPTH.light, Math.round(p.x + p.w / 2), p.baseY + LAMPS[p.sprite]!));
     for (const [name, f, x, y, flip] of DETAILS) this.details.push(img(name, FX_DEPTH.detail, x, y).setFrame(frame(name, f)).setFlipX(flip));
-    this.boss = new BossSceneView(scene, { forest: host.forest, props: host.props, free: (x0, y0, x1, y1, hero) => !this.keep.touches(x0, y0, x1, y1) && !(hero && this.heroIn(hero, x0, y0, x1, y1)), dot: (x, y, col, size) => {
+    this.boss = new BossSceneView(scene, { forest: host.forest, floor: host.floor, props: host.props, free: (x0, y0, x1, y1, hero) => !this.keep.touches(x0, y0, x1, y1) && !(hero && this.heroIn(hero, x0, y0, x1, y1)), dot: (x, y, col, size) => {
       this.g.fillStyle(col, 1);
       this.px(this.g, x, y, size);
     } }, this.lights);
