@@ -16,7 +16,7 @@ import { bakeBeam, bakePool, LIGHT, LIGHT_BUILD, LIGHT_DIR, lightModes, shaftsAt
 type Img = Phaser.GameObjects.Image;
 export interface LightHost {
   controls: () => FxControls;
-  /** The boss's body: the light under it is as visible as the body itself. */
+  /** The boss's body: the light under it comes after it has appeared, never before. */
   boss: Phaser.GameObjects.Sprite;
   /** The effects layer (?fx=2) when it is on: its dithered light at the lamps and the hero gives way. */
   fx: () => FxView | null | undefined;
@@ -39,6 +39,8 @@ export class LightView {
   private readonly keep = new KeepOut();
   private readonly dice = new FxDice();
   private tick = -1;
+  /** The boss's pool: where it lies and how far it has come up (0..1). */
+  private readonly aura = { x: 0, y: 0, up: 0 };
 
   constructor(private readonly scene: Phaser.Scene, private readonly host: LightHost) {
     texture(scene, 'light_v2_moon', 128, 128, bakePool(128, LIGHT.moon));
@@ -73,14 +75,31 @@ export class LightView {
     const since = st.tick - h.parryStart;
     const glow = m.hero === 'full' && h.parryStart >= 0 && since >= 0 && since < 18 ? 1 - since / 18 : 0;
     this.hero.setVisible(st.alive && on('hero')).setPosition(Math.round(h.x), Math.round(h.y) + 2).setAlpha((LIGHT.hero.k + LIGHT.hero.parry * glow) * dim);
+    this.bossPool(st, p, m.boss === 'full', on('boss'), dim);
+    this.motes(st, p, on('motes'));
+  }
+
+  /**
+   * It comes up under a boss that stands there and goes down where it no longer is, then moves: after a teleport it follows
+   * the body and never leads it, and it never jumps at full strength.
+   */
+  private bossPool(st: SimState, p: SimParams, full: boolean, on: boolean, dim: number): void {
+    const { x: ox, y: oy } = this.aura;
+    const q = this.aura;
     const b = st.boss;
     const body = this.host.boss;
-    this.boss.setVisible(!!b && body.visible && on('boss'));
-    if (b) {
-      const k = m.boss === 'full' ? Math.min(1, (st.tick - b.start) / Math.max(1, b.introEnd - b.start)) : 1;
-      this.boss.setPosition(Math.round(b.x), Math.round(b.y) + bossLook(b.kind, useNewBossArt(p)).box[3] - 6).setAlpha(LIGHT.boss.k * k * body.alpha * dim).setDisplaySize(2 * LIGHT.boss.rx * (0.5 + 0.5 * k), 2 * LIGHT.boss.ry * (0.5 + 0.5 * k));
-    }
-    this.motes(st, p, on('motes'));
+    const steps = Math.max(0, st.tick - this.tick);
+    if (st.tick < this.tick) q.up = 0; // a new run
+    const there = !!b && body.visible;
+    const x = b ? Math.round(b.x) : ox;
+    const y = b ? Math.round(b.y) + bossLook(b.kind, useNewBossArt(p)).box[3] - 6 : oy;
+    if (there && (q.up === 0 || Math.hypot(x - ox, y - oy) < 12)) {
+      q.x = x;
+      q.y = y;
+      q.up = Math.min(body.alpha, q.up + steps / LIGHT.boss.ticks);
+    } else q.up = Math.max(0, q.up - (2 * steps) / LIGHT.boss.ticks);
+    const k = full && b ? Math.min(1, (st.tick - b.start) / Math.max(1, b.introEnd - b.start)) : 1;
+    this.boss.setVisible(on && q.up > 0).setPosition(q.x, q.y).setAlpha(LIGHT.boss.k * q.up * k * dim).setDisplaySize(LIGHT.boss.rx * (1 + k), LIGHT.boss.ry * (1 + k));
   }
 
   /** Dust in the beams: the particle pool of the effects layer, one step per sim tick, never next to a threat. */

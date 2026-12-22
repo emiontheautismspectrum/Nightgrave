@@ -61,7 +61,7 @@ All of it lies between the floor and the first telegraph (depth 2.35; the dust 2
 | `sheen` | a broad cool gradient from the upper left, never moves | off | same | same |
 | `lamps` | a warm pool at each lamp, steady; replaces the dithered one of `?fx=2` | off | same | same |
 | `hero` | a warm pool, radius 27, a little brighter for 0.3 s after a parry press; replaces the dithered one of `?fx=2` | off | no answer to the parry | no answer to the parry |
-| `boss` | a pale pool under the body, grows in the intro, as visible as the body itself (it cannot give a teleport away) | off | full size at once | full size at once |
+| `boss` | a pale pool under the body, grows in the intro. After a teleport it goes down where the boss was and comes up where he is, over 0.4 s: it follows the body and never leads it | off | full size, comes up softly | full size, comes up softly |
 
 With `?fx=2` everything is half as strong (`withFx`): the fog banks lift the floor too, and both together cost contrast.
 In the dev server `window.__ngLight.shafts = false` (and so on) switches single elements off.
@@ -78,9 +78,10 @@ The light is a blend TOWARDS a dark light colour, not an addition: dark stone is
 light is not, and lights over each other cannot add up past it.
 
 - `tools/check_readability.py`, section "light v2": every threat at every position in the arena, beams at rest and at both ends
-  of the sway, with the strongest part of the hero's and a boss's pool under it, with the glows and the tint of effects v2. All
-  pass. Worst cases: violet 3.55 (target 3.0), red 2.52 (2.5; 2.50 without the light), hero 4.52 (4.0), a boss's body 2.01 (2.0,
-  the Toller). There is no room left for more light. The formula is checked against samples of the TypeScript one.
+  of the sway, with the strongest part of the hero's pool, a boss's pool and both under it, with the glows and the tint of effects v2. All
+  pass. Worst cases: violet 3.55 (target 3.0), red 2.52 (2.5; 2.50 without the light), hero 4.50 (4.0), a boss's body 2.01 (2.0,
+  the Toller). There is no room left for more light. The formula is checked against samples of the TypeScript one,
+  and `tests/light_v2_scene.test.ts` checks that the scene draws every light where, as large and as strong as that formula says.
 - `LOOK=light=1 node tests-e2e/fx_audit.cjs`, seven real runs, light on against off: 0 of 132,116 pixels of threats, telegraphs
   and the hero changed. Contrast at the spots that met the target without the light: worst violet 3.00 -> 2.90, red 2.50 -> 2.47
   (inside the audit's 5% allowance, and these are spots half hidden by props). Threats below the target: violet 9.2% -> 9.4%, red
@@ -95,6 +96,8 @@ light is not, and lights over each other cannot add up past it.
   `check_readability.py` fails if that is forgotten.
 - Follow camera: no tearing or drift, since the floor's own camera draws the light. Orientation change, a changed
   devicePixelRatio and the shell were checked: only the world window changes.
+- The game draws images at whole game pixels (`roundPixels`), so the 4 px sway goes in 1 px steps, about one in 7 s: one
+  brightness level at the beam's edge, which nobody should see.
 - iOS Safari: no CSS blend mode is used (that was a risk of approach A). Not tried on a real iPhone.
 - With Phaser's Canvas renderer (no WebGL) the light should look the same, only slower; not tested.
 - The light textures are the only ones with linear filtering. If WebGL is lost and restored, Phaser uploads them again.

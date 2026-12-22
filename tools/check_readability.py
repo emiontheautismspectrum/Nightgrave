@@ -18,7 +18,7 @@
 
 5. LIGHT V2 (gating; src/render/lightV2.ts, dark until LIGHT_V2): the ground sweep once more with the smooth light on the
    floor: the sheen, the beams (at rest and at both ends of their sway) and the lamps; without and with the strongest part of
-   the hero's pool (at its parry peak) and of a boss's pool under EVERY position; the threats also over their glows of
+   the hero's pool (at its parry peak), of a boss's pool and of both under EVERY position; the threats also over their glows of
    section 4 and under the blood-moon tint. The hero and the boss bodies over their own pools. The numbers are read from
    the TypeScript source and the formula is compared with samples of the real one (tests/fixtures/light_v2_samples.json).
 
@@ -165,7 +165,7 @@ def lamp_places(props):
     """The centres of the pools of light on the floor (LAMPS in src/render/fxView.ts)."""
     view = open(os.path.join(ROOT, "src", "render", "fxView.ts"), encoding="utf-8").read()
     lamps = {k: int(v) for k, v in re.findall(r"(\w+): (-?\d+)", ts(r"const LAMPS[^=]*= \{([^}]*)\}", view, "LAMPS"))}
-    return [(round(q["x"] + q["w"] / 2), q["baseY"] + lamps[q["sprite"]]) for q in props if q["sprite"] in lamps]
+    return [(math.floor(q["x"] + q["w"] / 2 + 0.5), q["baseY"] + lamps[q["sprite"]]) for q in props if q["sprite"] in lamps]
 
 
 def effects_v2(floor, props, put, rgb, al, fog_mask, fog_rgb):
@@ -312,10 +312,10 @@ def light_v2(floor, props, put, rgb, al, fog_mask, fog_rgb):
     moon_a = float(ts(r"moonAlpha: ([\d.]+)", open(os.path.join(ROOT, "src", "render", "fxV2.ts"), encoding="utf-8").read(), "FX.moonAlpha"))
     peak = G.hero["k"] + G.hero["parry"]
     rest = [seen(lit(s)) for s in (-G.sway, 0.0, G.sway)]
-    pools = [seen(lit(0.0, hero=peak)), seen(lit(0.0, boss=G.boss["k"]))]
+    pools = [seen(lit(0.0, hero=peak)), seen(lit(0.0, boss=G.boss["k"])), *(seen(lit(s, hero=peak, boss=G.boss["k"])) for s in (-G.sway, 0.0, G.sway))]
     tinted = seen(lit(0.0, tint=moon_a))
     ok = True
-    print("light v2 (sheen, beams at rest and swaying, lamps | the hero's / a boss's pool at its strongest everywhere | with the glows of effects v2 | and the blood moon):")
+    print("light v2 (sheen, beams at rest and swaying, lamps | the hero's / a boss's pool at its strongest everywhere | both, and swaying | with the glows of effects v2 | and the blood moon):")
     for name, hue in PROJECTILES.items():
         if name not in man:
             continue
@@ -323,7 +323,7 @@ def light_v2(floor, props, put, rgb, al, fog_mask, fog_rgb):
         sheet = load_idx(os.path.join(ASSETS, "sprites", f"{name}.png"))
         frames = [sheet[:, i * w:(i + 1) * w] for i in range(sheet.shape[1] // w)]
         run = lambda lum, g=None: sweep(lum, fog_mask, fog_rgb, fa, frames, hue, g).min()  # noqa: E731
-        mins = [min(run(q) for q in rest), *(run(q) for q in pools)]
+        mins = [min(run(q) for q in rest), run(pools[0]), run(pools[1]), min(run(q) for q in pools[2:])]
         gl = GLOWS.get(name)
         if gl:
             glows = [load_idx(os.path.join(ASSETS, "sprites", f"{gl[0]}.png"))[:, i * 28:(i + 1) * 28] for i in ((0, 1) if gl[0] == "fx_glow_blood" else (gl[1],))]
@@ -331,8 +331,8 @@ def light_v2(floor, props, put, rgb, al, fog_mask, fog_rgb):
         good = min(mins) >= TARGET[hue]
         ok &= good
         print(f"  {name:18s} ({hue:6s}) min " + " | ".join(f"{m:.2f}" for m in mins) + f" (>= {TARGET[hue]}) {'OK' if good else 'FAIL'}")
-    bodies = [(n, HERO_MIN, [seen(lit(s, hero=peak)) for s in (0.0,)]) for n in hero_bodies(man)]
-    bodies += [(n, BOSS_MIN, [seen(lit(0.0, boss=G.boss["k"]))]) for n in BOSS_BODIES if n in man]
+    bodies = [(n, HERO_MIN, [seen(lit(s, hero=peak)) for s in (-G.sway, 0.0, G.sway)]) for n in hero_bodies(man)]
+    bodies += [(n, BOSS_MIN, [*rest, *(seen(lit(s, boss=G.boss["k"])) for s in (-G.sway, 0.0, G.sway))]) for n in BOSS_BODIES if n in man]
     x0, y0, x1, y1 = L.ARENA
     for name, need, scenes in bodies:
         f = load_idx(os.path.join(ASSETS, "sprites", f"{name}.png"))[:, :man[name]["w"]]

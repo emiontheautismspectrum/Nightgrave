@@ -3,7 +3,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { withFeatures } from '../src/data/features';
 import { dailySeed } from '../src/daily';
-import { LIGHT } from '../src/render/lightV2';
+import { ARENA_PROPS } from '../src/render/assets';
+import { bossLook } from '../src/render/bossArt';
+import { LAMPS } from '../src/render/fxView';
+import { bakeBeam, bakePool, beam, beamAt, LIGHT, shaftsAt, sway } from '../src/render/lightV2';
+import { LightView } from '../src/render/lightView';
 import { fakeBrowser, type FakeObject } from './fake_phaser';
 import { describeObject, startScene, type LookRun, type Scene } from './look_tools';
 
@@ -51,27 +55,122 @@ it('all of it lies under every telegraph, threat, prop and hero, whatever happen
   }
 });
 
-it('the hero light follows him and answers a parry by a little; the boss light grows in the intro and is never ahead of the body', async () => {
-  const run = await startScene(toller);
-  const v = layer(run.scene);
-  const [alphas, sizes] = [new Set<number>(), new Set<number>()];
-  let seen = 0;
-  for (let i = 0; i < 1000 && run.scene.sim.state.alive; i++) {
-    const st = run.tick();
-    expect([v.hero.x, v.hero.y]).toEqual([Math.round(st.hero.x), Math.round(st.hero.y) + 2]);
-    alphas.add(v.hero.alpha);
-    expect(v.hero.alpha).toBeLessThanOrEqual(LIGHT.hero.k + LIGHT.hero.parry + 1e-9);
-    const body = (run.scene as unknown as { bossView: { body: FakeObject } }).bossView.body;
-    if (v.boss.visible) {
-      seen++;
-      expect(body.visible).toBe(true);
-      expect(v.boss.alpha).toBeLessThanOrEqual(LIGHT.boss.k * body.alpha + 1e-9);
-      sizes.add(v.boss.drawn![0]);
+it('every light lies where the pure half (and so the readability tool) says, as strong and as large', async () => {
+  for (const fx of [false, true]) {
+    const run = await startScene({ ...toller, preview: { ...toller.preview!, fx } });
+    const v = layer(run.scene);
+    const dim = fx ? LIGHT.withFx : 1;
+    let places = 0;
+    for (let i = 0; i < 700 && run.scene.sim.state.alive; i++) {
+      const st = run.tick();
+      const { sheen: S, lamp: L, hero: H, boss: B } = LIGHT;
+      expect([v.sheen.tex, v.sheen.x, v.sheen.y, v.sheen.drawn, v.sheen.originX, v.sheen.originY]).toEqual(['light_v2_moon', S.x, S.y, [2 * S.rx, 2 * S.ry], 0.5, 0.5]);
+      expect(v.sheen.alpha).toBeCloseTo(S.k * dim, 9);
+      LIGHT.beams.forEach((b, n) => {
+        const o = v.beams[n]!;
+        expect([o.tex, o.drawn, o.originX, o.originY]).toEqual(['light_v2_beam', [2 * b.half, b.len], 0.5, 0]);
+        expect(o.alpha).toBeCloseTo(b.k * dim, 9);
+        // a point of the texture (u across, v along) lands in the world where beamAt expects it
+        for (const [u, w] of [[0, 0.5], [0.6, 0.3], [-0.4, 0.7]] as const) {
+          const [lx, ly] = [u * b.half, w * b.len];
+          const [c, s] = [Math.cos(o.rotation), Math.sin(o.rotation)];
+          expect(beamAt(n, o.x + lx * c - ly * s, o.y + lx * s + ly * c, sway(n, st.tick))).toBeCloseTo(beam(u, w) * b.k, 9);
+        }
+      });
+      const lamps = ARENA_PROPS.props.filter((p) => LAMPS[p.sprite] !== undefined).map((p) => [Math.round(p.x + p.w / 2), p.baseY + LAMPS[p.sprite]!]);
+      expect(lamps.length).toBeGreaterThan(2);
+      expect(v.lamps.map((o) => [o.x, o.y])).toEqual(lamps);
+      for (const o of v.lamps) expect([o.tex, o.alpha, o.drawn]).toEqual(['light_v2_warm', L.k * dim, [2 * L.rx, 2 * L.ry]]);
+      expect([v.hero.tex, v.hero.x, v.hero.y, v.hero.drawn]).toEqual(['light_v2_warm', Math.round(st.hero.x), Math.round(st.hero.y) + 2, [2 * H.r, 2 * H.r]]);
+      expect(v.hero.alpha).toBeGreaterThanOrEqual(H.k * dim - 1e-9);
+      expect(v.hero.alpha).toBeLessThanOrEqual((H.k + H.parry) * dim + 1e-9);
+      if (!v.boss.visible) continue;
+      expect(v.boss.tex).toBe('light_v2_moon');
+      expect(v.boss.alpha).toBeLessThanOrEqual(B.k * dim + 1e-9);
+      expect(v.boss.drawn![0]).toBeLessThanOrEqual(2 * B.rx);
+      const b = st.boss;
+      if (b && v.boss.alpha > B.k * dim * 0.99) {
+        // at full strength it lies under his feet
+        places++;
+        expect([v.boss.x, v.boss.y]).toEqual([Math.round(b.x), Math.round(b.y) + bossLook(b.kind, true).box[3] - 6]);
+      }
     }
+    expect(places).toBeGreaterThan(30);
+  }
+});
+
+it('the boss light never jumps, never leads the body and never starts at full strength (teleports, death, a new run)', async () => {
+  for (const kind of ['toller', 'lich'] as const) {
+    const run = await startScene({ ...toller, seed: dailySeed(kind === 'lich' ? '2026-11-17' : '2026-11-25'), preview: { ...toller.preview!, firstBoss: kind } });
+    const v = layer(run.scene);
+    const body = (run.scene as unknown as { bossView: { body: FakeObject } }).bossView.body;
+    let [last, x, y, moved, lit] = [0, 0, 0, 0, 0];
+    let shown = false;
+    for (let i = 0; i < 1100 && run.scene.sim.state.alive; i++) {
+      const st = run.tick();
+      if (body.visible) shown = true;
+      const a = v.boss.visible ? v.boss.alpha : 0;
+      if (a > 0) {
+        lit++;
+        expect(shown, 'light before the body').toBe(true);
+        if (last > 0 && Math.hypot(v.boss.x - x, v.boss.y - y) > 12) expect.fail(`it jumped at tick ${st.tick}`);
+        if (last === 0 && lit > 1 && Math.hypot(v.boss.x - x, v.boss.y - y) > 12) moved++;
+        [x, y] = [v.boss.x, v.boss.y];
+      }
+      if (a > last) expect(body.visible, `it comes up without a body at tick ${st.tick}`).toBe(true);
+      expect(Math.abs(a - last), `tick ${st.tick}`).toBeLessThan(LIGHT.boss.k * (2.5 / LIGHT.boss.ticks));
+      last = a;
+    }
+    expect(lit).toBeGreaterThan(100);
+    expect(moved, `${kind} teleported`).toBeGreaterThan(0);
+  }
+});
+
+it('the hero light answers a parry by a little', async () => {
+  const run = await startScene(base);
+  const alphas = new Set<number>();
+  for (let i = 0; i < 600 && run.scene.sim.state.alive; i++) {
+    run.tick();
+    alphas.add(layer(run.scene).hero.alpha);
   }
   expect(alphas.size).toBeGreaterThan(3);
-  expect(sizes.size).toBeGreaterThan(3);
-  expect(seen).toBeGreaterThan(100);
+});
+
+it('dust stays in the beams, away from threats, and is gone after a restart', async () => {
+  const run = await startScene(base);
+  const v = layer(run.scene);
+  const specks = (): number[][] => v.dust.cmds.filter((c) => c[0] === 'fillRect').map((c) => c.map(Number));
+  let seen = 0;
+  for (let i = 0; i < 900 && run.scene.sim.state.alive; i++) {
+    const st = run.tick();
+    for (const [, x, y] of specks()) {
+      seen++;
+      expect(shaftsAt(x!, y!)).toBeGreaterThan(0);
+      for (const p of st.projectiles) expect(Math.hypot(p.x - x!, p.y - y!), `next to ${p.kind}`).toBeGreaterThan(4);
+    }
+  }
+  expect(seen).toBeGreaterThan(500);
+  expect(v.stats().motes).toBeGreaterThan(5);
+  (run.scene as unknown as { newRun(): void }).newRun();
+  run.tick();
+  expect(run.scene.sim.state.tick).toBeLessThan(5);
+  expect(v.stats().motes).toBeLessThanOrEqual(1);
+});
+
+it('the textures hold the right light and are the only smooth ones', () => {
+  (globalThis as unknown as { ImageData: unknown }).ImageData = class { constructor(readonly data: Uint8ClampedArray, readonly width: number, readonly height: number) {} };
+  const made: Record<string, { px?: Uint8ClampedArray; filter?: number }> = {};
+  const chain: object = new Proxy({}, { get: () => () => chain });
+  const scene = {
+    add: { image: () => chain, graphics: () => chain },
+    textures: { exists: () => false, createCanvas: (k: string) => { const t: (typeof made)[string] = (made[k] = {}); return { context: { putImageData: (d: { data: Uint8ClampedArray }) => void (t.px = d.data) }, refresh: () => {}, setFilter: (f: number) => void (t.filter = f) }; } },
+  };
+  new LightView(scene as never, { controls: () => ({ low: false, flashes: false, motion: false }), boss: {} as never, fx: () => null });
+  expect(made).toEqual({
+    light_v2_moon: { px: bakePool(128, LIGHT.moon), filter: 0 },
+    light_v2_warm: { px: bakePool(128, LIGHT.warm), filter: 0 },
+    light_v2_beam: { px: bakeBeam(64, 256), filter: 0 },
+  });
 });
 
 describe('settings, in the running scene', () => {

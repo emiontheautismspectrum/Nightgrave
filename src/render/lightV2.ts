@@ -33,7 +33,7 @@ export const LIGHT_RULES = {
   lamps: { low: 'off', flashes: 'still', motion: 'still' },
   /** The warm pool at the hero. Still: it does not answer the parry. */
   hero: { low: 'off', flashes: 'still', motion: 'still' },
-  /** The pale pool under a boss. Still: it has its full size from the start. */
+  /** The pale pool under a boss. Still: it has its full size from the start and only comes up softly. */
   boss: { low: 'off', flashes: 'still', motion: 'still' },
 } as const satisfies Record<string, Record<keyof FxControls, LightMode>>;
 export type LightElement = keyof typeof LIGHT_RULES;
@@ -80,7 +80,8 @@ export const LIGHT = {
   sheen: { x: 130, y: 40, rx: 330, ry: 230, k: 0.26 },
   lamp: { rx: 40, ry: 24, k: 0.62 },
   hero: { r: 27, k: 0.5, parry: 0.12 },
-  boss: { rx: 62, ry: 34, k: 0.32 },
+  /** `ticks`: how long it takes to come up under the body (it goes down twice as fast). */
+  boss: { rx: 62, ry: 34, k: 0.32, ticks: 24 },
   motes: 18,
   /** Together with the effects layer (?fx=2), whose fog banks lift the floor too, everything is this much weaker. */
   withFx: 0.5,
