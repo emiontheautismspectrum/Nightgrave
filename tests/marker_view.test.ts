@@ -1,0 +1,232 @@
+// Stage U5b: the clustered edge markers of the effects look (src/render/markerView.ts).
+import { describe, expect, it } from 'vitest';
+import { withFeatures } from '../src/data/features';
+import type { ViewRect } from '../src/render/camera';
+import type { EdgeMarker } from '../src/render/edgeMarkers';
+import { clusterMarkers, edgeOf, MARKER_RULES as R, MarkerMemory, type DrawMarker, type MarkerRules } from '../src/render/markerView';
+import { alongEdge, hidden, markerTicks, PHONES, type MarkerRun } from './marker_tools';
+
+const V: ViewRect = { x0: 100, y0: 20, x1: 300, y1: 260 };
+const HERO = { x: 200, y: 140 };
+type Color = EdgeMarker['color'];
+
+/** A marker on the right edge at height y; its source `beyond` px outside. */
+const right = (key: string, y: number, color: Color = 'violet', size: EdgeMarker['size'] = 1, beyond = 20): EdgeMarker => ({ key, x: V.x1 - 6, y, sx: V.x1 + beyond, sy: y, ang: 0, color, size });
+const top = (key: string, x: number, color: Color = 'violet', size: EdgeMarker['size'] = 1): EdgeMarker => ({ key, x, y: V.y0 + 6, sx: x, sy: V.y0 - 20, ang: -Math.PI / 2, color, size });
+const keys = (l: { key: string }[]): string[] => l.map((m) => m.key).sort();
+const noCap: MarkerRules = { ...R, perEdge: 99, total: 99 };
+
+describe('clusters', () => {
+  it('knows the edge a marker sits on', () => {
+    expect(edgeOf(right('a', 100), V)).toBe('right');
+    expect(edgeOf(top('a', 200), V)).toBe('top');
+    expect(edgeOf({ ...top('a', 200), y: V.y1 - 6 }, V)).toBe('bottom');
+    expect(edgeOf({ ...right('a', 100), x: V.x0 + 6 }, V)).toBe('left');
+  });
+
+  it('a lone marker is drawn as it is', () => {
+    const m = right('p1', 100, 'red', 2);
+    expect(clusterMarkers([m], V, R)).toEqual([{ ...m, count: 1 }]);
+    expect(clusterMarkers([], V, R)).toEqual([]);
+  });
+
+  it('neighbours of one colour become one marker at the most urgent member, with its size and the count', () => {
+    const got = clusterMarkers([right('p1', 100), right('p2', 108, 'violet', 3), right('p3', 100 + R.merge + 8, 'violet', 2)], V, R);
+    expect(got).toEqual([{ ...right('p2', 108, 'violet', 3), count: 3 }]);
+  });
+
+  it('equal sizes: the source nearest the hero leads, whatever the order of the list', () => {
+    const a = right('p1', 100, 'violet', 2, 60);
+    const b = right('p2', 106, 'violet', 2, 10);
+    for (const l of [[a, b], [b, a]]) expect(clusterMarkers(l, V, R).map((m) => [m.key, m.count])).toEqual([['p2', 2]]);
+  });
+
+  it('colours never merge, nor do different edges', () => {
+    const l = [right('p1', 100), right('p2', 100, 'red'), right('r3', 100, 'bone', 2), top('p4', V.x1 - 7)];
+    expect(keys(clusterMarkers(l, V, noCap))).toEqual(['p1', 'p2', 'p4', 'r3']);
+  });
+
+  it('farther apart than the merge distance: two markers while there is room', () => {
+    expect(keys(clusterMarkers([right('p1', 100), right('p2', 100 + R.merge + 1)], V, R))).toEqual(['p1', 'p2']);
+    expect(clusterMarkers([right('p1', 100), right('p2', 100 + R.merge)], V, R)).toHaveLength(1);
+  });
+
+  it('every gap of a wall keeps its own marker (it says where it is safe)', () => {
+    const l = [right('g1', 100, 'bone', 3), right('g2', 104, 'bone', 3), right('r3', 102, 'bone', 2)];
+    expect(keys(clusterMarkers(l, V, R))).toEqual(['g1', 'g2', 'r3']);
+  });
+});
+
+describe('caps', () => {
+  /** Four violet markers on one edge, pairs too far apart to merge but near enough to fold. */
+  const crowd = (): EdgeMarker[] => {
+    const step = Math.floor((R.merge + R.reach - R.slack) / 2);
+    return [0, 1, 2, 3].map((i) => right(`p${i}`, 60 + i * step, 'violet', i === 1 ? 1 : 2));
+  };
+
+  it('over the cap of an edge the least urgent marker folds into its neighbour, which counts it', () => {
+    const got = clusterMarkers(crowd(), V, R);
+    expect(keys(got)).toEqual(['p0', 'p2', 'p3']);
+    expect(got.reduce((a, m) => a + m.count, 0)).toBe(4);
+    expect(clusterMarkers(crowd(), V, noCap)).toHaveLength(4);
+  });
+
+  it('the cap yields: a surplus marker with no neighbour in reach stays', () => {
+    const l = [0, 1, 2, 3, 4].map((i) => right(`p${i}`, 30 + i * (R.reach + 5)));
+    expect(clusterMarkers(l, V, R)).toHaveLength(5);
+  });
+
+  it('the total cap folds on every edge', () => {
+    const step = R.merge + 1;
+    const l = [right('a1', 60), right('a2', 60 + step), right('a3', 200), top('b1', 150), top('b2', 150 + step), top('b3', 250)];
+    expect(clusterMarkers(l, V, R)).toHaveLength(R.total);
+  });
+
+  it('never folds a red marker of size 3, the boss or a gap: the cap yields', () => {
+    const step = R.merge + 1;
+    const red = [0, 1, 2, 3, 4, 5].map((i) => right(`p${i}`, 40 + i * step, 'red', 3));
+    expect(clusterMarkers(red, V, R)).toHaveLength(6);
+    const boss = [right('b', 60, 'violet', 1), ...[1, 2, 3, 4].map((i) => right(`p${i}`, 60 + i * step, 'violet', 2))];
+    expect(keys(clusterMarkers(boss, V, R))).toContain('b');
+    const gaps = [1, 2, 3, 4, 5, 6].map((i) => right(`g${i}`, 40 + 3 * i, 'bone', 3));
+    expect(clusterMarkers(gaps, V, R)).toHaveLength(6);
+  });
+});
+
+describe('the fairness invariant', () => {
+  /** A list as bad as it gets: many markers of all kinds, crowded together. */
+  function randomList(rnd: () => number, n: number): EdgeMarker[] {
+    const pick = <T>(l: readonly T[]): T => l[Math.floor(rnd() * l.length)]!;
+    return Array.from({ length: n }, (_, i) => {
+      const color = pick(['violet', 'violet', 'red', 'bone'] as const);
+      const key = i === 0 ? 'b' : color === 'bone' && rnd() < 0.5 ? `g${i}` : `p${i}`;
+      const size = pick([1, 2, 3] as const);
+      const beyond = 1 + rnd() * 150;
+      const [w, h] = [V.x1 - V.x0 - 12, V.y1 - V.y0 - 12];
+      const t = rnd() < 0.1 ? pick([0, 1]) : rnd(); // corners too
+      const side = pick([0, 1, 2, 3]);
+      const [x, y] = side < 2 ? [side ? V.x1 - 6 : V.x0 + 6, V.y0 + 6 + t * h] : [V.x0 + 6 + t * w, side === 2 ? V.y0 + 6 : V.y1 - 6];
+      const ang = Math.atan2(y - HERO.y, x - HERO.x);
+      return { key, x, y, sx: x + Math.cos(ang) * beyond, sy: y + Math.sin(ang) * beyond, ang, color, size };
+    });
+  }
+  const dice = (seed: number) => () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
+
+  function check(raw: EdgeMarker[], drawn: DrawMarker[], rect: ViewRect): void {
+    expect(hidden(raw, drawn, rect, R.reach)).toEqual([]);
+    // the urgent ones never lose more than the plain merge distance; a gap loses nothing
+    expect(hidden(raw.filter((m) => m.key === 'b' || (m.color === 'red' && m.size === 3)), drawn, rect, R.merge + R.slack)).toEqual([]);
+    expect(raw.filter((m) => m.key.startsWith('g') && !drawn.some((d) => d.key === m.key))).toEqual([]);
+    // nothing is invented and nothing is counted twice
+    for (const d of drawn) expect(raw.some((m) => m.key === d.key && m.x === d.x && m.y === d.y && m.color === d.color && m.ang === d.ang)).toBe(true);
+    expect(drawn.reduce((a, d) => a + d.count, 0)).toBe(raw.length);
+  }
+
+  it('holds on 4000 random lists', () => {
+    const rnd = dice(5);
+    for (let i = 0; i < 4000; i++) {
+      const raw = randomList(rnd, 1 + Math.floor(rnd() * 24));
+      check(raw, clusterMarkers(raw, V, R), V);
+    }
+  });
+
+  it('holds with memory on random lists that move, vanish, change size and colour', () => {
+    const rnd = dice(9);
+    for (let run = 0; run < 60; run++) {
+      const memory = new MarkerMemory();
+      let raw = randomList(rnd, 14);
+      for (let tick = 0; tick < 200; tick += 1 + Math.floor(rnd() * 3)) {
+        check(raw, clusterMarkers(raw, V, R, { hero: HERO, tick, memory }), V);
+        const next = randomList(rnd, 14);
+        raw = raw.flatMap((m, i) => (rnd() < 0.03 ? [] : rnd() < 0.05 ? [next[i % 14]!] : [{ ...m, ...(m.x === V.x0 + 6 || m.x === V.x1 - 6 ? { y: Math.min(V.y1 - 6, Math.max(V.y0 + 6, m.y + rnd() * 6 - 3)) } : {}), ...(rnd() < 0.05 ? { size: next[i % 14]!.size } : {}) }]));
+        raw = raw.filter((m, i) => raw.findIndex((q) => q.key === m.key) === i);
+        if (raw.length < 6) raw = randomList(rnd, 14);
+      }
+    }
+  });
+
+  const flags = withFeatures('bosses', 'bossOrder', 'bossMotion', 'bossMoves', 'knot', 'briar', 'patternPack');
+  const RUNS: [string, Omit<MarkerRun, 'seed' | 'hero'>][] = [
+    ['waves 6+ (production rules)', { startWave: 6, ticks: 2400, immortal: true }],
+    ['waves 6+ (every dark block)', { startWave: 6, ticks: 2400, immortal: true, features: flags }],
+    ...(['eye', 'lich', 'thorn', 'toller'] as const).map((k): [string, Omit<MarkerRun, 'seed' | 'hero'>] => [`boss ${k}`, { startWave: 3, ticks: 3600, immortal: true, oneFight: true, features: flags, firstBoss: k }]),
+    ['a whole run from wave 0', { ticks: 3600 }],
+  ];
+  for (const [name, o] of RUNS)
+    it(`holds on every tick of bot runs: ${name}`, { timeout: 120_000 }, () => {
+      let markers = 0;
+      let merged = 0;
+      [1, 7, 42, 1234, 99991, 31337].forEach((seed, i) => {
+        for (const hero of ['knight', 'wisp'] as const) {
+          const memory = new MarkerMemory();
+          for (const t of markerTicks({ seed, hero, ...o, phone: Object.keys(PHONES)[i % 4]!, reduced: i % 2 === 1 })) {
+            const drawn = clusterMarkers(t.raw, t.rect, R, { hero: t.hero, tick: t.tick, memory });
+            check(t.raw, drawn, t.rect);
+            markers += t.raw.length;
+            merged += t.raw.length - drawn.length;
+          }
+        }
+      });
+      expect(markers).toBeGreaterThan(1000);
+      expect(merged).toBeGreaterThan(100);
+    });
+});
+
+describe('stable clusters', () => {
+  const live = () => {
+    const memory = new MarkerMemory();
+    return (l: EdgeMarker[], tick: number, rules = R) => clusterMarkers(l, V, rules, { hero: HERO, tick, memory });
+  };
+
+  it('the head is kept until another member is a size more urgent for swapTicks; the size follows at once', () => {
+    const at = live();
+    expect(at([right('p1', 100, 'violet', 2), right('p2', 106)], 0).map((m) => m.key)).toEqual(['p1']);
+    // equally urgent and nearer: no swap, ever
+    for (let t = 1; t < 40; t++) expect(at([right('p1', 100, 'violet', 2, 50), right('p2', 106, 'violet', 2, 5)], t)[0]!.key).toBe('p1');
+    const l = [right('p1', 100, 'violet', 2), right('p2', 106, 'violet', 3)];
+    for (let t = 40; t < 40 + R.swapTicks; t++) expect(at(l, t)[0]).toMatchObject({ key: 'p1', size: 3, count: 2 });
+    expect(at(l, 40 + R.swapTicks)[0]).toMatchObject({ key: 'p2', size: 3, count: 2 });
+  });
+
+  it('a size that flickers never swaps the head', () => {
+    const at = live();
+    at([right('p1', 100, 'violet', 2), right('p2', 106)], 0);
+    for (let t = 1; t < 200; t++) expect(at([right('p1', 100, 'violet', 2), right('p2', 106, 'violet', t % 7 ? 3 : 2)], t)[0]!.key).toBe('p1');
+  });
+
+  it('two markers that drift about the merge distance merge once and stay merged', () => {
+    const at = live();
+    let changes = 0;
+    let n = 0;
+    for (let t = 0; t < 120; t++) {
+      const got = at([right('p1', 100, 'violet', 2), right('p2', 100 + R.merge + Math.sin(t + 1) * 1.5)], t);
+      if (got.length !== n) changes++;
+      n = got.length;
+    }
+    expect([changes, n]).toEqual([2, 1]); // (it starts apart, then one merge)
+  });
+
+  it('several frames in one tick, a pause and a new run', () => {
+    const at = live();
+    const l = [right('p1', 100, 'violet', 2), right('p2', 106)];
+    at(l, 500);
+    const up = [right('p1', 100, 'violet', 2), right('p2', 106, 'violet', 3)];
+    for (let i = 0; i < 50; i++) expect(at(up, 501)[0]!.key).toBe('p1'); // time stands still: no swap
+    expect(at(up, 0)[0]!.key).toBe('p2'); // the tick went back: a new run remembers nothing
+  });
+
+  it('a head that is gone hands over to the most urgent member that is left', () => {
+    const at = live();
+    at([right('p1', 100, 'violet', 3), right('p2', 104), right('p3', 108, 'violet', 2)], 0);
+    expect(at([right('p2', 104), right('p3', 108, 'violet', 2)], 1)).toEqual([{ ...right('p3', 108, 'violet', 2), count: 2 }]);
+  });
+
+  it('a cluster stays one cluster when its head is gone, also when it had been folded over a cap', () => {
+    const [a, b, c] = [right('p1', 60, 'violet', 3), right('p2', 60 + R.merge + 6), right('p3', 60 + 2 * R.merge + 12)];
+    const rules = { ...R, perEdge: 1 };
+    const at = live();
+    expect(at([a, b, c], 0, rules)).toHaveLength(1);
+    // p1 enters the view: p2 and p3 are 20 px apart, but were one marker a tick ago
+    expect(at([b, c], 1, R).map((m) => [m.key, m.count])).toEqual([['p3', 2]]);
+  });
+});
