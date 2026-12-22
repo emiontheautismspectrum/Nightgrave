@@ -58,7 +58,7 @@ export const HERO_VIEWS: Record<SkinId, HeroView> = {
   monk: {
     size: [20, 20], facings: 'dir3', anims: { idle: 'idle', run: 'run', parry: 'parry', dash: 'dash', death: 'death' },
     shadow: 'hero_shadow', pipsY: -17, labelY: -22, chevronY: -4, menuScale: { row: 1, page: 2 }, hitPause: 60,
-    dashTrail: 'dash_trail', dust: true, ghost: 'fx_ghost_knight', available: false,
+    dashTrail: 'dash_trail', dust: true, ghost: 'fx_ghost_knight', available: true,
   },
 };
 export const SKIN_IDS = Object.keys(HERO_VIEWS) as SkinId[];
