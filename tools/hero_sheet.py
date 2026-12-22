@@ -32,6 +32,7 @@ from nglib.scene import compose_rgb, hero_actor, upscale  # noqa: E402
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, "docs", "screenshots")
 FILES = ("sheet.png", "squint.png", "anim.gif")
+GAME_SHOT = "game_"
 MAX_KB = 600  # per skin
 FLOOR = "fog"
 SHEET_SCALE, SQUINT_SCALE, ANIM_SCALE = 8, 3, 4
@@ -147,11 +148,11 @@ def build():
 
 
 def files_on_disk(base=OUT):
-    """Everything in a folder that holds one of this tool's files, whatever the skin: a left-over folder is found too. (The
-    screenshots of the game live in other folders, like hero_views/.)"""
+    """Everything in a folder that holds one of this tool's files, whatever the skin: a left-over folder is found too.
+    Screenshots taken in the game (`game_*`) may lie beside the sheets: this tool does not make them."""
     folders = [d for d in sorted(os.listdir(base)) if d.startswith("hero_") and os.path.isdir(os.path.join(base, d))]
     own = [d for d in folders if d[5:] in spec.HERO_SKINS or any(os.path.exists(os.path.join(base, d, n)) for n in FILES)]
-    return [f"{d}/{n}" for d in own for n in sorted(os.listdir(os.path.join(base, d)))]
+    return [f"{d}/{n}" for d in own for n in sorted(os.listdir(os.path.join(base, d))) if not n.startswith(GAME_SHOT)]
 
 
 def main():

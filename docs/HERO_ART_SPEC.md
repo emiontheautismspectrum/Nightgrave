@@ -15,7 +15,7 @@ not easier to hit, so the art must not promise a bigger body than it needs.
 |---|---|---|---|
 | `knight` | 16x16 today, **24x24** with his new art | side, front, back (front and back not drawn yet) | in the game |
 | `wisp` | 16x16, unchanged | omni (one set) | in the game |
-| `mage` | **16x24** | side, front, back | no frames yet |
+| `mage` | **16x24** | side, front, back | drawn (`tools/nglib/mage.py`): a look only, dev preview `?skin=mage` |
 | `monk` | **20x20** | side, front, back | no frames yet |
 
 ## Frames
@@ -69,7 +69,7 @@ opaque pixels:
 |---|---|---|
 | knight | 0.049 (measured 0.039) | 0.22 |
 | wisp | 0.737 (measured 0.727) | unchanged |
-| mage | 0.12 (no frames yet) | 0.12 |
+| mage | 0.12 (measured 0.065 on the living rows) | 0.12 |
 | monk | 0.06 (no frames yet) | 0.06 |
 
 One exception from before the rule: `knight_death` has 8 px of `blood_dark` (`HERO_LEGACY`). The new Knight removes the row.
@@ -138,6 +138,16 @@ A skin becomes a HERO (selectable, with rules) only through CLAUDE.md "Adding a 
   the side poses at 1x in the dark corner. Step back and half close your eyes: each pose, and each hero, must be told from
   the others by its shape alone.
 - `anim.gif`: the poses in motion at 4x.
+
+Screenshots taken in the game may lie in the same folder under names that start with `game_` (the tool and the
+reproducibility check leave them alone).
+
+## Effect sprites of the Mage
+
+- `mage_blink_flash` 16x16, 3f: her row's `dashTrail`, so it shows where a blink started. Where she arrives it is not
+  drawn yet (the renderer has no hook for it).
+- `mage_ward` 24x24, 4f: the glyph her parry will leave. It is in the atlas and on the sheet; nothing draws it until the
+  Mage has mechanics. A circle like every ground zone of the game, thin and dithered: harmless.
 
 In the game: `npm run dev`, then `http://localhost:5173/?skin=<skin>&hero=knight&hitbox=1&play=1` (docs/FEATURES.md "Dev
 preview"; `docs/screenshots/hero_views/skin_wisp_hitbox.png` shows the Wisp over the Knight, with the hurtbox).
