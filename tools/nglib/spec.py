@@ -29,12 +29,21 @@ def hero_rows(skin, sprites):
             for n in (f"{skin}_{a}{suffix}" for a in names) if n in sprites]
 
 
+def hero_effects(skin, sprites):
+    """The other sprites of a skin (`<skin>_...` that is no pose): its effects, such as knight_bash or mage_ward."""
+    body = {n for n, _, _ in hero_rows(skin, sprites)}
+    return [n for n in sprites if n.startswith(skin + "_") and n not in body]
+
+
 SPRITES = {
     # heroes
     "knight_idle": (16, 16, 4), "knight_run": (16, 16, 6), "knight_parry": (16, 16, 3),
     "knight_dash": (16, 16, 2), "knight_death": (16, 16, 6),
     "wisp_idle": (16, 16, 4), "wisp_pulse": (16, 16, 3), "wisp_dash": (16, 16, 2), "wisp_death": (16, 16, 6),
     "hero_shadow": (12, 6, 1),
+    # the Mage (a skin only, tools/nglib/mage.py): her poses, the glyph her cast leaves, the motes her blink leaves
+    **hero_set("mage", 16, 24, {"idle": 6, "run": 8, "cast": 4, "blink": 3, "death": 8}),
+    "mage_ward": (24, 24, 4), "mage_blink_flash": (16, 16, 3),
     # threats
     "orb_small": (6, 6, 2), "orb_large": (10, 10, 2), "rune_shard": (8, 8, 2),
     "blade": (16, 16, 4), "wraith": (16, 16, 4), "wraith_fade": (16, 16, 4),

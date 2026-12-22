@@ -53,7 +53,7 @@ export const HERO_VIEWS: Record<SkinId, HeroView> = {
   mage: {
     size: [16, 24], facings: 'dir3', anims: { idle: 'idle', run: 'run', parry: 'cast', dash: 'blink', death: 'death' },
     shadow: 'hero_shadow', pipsY: -21, labelY: -26, chevronY: -6, menuScale: { row: 1, page: 2 }, hitPause: 0,
-    dashTrail: 'dash_trail', dust: false, ghost: 'fx_ghost_knight', available: false,
+    dashTrail: 'mage_blink_flash', dust: false, ghost: 'fx_ghost_knight', available: true,
   },
   monk: {
     size: [20, 20], facings: 'dir3', anims: { idle: 'idle', run: 'run', parry: 'parry', dash: 'dash', death: 'death' },

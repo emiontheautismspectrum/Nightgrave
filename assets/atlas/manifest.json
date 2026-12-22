@@ -1038,6 +1038,96 @@
    "h": 40,
    "w": 32
   },
+  "mage_blink": {
+   "frames": 3,
+   "group": "gameplay",
+   "h": 24,
+   "w": 16
+  },
+  "mage_blink_dn": {
+   "frames": 3,
+   "group": "gameplay",
+   "h": 24,
+   "w": 16
+  },
+  "mage_blink_flash": {
+   "frames": 3,
+   "group": "gameplay",
+   "h": 16,
+   "w": 16
+  },
+  "mage_blink_up": {
+   "frames": 3,
+   "group": "gameplay",
+   "h": 24,
+   "w": 16
+  },
+  "mage_cast": {
+   "frames": 4,
+   "group": "gameplay",
+   "h": 24,
+   "w": 16
+  },
+  "mage_cast_dn": {
+   "frames": 4,
+   "group": "gameplay",
+   "h": 24,
+   "w": 16
+  },
+  "mage_cast_up": {
+   "frames": 4,
+   "group": "gameplay",
+   "h": 24,
+   "w": 16
+  },
+  "mage_death": {
+   "frames": 8,
+   "group": "gameplay",
+   "h": 24,
+   "w": 16
+  },
+  "mage_idle": {
+   "frames": 6,
+   "group": "gameplay",
+   "h": 24,
+   "w": 16
+  },
+  "mage_idle_dn": {
+   "frames": 6,
+   "group": "gameplay",
+   "h": 24,
+   "w": 16
+  },
+  "mage_idle_up": {
+   "frames": 6,
+   "group": "gameplay",
+   "h": 24,
+   "w": 16
+  },
+  "mage_run": {
+   "frames": 8,
+   "group": "gameplay",
+   "h": 24,
+   "w": 16
+  },
+  "mage_run_dn": {
+   "frames": 8,
+   "group": "gameplay",
+   "h": 24,
+   "w": 16
+  },
+  "mage_run_up": {
+   "frames": 8,
+   "group": "gameplay",
+   "h": 24,
+   "w": 16
+  },
+  "mage_ward": {
+   "frames": 4,
+   "group": "gameplay",
+   "h": 24,
+   "w": 24
+  },
   "mushroom_0": {
    "frames": 2,
    "group": "arena",
