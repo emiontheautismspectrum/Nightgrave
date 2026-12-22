@@ -219,7 +219,10 @@ export class FakeScene {
   anims = {
     defs: new Map<string, { frames: number; frameRate: number; repeat: number }>(),
     exists: (k: string): boolean => this.anims.defs.has(k),
-    get: (k: string): { duration: number } => ({ duration: (1000 * this.anims.defs.get(k)!.frames) / this.anims.defs.get(k)!.frameRate }),
+    get: (k: string): { duration: number } | undefined => {
+      const d = this.anims.defs.get(k);
+      return d && { duration: (1000 * d.frames) / d.frameRate };
+    },
     create: (d: { key: string; frameRate: number; repeat: number }): void => void this.anims.defs.set(d.key, { frames: SPRITES[d.key]!.frames, frameRate: d.frameRate, repeat: d.repeat }),
     generateFrameNames: (): unknown[] => [],
   };

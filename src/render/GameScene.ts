@@ -1235,7 +1235,10 @@ export class GameScene extends Phaser.Scene {
     this.bossView.draw(st, p, !(this.lowFx() || this.reducedFx()));
     this.drawChevron();
     this.drawKnightArc();
-    if (st.alive && this.driver.paused && this.pose === 'run') this.playHero('idle'); // no tick comes: he stands
+    if (st.alive && this.driver.paused && this.pose === 'run') {
+      this.timing.stand(); // no tick comes
+      this.playHero('idle');
+    }
     this.hero.setFlipX(flipSide(this.hero.anims.currentAnim?.key ?? '', h.facing));
     if (import.meta.env.DEV && this.cfg.preview?.hitbox) this.hitboxGfx = drawHitbox(this.hitboxGfx?.active ? this.hitboxGfx : this.add.graphics(), h.x, h.y);
 

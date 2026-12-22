@@ -208,6 +208,10 @@ describe('moments', () => {
       };
       const run = await show(hz, 50, walk, 'knight', undefined, hold(30));
       expect(run.plays.filter(([t]) => t > 3)).toEqual([[10, 'knight_run'], [30, 'knight_idle'], [31, 'knight_run']]);
+      // the keys are up when he comes back: he stands at once, the hold does not outlive the pause
+      left = 60;
+      const stop = await show(hz, 50, (t) => (t >= 10 && t <= 30 ? { mx: 100 } : {}), 'knight', undefined, hold(30));
+      expect(stop.plays.filter(([t]) => t > 3)).toEqual([[10, 'knight_run'], [30, 'knight_idle']]);
       left = 60;
       const parry = await show(hz, 50, (t) => ({ mx: 100, buttons: t === 20 ? PARRY : 0, orb: t === 25 }), 'knight', undefined, hold(24));
       expect(left).toBe(0);

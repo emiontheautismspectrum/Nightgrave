@@ -44,6 +44,11 @@ export class HeroPose {
     return this.at - this.movedAt < MOVE_HOLD_TICKS;
   }
 
+  /** The game is paused: he stands, and his last step does not count when it goes on. */
+  stand(): void {
+    this.movedAt = -Infinity;
+  }
+
   /** A parry pose of `length` ticks starts on this tick. */
   parry(length: number): void {
     this.length = length;
