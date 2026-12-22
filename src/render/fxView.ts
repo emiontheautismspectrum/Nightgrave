@@ -26,7 +26,16 @@ export interface FxHost {
   controls: () => FxControls;
   /** The visible part of the world (the arena, or the camera window of the zoomed portrait view). */
   view: () => { x0: number; y0: number; x1: number; y1: number };
+  /** The game's own objects whose DEPTH the layer changes while a pickup lies near them (nothing else of them). */
+  pickup: Phaser.GameObjects.Sprite;
+  pickupGlow: Phaser.GameObjects.Sprite;
+  orbs: ReadonlyMap<number, Phaser.GameObjects.Sprite>;
+  heroParts: readonly Deep[];
+  /** The HUD score (pulsed when a popup had no free place) and its tweens. */
+  score: Label;
 }
+type Deep = { depth: number; setDepth(d: number): unknown };
+type Label = Phaser.GameObjects.GameObject & { x: number; y: number; width: number; height: number; setVisible(v: boolean): unknown; setScale(k: number): unknown };
 
 export class FxView {
   private readonly parts = new Particles();
@@ -34,12 +43,17 @@ export class FxView {
   private readonly dice = new FxDice();
   /** Small bright pixels: under every threat. */
   private readonly g: Phaser.GameObjects.Graphics;
+  /** The pickup's own cues, at the pickup's depth (masked by the keep-out grid and the hero's box). */
+  private readonly top: Phaser.GameObjects.Graphics;
   private readonly edge: Phaser.GameObjects.Graphics;
+  private readonly pickGlow: Img;
   private readonly glows: Img[] = [];
   private readonly heroGlow: Img;
   private readonly banks: { img: Img; x: number; y: number; v: number }[] = [];
   private readonly lights: Img[] = [];
   private readonly details: Img[] = [];
+  /** Live popups: hidden as soon as a threat or the hero comes near them. */
+  private readonly labels: (Label | null)[] = Array.from({ length: 6 }, () => null);
   private modes: FxModes = fxModes({ low: false, flashes: false, motion: false });
   /** The layer's clock (ticks), its value when the state was last drawn, and the frame time left after a death. */
   private now = 0;
@@ -47,6 +61,11 @@ export class FxView {
   private edgeAt = -1000;
   private edgeK = 0;
   private windSeen = -1;
+  /** The tick of the last shockwave (one per pulse) and the last dash with its afterimages. */
+  private waveAt = -1;
+  private dash: { x: number; y: number; at: number; end: number; flip: boolean } | null = null;
+  private readonly ghosts: { img: Img; at: number }[] = [];
+  private ghostNext = 0;
   /** Expanding rings (a fixed pool). */
   private readonly rings = Array.from({ length: FX.rings }, () => ({ at: -1, ticks: 1, x: 0, y: 0, r0: 0, r1: 0, col: 0, step: 1, top: false }));
 
@@ -54,8 +73,11 @@ export class FxView {
     const img = (name: SpriteName, depth: number, x = 0, y = 0): Img => scene.add.image(x, y, ATLAS, frame(name)).setDepth(depth).setVisible(false);
     this.g = scene.add.graphics().setDepth(FX_DEPTH.parts).setName('fx_v2_layer');
     this.edge = scene.add.graphics().setDepth(FX_DEPTH.edge);
+    this.top = scene.add.graphics().setDepth(PICKUP_DEPTH - 0.1);
+    this.pickGlow = img('fx_glow_gold', PICKUP_DEPTH - 0.05);
     this.heroGlow = img('fx_glow_hero', FX_DEPTH.hero);
     for (let i = 0; i < FX.glows; i++) this.glows.push(img('fx_glow_violet', FX_DEPTH.glow));
+    for (let i = 0; i < 5; i++) this.ghosts.push({ img: img('fx_ghost_knight', FX_DEPTH.ghost), at: -1000 });
     // two fog layers: banks on fixed rows, one layer drifting right, the other left and slower
     for (const [row, y] of [40, 92, 178, 228].entries())
       for (let k = 0; k < 2; k++) {
@@ -76,14 +98,155 @@ export class FxView {
     this.rest = 0;
     this.edgeAt = -1000;
     this.windSeen = -1;
+    this.waveAt = -1;
+    this.dash = null;
+    for (const g of this.ghosts) g.at = -1000;
     this.g.clear();
+    this.top.clear();
     this.edge.clear();
+    this.labels.fill(null);
+    this.scene.tweens.killTweensOf(this.host.score);
+    this.host.score.setScale(1);
   }
 
   // ---------------------------------------------------------------- events and ticks
 
   onEvent(e: SimEvent, st: SimState): void {
-    if (e.type === 'parry_hit') this.answer(st, e.x, e.y);
+    const m = this.modes;
+    const h = st.hero;
+    switch (e.type) {
+      case 'parry_hit':
+        this.answer(st, e.x, e.y);
+        if (m.parry !== 'off') this.parry(h.x, h.y - 2, e.x, e.y, e.perfect, m.parry === 'full');
+        break;
+      case 'parry_start':
+        this.waveAt = -1;
+        break;
+      case 'trail_kill':
+        if (m.parry !== 'off') this.sparks(e.x, e.y, m.parry === 'full' ? 4 : 2, FX_COL.ember, FX_COL.amber, 1.4);
+        break;
+      case 'guard_break':
+        if (m.parry === 'off') break;
+        this.sparks(e.x, e.y, m.parry === 'full' ? 10 : 4, FX_COL.bone, FX_COL.amber, 1.9);
+        if (m.parry === 'full') this.ring(h.x, h.y - 2, 9, 24, 16, FX_COL.bone);
+        break;
+      case 'dash_start':
+        this.dash = { x: h.x, y: h.y, at: this.now, end: -1, flip: e.dirX < 0 };
+        break;
+      case 'death':
+        if (m.death !== 'off') this.dissolve(e.x, e.y, m.death === 'full' ? 34 : 10);
+        break;
+      case 'boss_intro':
+        if (st.boss && m.boss !== 'off') this.flourish(st.boss.x, st.boss.y + 4, false, m.boss === 'full');
+        break;
+      case 'boss_defeated':
+        if (m.boss !== 'off') this.flourish(e.x, e.y + 4, true, m.boss === 'full');
+        break;
+      case 'pickup_spawn':
+        // the pickup draws itself together: a dotted ring closes on its spot, motes fall in
+        if (st.pickup && m.pickupCue !== 'off') this.cue(st.pickup.x, st.pickup.y, st.pickup.kind === 'slow' ? FX_COL.teal : FX_COL.gold, true, m.pickupCue === 'full');
+        break;
+      case 'pickup_take':
+        if (m.pickupCue !== 'off') this.cue(e.x, e.y, e.kind === 'slow' ? FX_COL.teal : FX_COL.gold, false, m.pickupCue === 'full');
+        break;
+      default:
+        break;
+    }
+  }
+
+  /** Sparks flying out of a point (over the pool's cap they are simply missing). */
+  private sparks(x: number, y: number, n: number, a: number, b: number, speed: number): void {
+    const turn = this.dice.span(0, Math.PI * 2);
+    for (let i = 0; i < n; i++) {
+      const q = turn + (2 * Math.PI * (i + this.dice.span(-0.3, 0.3))) / n;
+      const v = speed * this.dice.span(0.6, 1.1);
+      this.parts.add(x + Math.cos(q) * 3, y + Math.sin(q) * 3, Math.cos(q) * v, Math.sin(q) * v, this.dice.span(14, 26), i % 2 ? a : b, i % 3 === 0 ? 2 : 1, P_FADE);
+    }
+  }
+
+  /** A successful parry: sparks where the projectile died and one shockwave per pulse from the hero (PERFECT: two, wider). */
+  private parry(hx: number, hy: number, x: number, y: number, perfect: boolean, full: boolean): void {
+    this.sparks(x, y, full ? (perfect ? 12 : 6) : 3, FX_COL.gold, FX_COL.amber, perfect ? 2.4 : 1.7);
+    if (!full) return;
+    if (this.waveAt !== this.now) this.ring(hx, hy, 12, 30, 16, FX_COL.amber);
+    this.waveAt = this.now;
+    if (perfect) {
+      this.ring(hx, hy, 12, 46, 22, FX_COL.gold);
+      this.ring(hx, hy, 10, 38, 22, FX_COL.amber, 2, 5);
+    }
+  }
+
+  /** The hero falls apart into embers that rise and go out. */
+  private dissolve(x: number, y: number, n: number): void {
+    for (let i = 0; i < n; i++) {
+      const c = this.dice.next();
+      this.parts.add(x + this.dice.span(-6, 6), y + this.dice.span(-10, 4), this.dice.span(-0.5, 0.5), this.dice.span(-1.9, -0.4), this.dice.span(30, 95),
+        c < 0.4 ? FX_COL.ember : c < 0.75 ? FX_COL.amber : FX_COL.dry, i % 4 === 0 ? 2 : 1, P_FADE);
+    }
+  }
+
+  /** A boss arrives (pale dust rings from its feet) or falls (gold and bone burst). */
+  private flourish(x: number, y: number, fell: boolean, full: boolean): void {
+    if (fell) this.sparks(x, y, full ? 40 : 10, FX_COL.gold, FX_COL.bone, 3.4);
+    else this.sparks(x, y, full ? 22 : 8, FX_COL.moon, FX_COL.stone, 2.4);
+    if (!full) return;
+    const [a, b] = fell ? [FX_COL.gold, FX_COL.amber] : [FX_COL.moon, FX_COL.stone];
+    this.ring(x, y, 14, 96, 44, a);
+    this.ring(x, y, 14, 74, 44, b, 2, 9);
+  }
+
+  /** The pickup's cue: appearing (a ring closes, motes fall in) or taken (motes fly out; the gold ring is the game's). */
+  private cue(x: number, y: number, col: number, appear: boolean, full: boolean): void {
+    const n = full ? (appear ? 8 : 14) : 5;
+    for (let i = 0; i < n; i++) {
+      const a = (2 * Math.PI * (i + 0.5 * this.dice.next())) / n;
+      const v = full ? this.dice.span(0.9, 1.5) : 0.5;
+      const [cx, cy] = [Math.cos(a), Math.sin(a)];
+      if (appear) this.parts.add(x + cx * 18, y + cy * 18, -cx * v, -cy * v, 16, col, 1, P_TOP);
+      else this.parts.add(x + cx * 7, y + cy * 7, cx * v, cy * v, this.dice.span(18, 30), col, full && i % 3 === 0 ? 2 : 1, P_TOP | P_FADE);
+    }
+    if (!full) return;
+    if (appear) {
+      this.ring(x, y, 22, 9, 26, col, 2, 0, true);
+      this.ring(x, y, 9, 14, 16, col, 3, 26, true);
+    } else if (col === FX_COL.teal) this.ring(x, y, 9, 24, 20, col, 1, 0, true);
+  }
+
+  // ---------------------------------------------------------------- popups
+
+  /** Is there a free place for a popup (its centre, its width)? If not, the HUD score pulses instead. */
+  popup(st: SimState, p: SimParams, x: number, y: number, w: number): boolean {
+    this.stamp(st, p);
+    if (!this.keep.touches(x - w / 2, y - 4, x + w / 2, y + 4)) return true;
+    if (this.modes.score === 'full') {
+      this.scene.tweens.killTweensOf(this.host.score);
+      this.host.score.setScale(1);
+      this.scene.tweens.add({ targets: this.host.score, scale: 1.25, duration: 90, yoyo: true, onComplete: () => this.host.score.setScale(1) });
+    }
+    return false;
+  }
+
+  watch(o: Label): void {
+    let i = this.labels.findIndex((q) => !q || !q.active);
+    if (i < 0) i = 0;
+    this.labels[i] = o;
+  }
+
+  private drawLabels(st: SimState): void {
+    const h = st.hero;
+    for (let i = 0; i < this.labels.length; i++) {
+      const o = this.labels[i];
+      if (!o) continue;
+      if (!o.active) {
+        this.labels[i] = null; // it faded out on its own
+        continue;
+      }
+      const [hw, hh] = [o.width / 2, o.height / 2]; // origin 0.5
+      const hero = st.alive && Math.abs(o.x - h.x) < hw + 8 && Math.abs(o.y - (h.y - 4)) < hh + 8;
+      if (!hero && !this.keep.touches(o.x - hw, o.y - hh, o.x + hw, o.y + hh)) continue;
+      o.setVisible(false); // it never comes back: its message is in the HUD
+      this.labels[i] = null;
+    }
   }
 
   /** Once per sim tick, after its events. */
@@ -91,6 +254,15 @@ export class FxView {
     this.now++;
     this.parts.step();
     const m = this.modes;
+    const d = this.dash;
+    if (d && d.end < 0) {
+      if (!isDashing(st, p)) d.end = this.now;
+      if (m.dash === 'full' ? (this.now - d.at) % 3 === 1 : m.dash === 'quiet' && this.now - d.at === 1) {
+        const g = this.ghosts[this.ghostNext++ % this.ghosts.length]!;
+        g.at = this.now;
+        g.img.setPosition(Math.round(st.hero.x), Math.round(st.hero.y) - 4).setFlipX(d.flip);
+      }
+    }
     if (m.edge !== 'off') {
       const a = st.boss?.attack;
       if (a && st.tick >= a.windStart && a.windStart !== this.windSeen) {
@@ -142,14 +314,50 @@ export class FxView {
 
   draw(st: SimState, p: SimParams): void {
     const m = (this.modes = fxModes(this.host.controls()));
-    const b = st.boss;
-    stampThreats(this.keep, st, p, b ? bossLook(b.kind, useNewBossArt(p)).box : null);
+    this.stamp(st, p);
     this.g.clear();
+    this.top.clear();
+    this.drawLabels(st);
+    this.drawPickup(st, m);
     this.drawGround(st, m);
     this.drawGlows(st, m);
     this.drawEdge(m);
-    this.drawRings();
-    this.drawParticles();
+    this.drawDash(st, m);
+    this.drawRings(st);
+    this.drawParticles(st);
+    this.maskHero = null;
+  }
+
+  private stamp(st: SimState, p: SimParams): void {
+    const b = st.boss;
+    stampThreats(this.keep, st, p, b ? bossLook(b.kind, useNewBossArt(p)).box : null);
+  }
+
+  /**
+   * The pickup above every prop with a coloured glow and a slow pulse (its place and its blink are the game's). A
+   * projectile or the hero close to it is raised above it, so it hides neither; next to anything bigger (a caster, a
+   * boss, a knot, a wall, a boss move's cue) it goes back to its place among the y-sorted world.
+   */
+  private drawPickup(st: SimState, m: FxModes): void {
+    const pk = st.pickup;
+    const on = !!pk;
+    this.pickGlow.setVisible(on);
+    if (!pk) return;
+    const { pickup, pickupGlow, orbs, heroParts } = this.host;
+    pickupGlow.setVisible(false); // the new glow replaces the old ring
+    const f = m.pickup === 'full' ? PULSE[(st.tick >> 4) & 3]! : 1;
+    this.pickGlow.setPosition(pk.x, pk.y).setFrame((pk.kind === 'slow' ? GLOW_TEAL : GLOW_GOLD)[f]!);
+    if (pickupCrowded(st, pk.x, pk.y)) {
+      this.pickGlow.setDepth(pickup.depth - 1);
+      return;
+    }
+    pickup.setDepth(PICKUP_DEPTH);
+    this.pickGlow.setDepth(PICKUP_DEPTH - 0.05);
+    for (const pr of st.projectiles) {
+      const near = 16 + spriteHalf(pr.kind);
+      if (Math.abs(pr.x - pk.x) < near && Math.abs(pr.y - pk.y) < near) raise(orbs.get(pr.id));
+    }
+    if (Math.abs(st.hero.x - pk.x) < 26 && Math.abs(st.hero.y - pk.y) < 28) for (const o of heroParts) raise(o);
   }
 
   private drawGround(st: SimState, m: FxModes): void {
@@ -185,6 +393,33 @@ export class FxView {
       .setFrame(GLOW_HERO[m.glow === 'full' ? (st.tick >> 5) & 1 : 0]!);
   }
 
+  /** Afterimages on the floor along the dash, and (Knight; the Wisp has its burning trail) a thinning pale streak. */
+  private drawDash(st: SimState, m: FxModes): void {
+    const names = st.heroId === 'wisp' ? GHOST_WISP : GHOST_KNIGHT;
+    for (const g of this.ghosts) {
+      const age = this.now - g.at;
+      const on = m.dash !== 'off' && age < GHOST_TICKS;
+      g.img.setVisible(on);
+      if (on) g.img.setFrame(names[age < GHOST_TICKS / 2 ? 0 : 1]!);
+    }
+    const d = this.dash;
+    if (!d || m.dash !== 'full' || st.heroId === 'wisp') return;
+    const age = d.end < 0 ? 0 : this.now - d.end;
+    if (age >= 10) return void (this.dash = null);
+    const h = st.hero;
+    if (d.end < 0) [this.tipX, this.tipY] = [h.x, h.y];
+    const len = Math.hypot(this.tipX - d.x, this.tipY - d.y);
+    if (len < 4) return;
+    const [ux, uy] = [(this.tipX - d.x) / len, (this.tipY - d.y) / len];
+    const gap = 2 + (age >> 1);
+    for (let k = -1; k <= 1; k++) {
+      this.g.fillStyle(k === 0 ? FX_COL.bone : FX_COL.moon, 1);
+      for (let s = age * 3 + (k & 1) * 5; s < len - 6; s += gap) this.px(this.g, Math.round(d.x + ux * s - uy * k * 4), Math.round(d.y + uy * s + ux * k * 4));
+    }
+  }
+  private tipX = 0;
+  private tipY = 0;
+
   /** The dark pulse of the edge: four nested steps of bg0 along the border of what is visible (under every threat). */
   private drawEdge(m: FxModes): void {
     const g = this.edge;
@@ -199,8 +434,13 @@ export class FxView {
     }
   }
 
+  /** Set while the pickup's cues are drawn (they lie above the hero): his box stays free. */
+  private maskHero: { x: number; y: number } | null = null;
+
   /** One pixel (or a small square) of a bright effect, unless a threat is near. */
   private px(g: Phaser.GameObjects.Graphics, x: number, y: number, size = 1): void {
+    const h = this.maskHero;
+    if (h && Math.abs(x - h.x) < 10 && Math.abs(y - (h.y - 3)) < 12) return;
     if (!this.keep.hit(x, y) && (size === 1 || !this.keep.hit(x + size - 1, y + size - 1))) g.fillRect(x, y, size, size);
   }
 
@@ -220,25 +460,32 @@ export class FxView {
     }
   }
 
-  private drawRings(): void {
+  private drawRings(st: SimState): void {
     for (const r of this.rings) {
       const age = this.now - r.at;
       if (r.at < 0 || age < 0 || age >= r.ticks) continue;
       const k = age / r.ticks;
-      this.g.fillStyle(r.col, 1);
+      const g = r.top ? this.top : this.g;
+      this.maskHero = r.top ? st.hero : null;
+      g.fillStyle(r.col, 1);
       // it thins out as it spreads (no alpha: the pixel art fades by dropping pixels)
-      this.circle(this.g, r.x, r.y, r.r0 + (r.r1 - r.r0) * (1 - (1 - k) * (1 - k)), r.step + (k > 0.55 ? 1 : 0) + (k > 0.8 ? 2 : 0));
+      this.circle(g, r.x, r.y, r.r0 + (r.r1 - r.r0) * (1 - (1 - k) * (1 - k)), r.step + (k > 0.55 ? 1 : 0) + (k > 0.8 ? 2 : 0));
     }
   }
 
-  private drawParticles(): void {
+  private drawParticles(st: SimState): void {
     const q = this.parts;
     if (q.count === 0) return;
     let col = -1;
+    let last: Phaser.GameObjects.Graphics | null = null;
     for (let i = 0; i < FX.particles; i++) {
       if (!q.shown(i)) continue;
-      if (q.col[i] !== col) this.g.fillStyle((col = q.col[i]!), 1);
-      this.px(this.g, Math.round(q.x[i]!), Math.round(q.y[i]!), q.size[i]);
+      const top = (q.flags[i]! & P_TOP) !== 0;
+      const g = top ? this.top : this.g;
+      if (q.col[i] !== col || g !== last) g.fillStyle((col = q.col[i]!), 1);
+      last = g;
+      this.maskHero = top ? st.hero : null;
+      this.px(g, Math.round(q.x[i]!), Math.round(q.y[i]!), q.size[i]);
     }
   }
 
@@ -248,10 +495,36 @@ export class FxView {
   }
 }
 
+const GHOST_TICKS = 16;
+const GHOST_KNIGHT = [0, 1].map((i) => frame('fx_ghost_knight', i));
+const GHOST_WISP = [0, 1].map((i) => frame('fx_ghost_wisp', i));
 const GLOW_VIOLET = [0, 1, 2].map((i) => frame('fx_glow_violet', i));
 const GLOW_RED = [0, 1].map((i) => frame('fx_glow_blood', i));
+const GLOW_TEAL = [0, 1, 2].map((i) => frame('fx_glow_teal', i));
+const GLOW_GOLD = [0, 1, 2].map((i) => frame('fx_glow_gold', i));
+/** The pickup's slow pulse (frame per 16 ticks): about one breath per second. */
+const PULSE = [0, 1, 2, 1];
 const GLOW_HERO = [0, 1].map((i) => frame('fx_glow_hero', i));
 const LIGHT = [0, 1].map((i) => frame('fx_light', i));
+
+/** Lift an object of the y-sorted world above the raised pickup, keeping its order among the lifted ones. */
+function raise(o: Deep | undefined): void {
+  if (o && o.depth < PICKUP_DEPTH) o.setDepth(PICKUP_DEPTH + 0.2 + o.depth / 2000);
+}
+
+/** Is something bigger than a projectile at the pickup's place (then it stays in the y-sorted world)? */
+export function pickupCrowded(st: SimState, x: number, y: number): boolean {
+  const near = (ox: number, oy: number, rx: number, ry: number): boolean => Math.abs(ox - x) < rx + 14 && Math.abs(oy - y) < ry + 14;
+  for (const c of st.casters) if (near(c.x, c.y - 9, 10, 13)) return true;
+  if (st.knots) for (const k of st.knots) if (near(k.x, k.y, 6, 6)) return true;
+  if (st.walls) for (const w of st.walls) if (Math.abs(w.pos - (w.axis === 'x' ? x : y)) < 20) return true;
+  const b = st.boss;
+  if (!b) return false;
+  if (near(b.x, b.y + 4, 26, 42)) return true;
+  if (b.attack) for (const [px, py] of b.attack.points) if (near(px, py, 12, 12)) return true;
+  if (b.pending) for (const e of b.pending) if ('x' in e && near(e.x, e.y, 12, 12)) return true;
+  return false;
+}
 
 /** Props that light the ground, and how far below their base the pool lies. */
 const LAMPS: Partial<Record<string, number>> = { gas_lamp_0: -2, gas_lamp_short: -2, hunter_wagon: 6, cabin_window: 2 };

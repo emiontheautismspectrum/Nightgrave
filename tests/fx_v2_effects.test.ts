@@ -26,7 +26,9 @@ describe('light and depth', () => {
       const out: string[] = [];
       await play(day('2026-11-02', { preview: { features: FEATURES, fx } }), 700, (s) => {
         if (s.sim.state.tick % 25) return;
-        out.push(JSON.stringify(s.sim.state), ...s.drawList().filter((o) => !isFx(o) && o.depth !== 997 && !/^\+|^X\d/.test(o.text)).map(describeObject));
+        // (the pickup is raised and popups may be left out: both have their own tests)
+        const rest = s.drawList().filter((o) => !isFx(o) && Math.abs(o.depth - 997) > 0.2 && !/^pickup/.test(o.frame) && o.depth !== 1007);
+        out.push(JSON.stringify(s.sim.state), ...rest.map(describeObject));
       });
       return out;
     };
@@ -63,5 +65,38 @@ describe('light and depth', () => {
       }
     });
     expect(xs.size).toBeGreaterThan(20);
+  });
+});
+
+describe('pickups', () => {
+  const pick = (s: Scene): FakeObject | undefined => s.drawList().find((o) => o.x === s.sim.state.pickup!.x && o.y === s.sim.state.pickup!.y && /^pickup_(slow|double)/.test(o.frame));
+
+  it('lies above every prop with its own glow; a threat or the hero near it is drawn over it', async () => {
+    let frames = 0;
+    let raised = 0;
+    for (const [date, hero] of [['2026-11-02', 'knight'], ['2026-11-04', 'wisp']] as const)
+      await play(day(date, { hero }), 1500, (s) => {
+        const pk = s.sim.state.pickup;
+        const o = pk && pick(s);
+        if (!pk || !o || o.depth < 900) return; // (none, or beside a caster: in the y-sorted world as before)
+        frames++;
+        const L = s.drawList();
+        const glow = L.filter((q) => q.frame.startsWith(pk.kind === 'slow' ? 'fx_glow_teal' : 'fx_glow_gold'));
+        expect(glow).toHaveLength(1);
+        expect(L.some((q) => q.frame.startsWith('pickup_glow'))).toBe(false);
+        expect(glow[0]!.depth).toBeLessThan(o.depth);
+        for (const pr of s.sim.state.projectiles) {
+          const sp = L.find((q) => q.type === 'Sprite' && q.x === Math.round(pr.x) && q.y === Math.round(pr.y) && !/^(fx_|pickup)/.test(q.frame));
+          if (!sp) continue; // (still fading in)
+          const half = Math.max(sp.width, sp.height) / 2;
+          if (Math.abs(sp.x - pk.x) >= 14 + half || Math.abs(sp.y - pk.y) >= 14 + half) continue;
+          raised++;
+          expect(sp.depth, sp.frame).toBeGreaterThan(o.depth);
+        }
+        const h = s.sim.state.hero;
+        if (Math.abs(h.x - pk.x) < 22 && Math.abs(h.y - pk.y) < 24) expect(L.find((q) => /^(knight|wisp)_/.test(q.frame) && q.depth > 9)!.depth).toBeGreaterThan(o.depth);
+      });
+    expect(frames).toBeGreaterThan(100);
+    expect(raised).toBeGreaterThan(0);
   });
 });

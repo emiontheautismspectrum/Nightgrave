@@ -159,6 +159,7 @@ export class FakeObject extends Emitter {
   destroy(): void {
     if (!this.active) return;
     this.active = false;
+    if (this.type === 'Text') for (const k of ['width', 'height']) Object.defineProperty(this, k, { get: () => { throw new Error('a destroyed text was measured'); } }); // as Phaser does
     this.emit('destroy');
     const L = this.scene.children.list;
     const i = L.indexOf(this);
