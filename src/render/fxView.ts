@@ -111,20 +111,26 @@ export class FxView {
     for (const [name, f, x, y, flip] of DETAILS) this.details.push(img(name, FX_DEPTH.detail, x, y).setFrame(frame(name, f)).setFlipX(flip));
   }
 
-  /** A new run (also an instant restart): nothing of the old one stays. */
-  reset(seed: number): void {
-    this.dice.seed(seed);
+  /** Everything that is under way stops at once. */
+  private quiet(): void {
     this.parts.clear();
     for (const r of this.rings) r.at = -1;
+    for (const g of this.ghosts) g.at = -1000;
+    for (const g of this.scars) g.at = -1000;
+    this.edgeAt = this.frameAt = this.cutAt = -1000;
+    this.dash = null;
+  }
+
+  /** A new run (also an instant restart): nothing of the old one stays. */
+  reset(seed: number): void {
+    this.modes = fxModes(this.host.controls());
+    this.dice.seed(seed);
+    this.quiet();
     this.now = 0;
     this.rest = 0;
-    this.edgeAt = -1000;
     this.moonK = 0;
     this.windSeen = -1;
     this.waveAt = -1;
-    this.dash = null;
-    for (const g of [...this.ghosts, ...this.scars]) g.at = -1000;
-    this.frameAt = this.cutAt = -1000;
     this.cueTick = -1;
     this.g.clear();
     this.top.clear();
@@ -201,7 +207,7 @@ export class FxView {
   private parry(hx: number, hy: number, x: number, y: number, perfect: boolean, full: boolean): void {
     this.sparks(x, y, full ? (perfect ? 12 : 6) : 3, FX_COL.gold, FX_COL.amber, perfect ? 2.4 : 1.7);
     if (!full) return;
-    if (this.waveAt !== this.now) this.ring(hx, hy, 12, 30, 16, FX_COL.amber);
+    if (this.waveAt < 0) this.ring(hx, hy, 12, 30, 16, FX_COL.amber);
     this.waveAt = this.now;
     if (perfect) {
       this.ring(hx, hy, 12, 46, 22, FX_COL.gold);
@@ -269,7 +275,9 @@ export class FxView {
         break;
       }
       case 'chain_free': {
-        const [a, c] = this.chainKind === 'iron' ? [FX_COL.moon, FX_COL.bone] : [FX_COL.violet, FX_COL.violetDark];
+// (never violet: the chain, the only parryable thing here, is already gone)
+        const [a, c] = this.chainKind === 'iron' ? [FX_COL.moon, FX_COL.bone] : [FX_COL.gold, FX_COL.bone];
+        for (const r of this.rings) if (r.col === FX_COL.violet || r.col === FX_COL.violetDark) r.at = -1; // a bind still closing
         // the links fly apart; a chain that merely ran out just drops
         if (full) this.sparks(h.x, h.y - 3, e.how === 'time' ? 6 : 16, a, c, e.how === 'time' ? 1 : 2.6);
         if (e.how !== 'time') this.ring(h.x, h.y - 3, full ? 9 : 14, full ? 30 : 14, 18, a, full ? 1 : 2);
@@ -284,6 +292,13 @@ export class FxView {
     }
   }
 
+  /** Shows the pool's next fissure; returns how many are used. */
+  private crack(n: number, x: number, y: number, f: number): number {
+    if (n >= this.fissures.length) return n;
+    this.fissures[n]!.setVisible(true).setPosition(Math.round(x), Math.round(y) + 2).setFrame(FISSURE[f]!);
+    return n + 1;
+  }
+
   /** The still and moving cues of the current boss move, from sim state alone. */
   private drawCues(st: SimState, p: SimParams, m: FxModes): void {
     let tips = 0;
@@ -292,12 +307,9 @@ export class FxView {
     const t = st.tick;
     const full = m.cue === 'full';
     this.flagged = useNewBossArt(p);
-    const crack = (x: number, y: number, f: number): void => {
-      if (cracks < this.fissures.length) this.fissures[cracks++]!.setVisible(true).setPosition(Math.round(x), Math.round(y) + 2).setFrame(FISSURE[f]!);
-    };
     if (b && this.flagged) {
       const a = b.attack;
-      const fresh = this.now !== this.cueTick; // one helping of particles per tick, not per frame
+      const fresh = st.alive && this.now !== this.cueTick; // one helping of particles per tick, not per frame
       if (b.kind === 'thorn' && b.deathTick < 0) {
         // the ground opens round her hem while she sinks (tips grow), and before she stands again (they go back)
         const moving = a && a.tpIn > a.tpOut && t < a.windStart;
@@ -305,7 +317,8 @@ export class FxView {
         if (moving || intro) {
           const k = intro ? 1 - (t - b.start) / Math.max(1, b.introEnd - b.start) : t <= a!.tpIn ? (t - a!.tpOut) / (a!.tpIn - a!.tpOut) : 1 - (t - a!.tpIn) / Math.max(1, a!.windStart - a!.tpIn);
           const f = Math.max(0, Math.min(3, Math.floor(k * 4)));
-          for (const [i, [dx, dy]] of TIPS.entries()) {
+          for (let i = 0; i < TIPS.length; i++) {
+            const [dx, dy] = TIPS[i]!;
             this.tips[tips++]!.setVisible(true).setPosition(Math.round(b.x) + dx, Math.round(b.y) + 34 + dy).setFrame(TIP[Math.max(0, f - (i & 1))]!).setFlipX(dx > 0);
           }
           if (full && fresh && t % 2 === 0) {
@@ -321,10 +334,10 @@ export class FxView {
           const [cx, cy] = [Math.cos(q), Math.sin(q)];
           this.parts.add(b.x + cx * 52, b.y - 15 + cy * 46, -cx * 1.3, -cy * 1.15, 22, t & 2 ? FX_COL.violet : FX_COL.violetDark);
         }
-        if (a.pattern === 'grasp' && t >= a.windStart && t <= a.fire) for (const [x, y] of a.points) crack(x, y, Math.min(2, Math.floor(((t - a.windStart) / Math.max(1, a.fire - a.windStart)) * 3)));
+        if (a.pattern === 'grasp' && t >= a.windStart && t <= a.fire) for (const [x, y] of a.points) cracks = this.crack(cracks, x, y, Math.min(2, Math.floor(((t - a.windStart) / Math.max(1, a.fire - a.windStart)) * 3)));
       }
-      if (b.pending) for (const e of b.pending) if (e.op === 'grasp') crack(e.x, e.y, 2);
-      for (const s of this.scars) if (this.now - s.at < 40) crack(s.x, s.y, 3);
+      if (b.pending) for (const e of b.pending) if (e.op === 'grasp') cracks = this.crack(cracks, e.x, e.y, 2);
+      for (const s of this.scars) if (this.now - s.at < 40) cracks = this.crack(cracks, s.x, s.y, 3);
       this.cueTick = this.now;
       this.bossX = b.x;
       this.bossY = b.y;
@@ -332,8 +345,10 @@ export class FxView {
     for (let i = tips; i < this.tips.length; i++) this.tips[i]!.setVisible(false);
     for (let i = cracks; i < this.fissures.length; i++) this.fissures[i]!.setVisible(false);
     if (!this.flagged) return;
+    this.maskHero = st.hero; // (both lie above him)
     this.drawFrame(m);
     this.drawCut(st, full);
+    this.maskHero = null;
   }
 
   /** The peal / echo: a pale line along the edge of the view that crumbles (quiet: one steady dotted line). */
@@ -374,7 +389,7 @@ export class FxView {
         for (let d = -5; d <= 5; d++) {
           const x = Math.round(ring.x + Math.cos(a) * (ring.r + d));
           const y = Math.round(ring.y + Math.sin(a) * (ring.r + d));
-          if (st.projectiles.some((o) => Math.abs(o.x - x) < 12 && Math.abs(o.y - y) < 12)) continue;
+          if (projectileNear(st, x, y, 12)) continue;
           if (Math.abs(x - st.hero.x) < 10 && Math.abs(y - st.hero.y + 3) < 12) continue;
           g.fillRect(x, y, full ? 2 : 1, full ? 2 : 1); // (the keep-out grid marks the whole circle, its openings too: checked by hand here)
         }
@@ -536,7 +551,9 @@ export class FxView {
   // ---------------------------------------------------------------- drawing
 
   draw(st: SimState, p: SimParams): void {
-    const m = (this.modes = fxModes(this.host.controls()));
+    const m = fxModes(this.host.controls());
+    if (m !== this.modes) this.quiet(); // a control was switched in the middle of a run (or the automatic drop fired)
+    this.modes = m;
     this.stamp(st, p);
     this.g.clear();
     this.top.clear();
@@ -573,19 +590,22 @@ export class FxView {
     pickupGlow.setVisible(false); // the new glow replaces the old ring
     const f = m.pickup === 'full' ? PULSE[(st.tick >> 4) & 3]! : 1;
     this.pickGlow.setPosition(pk.x, pk.y).setFrame((pk.kind === 'slow' ? GLOW_TEAL : GLOW_GOLD)[f]!);
+    // the bright glow would swallow the edge of a threat beside it: it waits until the threat is gone
+    if (this.keep.touches(pk.x - GLOW_R, pk.y - GLOW_R, pk.x + GLOW_R, pk.y + GLOW_R)) this.pickGlow.setVisible(false);
     if (pickupCrowded(st, pk.x, pk.y)) {
       this.pickGlow.setDepth(pickup.depth - 1);
       return;
     }
     pickup.setDepth(PICKUP_DEPTH);
     this.pickGlow.setDepth(PICKUP_DEPTH - 0.05);
+    const h = st.hero;
+    const hero = Math.abs(h.x - pk.x) < 26 && Math.abs(h.y - pk.y) < 28;
     for (const pr of st.projectiles) {
       const near = 16 + spriteHalf(pr.kind);
-      if (Math.abs(pr.x - pk.x) >= near || Math.abs(pr.y - pk.y) >= near) continue;
-      raise(orbs.get(pr.id));
-      this.pickGlow.setVisible(false); // the bright glow would swallow the threat's edge: it waits until the threat is gone
+      // (also the ones round a raised hero: they keep their order with him)
+      if ((Math.abs(pr.x - pk.x) < near && Math.abs(pr.y - pk.y) < near) || (hero && Math.abs(pr.x - h.x) < near + 14 && Math.abs(pr.y - h.y) < near + 14)) raise(orbs.get(pr.id));
     }
-    if (Math.abs(st.hero.x - pk.x) < 26 && Math.abs(st.hero.y - pk.y) < 28) for (const o of heroParts) raise(o);
+    if (hero) for (const o of heroParts) raise(o);
   }
 
   private drawGround(st: SimState, m: FxModes): void {
@@ -639,6 +659,7 @@ export class FxView {
       if (on) g.img.setFrame(names[age < GHOST_TICKS / 2 ? 0 : 1]!);
     }
     const d = this.dash;
+    if (d && d.end < 0 && !st.alive) d.end = this.now; // (he died in the dash: the sim's ticks, which end it, have stopped)
     if (!d || m.dash !== 'full' || st.heroId === 'wisp') return;
     const age = d.end < 0 ? 0 : this.now - d.end;
     if (age >= 10) return void (this.dash = null);
@@ -744,10 +765,17 @@ const GLOW_VIOLET = [0, 1, 2].map((i) => frame('fx_glow_violet', i));
 const GLOW_RED = [0, 1].map((i) => frame('fx_glow_blood', i));
 const GLOW_TEAL = [0, 1, 2].map((i) => frame('fx_glow_teal', i));
 const GLOW_GOLD = [0, 1, 2].map((i) => frame('fx_glow_gold', i));
+/** The reach of the pickup's glow at its widest. */
+const GLOW_R = 14;
 /** The pickup's slow pulse (frame per 16 ticks): about one breath per second. */
 const PULSE = [0, 1, 2, 1];
 const GLOW_HERO = [0, 1].map((i) => frame('fx_glow_hero', i));
 const LIGHT = [0, 1].map((i) => frame('fx_light', i));
+
+function projectileNear(st: SimState, x: number, y: number, d: number): boolean {
+  for (const o of st.projectiles) if (Math.abs(o.x - x) < d && Math.abs(o.y - y) < d) return true;
+  return false;
+}
 
 /** Lift an object of the y-sorted world above the raised pickup, keeping its order among the lifted ones. */
 function raise(o: Deep | undefined): void {

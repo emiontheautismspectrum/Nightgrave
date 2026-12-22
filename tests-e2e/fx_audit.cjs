@@ -33,7 +33,7 @@ function look() {
   const s = window.__scene;
   const VIOLET = /^(orb_|rune_shard|wraith_|hex_knot)/;
   const RED = /^(blade_|blood_sigil|briar_)/;
-  const TELE = /^(rune_burst|rune_warn|grasp_|telegraph|fx_never)/;
+  const TELE = /^(rune_glow_|root_bloom|portal_ignite|altar_flame_tele|forest_eyes|bone_hand|grasp_crack|chain_|lich_king_soulfire|bell_ring|shade_|stalker_)/;
   const masks = (window.__masks ??= {});
   const items = [];
   for (const q of s.children.list) {
@@ -54,9 +54,17 @@ function look() {
     }
     items.push({ n, kind, x: Math.round(q.x - q.displayOriginX), y: Math.round(q.y - q.displayOriginY), m: key, d: q.depth, fw: q.width, fh: q.height });
   }
+  // hazards drawn in code: points on the beams, the rings (outside their gaps) and the wind-up lines
+  const lines = [];
+  const at = (x, y) => lines.push([Math.round(x), Math.round(y)]);
+  const S = s.sim.state;
+  for (const b of S.beams) for (let d = 30; d < b.length; d += 3) at(b.x + b.dirX * d, b.y + b.dirY * d);
+  for (const g of S.rings ?? []) for (let a = 0; a < 6.28; a += 3 / Math.max(6, g.r)) if (!g.gaps.some((q) => Math.cos(a) * q.x + Math.sin(a) * q.y > q.cos - 0.12)) at(g.x + Math.cos(a) * g.r, g.y + Math.sin(a) * g.r);
+  const A = S.boss?.attack;
+  if (A && S.tick >= A.windStart && S.tick <= A.fire && /^(beam|pendulum|lash)$/.test(A.pattern)) for (let d = 30; d < 130; d += 2) at(S.boss.x + A.dirX * d, S.boss.y + A.dirY * d);
   const labels = s.children.list.filter((q) => q.type === 'BitmapText' && q.visible && q.depth === 1007).map((q) => { const b = q.getBounds(); return [b.x - 1, b.y - 1, b.right + 1, b.bottom + 1]; });
   const st = s.sim.state;
-  return { tick: st.tick, alive: st.alive, w: o.width, h: o.height, px: (() => { const d = cx.getImageData(0, 0, o.width, o.height).data; let b = ''; for (let i = 0; i < d.length; i += 0x8000) b += String.fromCharCode(...d.subarray(i, i + 0x8000)); return btoa(b); })(), items, labels, masks: Object.fromEntries(items.map((i) => [i.m, masks[i.m]])),
+  return { tick: st.tick, alive: st.alive, w: o.width, h: o.height, px: (() => { const d = cx.getImageData(0, 0, o.width, o.height).data; let b = ''; for (let i = 0; i < d.length; i += 0x8000) b += String.fromCharCode(...d.subarray(i, i + 0x8000)); return btoa(b); })(), items, lines, labels, masks: Object.fromEntries(items.map((i) => [i.m, masks[i.m]])),
     pickup: st.pickup && [st.pickup.x, st.pickup.y], score: st.score };
 }
 
@@ -71,7 +79,7 @@ const HUE = { violet: 0x9b6bff, red: 0xd12b3a };
   const srv = await L.serve(L.ROOT, 4313);
   const browser = await L.chromium.launch();
   const bad = [];
-  const sum = { frames: 0, objects: 0, pixels: 0, violet: [9, 9], red: [9, 9], near: 0, share: { violet: [0, 0, 0], red: [0, 0, 0] }, kinds: new Set() };
+  const sum = { frames: 0, objects: 0, pixels: 0, violet: [9, 9], red: [9, 9], near: 0, lines: 0, share: { violet: [0, 0, 0], red: [0, 0, 0] }, kinds: new Set() };
   const audit = (name, off, on) => {
     sum.frames++;
     const at = `${name}@${on.tick}`;
@@ -80,6 +88,13 @@ const HUE = { violet: 0x9b6bff, red: 0xd12b3a };
     const covered = (x, y) => [...off.labels, ...on.labels].some((b) => x >= b[0] && x < b[2] && y >= b[1] && y < b[3]);
     const whole = new Uint8Array(w * h);
     for (const it of on.items) for (const [mx, my] of on.masks[it.m]) if (it.x + mx >= 0 && it.x + mx < w && it.y + my >= 0 && it.y + my < h) whole[(it.y + my) * w + it.x + mx] = 1;
+    for (const [x, y] of on.lines) {
+      if (x < 0 || y < 18 || x >= w || y >= h || covered(x, y)) continue;
+      const [a, z] = [on.px[y * w + x], off.px[y * w + x]];
+      if ((z & 255) < 90 || (z & 255) < 2 * ((z >> 8) & 255)) continue; // not red here (under a prop, between two dots)
+      sum.lines++;
+      if (a !== z) bad.push(`${at}: a red line or ring changed at ${x},${y}`);
+    }
     for (const it of on.items) {
       const mask = on.masks[it.m];
       const near = on.pickup && Math.abs(it.x + 8 - on.pickup[0]) < 40 && Math.abs(it.y + 8 - on.pickup[1]) < 40;
@@ -174,7 +189,7 @@ const HUE = { violet: 0x9b6bff, red: 0xd12b3a };
     srv.stop();
   }
   const f = (v) => `${v[0].toFixed(2)} -> ${v[1].toFixed(2)}`;
-  console.log(`${sum.frames} frames, ${sum.objects} objects (${sum.near} near a pickup), ${sum.pixels} own pixels; worst contrast off -> on: violet ${f(sum.violet)}, red ${f(sum.red)}`);
+  console.log(`${sum.frames} frames, ${sum.objects} objects (${sum.near} near a pickup), ${sum.pixels} own pixels, ${sum.lines} points on red lines and rings; worst contrast off -> on: violet ${f(sum.violet)}, red ${f(sum.red)}`);
   console.log(`seen: ${[...sum.kinds].sort().join(', ')}`);
   for (const [k, goal] of [['violet', 0.1], ['red', 0.25]]) {
     const [n, a, b] = sum.share[k];
