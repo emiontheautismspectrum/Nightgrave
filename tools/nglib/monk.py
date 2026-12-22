@@ -111,14 +111,15 @@ def _streamer(a, x, y, step, n, phase, tones, rise=0.0, amp=1.0, thick=0, wave=8
 
 
 def _limb(a, shoulder, elbow, hand, sleeve=False, palm=None):
-    """An arm: the upper arm (skin or robe), the bandaged forearm (every second step a band), the hand."""
+    """An arm: the upper arm (skin or robe), the bandaged forearm (every second step a band), the hand (palm: its
+    pixels; () = it is hidden)."""
     L.thick_line(a, *shoulder, *elbow, C.ci("stone" if sleeve else "bone"), C.ci("stone_dark" if sleeve else "moon"))
     b = C.new(W, H)
     L.thick_line(b, *elbow, *hand, C.ci("bone"))
     for y, x in np.argwhere(b != C.T):
         C.put(a, x, y, "stone" if (x + y) % 3 == 0 else "bone")
     x, y = hand
-    for px, py in palm or ((0, 0), (1, 0), (0, 1), (1, 1)):
+    for px, py in ((0, 0), (1, 0), (0, 1), (1, 1)) if palm is None else palm:
         C.put(a, x + px, y + py, "bone")
     return a
 
@@ -155,7 +156,7 @@ def _air(a, pts):
     return a
 
 
-def _beads(a, x, y, swing=0, n=4):
+def _beads(a, x, y, swing=0, n=3):
     """The short string of beads under the hand."""
     for k in range(n):
         C.put(a, x + (swing if k >= 2 else 0), y + k, "bone" if k % 2 == 0 else "stone")
@@ -205,8 +206,8 @@ def _arms(view, dy=0):
     far, near = C.new(W, H), C.new(W, H)
     if view == "side":
         _limb(far, (11, 8 + dy), (12, 10 + dy), (14, 8 + dy), sleeve=True, palm=((0, -1), (0, 0), (0, 1)))
-        _limb(near, (7, 8 + dy), (7, 10 + dy), (8, 12 + dy))
-        _beads(near, 8, 14 + dy)
+        _limb(near, (7, 8 + dy), (6, 10 + dy), (5, 12 + dy))
+        _beads(near, 5, 14 + dy)
     elif view == "front":
         _limb(near, (5, 8 + dy), (4, 10 + dy), (3, 12 + dy))
         _beads(near, 3, 14 + dy)
@@ -214,7 +215,7 @@ def _arms(view, dy=0):
     else:
         _limb(near, (13, 8 + dy), (14, 10 + dy), (15, 12 + dy))
         _beads(near, 16, 14 + dy)
-        _limb(near, (5, 8 + dy), (4, 9 + dy), (5, 10 + dy), sleeve=True, palm=())
+        _limb(near, (5, 8 + dy), (4, 10 + dy), (5, 11 + dy), sleeve=True, palm=())  # the hand is before the chest
     return far, near
 
 
@@ -276,7 +277,7 @@ SWING = [((5, 10), (3, 11)), ((5, 11), (4, 12)), ((7, 11), (7, 13)), ((9, 11), (
 
 
 def run(view):
-    """A light quick step, both feet off the ground twice in a cycle; the cloth streams straight behind him."""
+    """A light quick step, both feet off the ground twice in a cycle (frames 3 and 7); the cloth streams straight behind him."""
     frames = []
     for i in range(8):
         ph = -i / 4 * TURN
@@ -285,11 +286,13 @@ def run(view):
             dy = (0, 1, 1, 0, 0, 1, 1, 0)[i]
             legs = C.recolor(_part((12, STRIDE[(i + 4) % 8])), FAR)
             C.paste(legs, _part((12, STRIDE[i])), 0, 0)
+            if i in (3, 7):
+                legs = C.shifted(legs, 0, -1)
             (ex, ey), (hx, hy) = SWING[(i + 4) % 8]
             _limb(far, (11, 8 + dy), (ex + 3, ey + dy - 1), (hx + 2, hy + dy - 1), sleeve=True)
             (ex, ey), (hx, hy) = SWING[i]
             _limb(near, (8, 8 + dy), (ex, ey + dy), (hx, hy + dy))
-            _beads(near, hx, hy + dy + 2, swing=(1, 0, -1, -1, -1, 0, 1, 1)[i], n=3)
+            _beads(near, hx, hy + dy + 2, swing=(1, 0, -1, -1, -1, 0, 1, 1)[i], n=2)
             frames.append(figure(view, legs, (far, near), ph, up=(1, dy), head=(1, 0), cloth={"n": (9, 7), "amp": 1.2, "rise": 0.05},
                                  wisps={"n": (6, 5), "rise": 0.2}))
             continue
@@ -300,11 +303,11 @@ def run(view):
         beads, palm = (l, r) if view == "front" else (r, l)
         if view == "front":
             _limb(near, (5, 8 + dy), (4, 10 + dy), (4 if beads > 1 else 3, 12 + dy - beads))
-            _beads(near, 4 if beads > 1 else 3, 14 + dy - beads, swing=(0, 1, 1, 0, 0, -1, -1, 0)[i], n=3)
+            _beads(near, 4 if beads > 1 else 3, 14 + dy - beads, swing=(0, 1, 1, 0, 0, -1, -1, 0)[i])
             _limb(near, (13, 8 + dy), (14, 10 + dy), (14 if palm < 2 else 13, 12 + dy - palm), sleeve=True)
         else:
             _limb(near, (13, 8 + dy), (14, 10 + dy), (15, 12 + dy - beads))
-            _beads(near, 16, 14 + dy - beads, swing=(0, 1, 1, 0, 0, -1, -1, 0)[i], n=3)
+            _beads(near, 16, 14 + dy - beads, swing=(0, 1, 1, 0, 0, -1, -1, 0)[i])
             _limb(near, (5, 8 + dy), (4, 10 + dy), (4, 12 + dy - palm), sleeve=True)
         frames.append(figure(view, _front_legs((r, l)), (far, near), ph, up=(0, dy), cloth={"rise": 0.35 * s, "amp": 1.1},
                              wisps={"rise": 0.5 * s}, end=2))
@@ -356,7 +359,7 @@ def parry(view):
             _limb(far, (10 + x, 8 + y), elbow, hand, sleeve=True, palm=((1, -2), (1, -1), (0, 0), (1, 0), (0, 1), (1, 1)) if i in (1, 2) else ((0, -1), (0, 0), (0, 1)))
             elbow, hand = (((8, 11), (10, 11)), ((5, 10), (4, 12)), ((5, 10), (3, 12)), ((7, 11), (6, 13)))[i]
             _limb(near, (7 + x, 8 + y), elbow, hand)
-            _beads(near, hand[0], hand[1] + 2, swing=(0, -1, 0, 1)[i], n=3)
+            _beads(near, hand[0], hand[1] + 2, swing=(0, -1, 0, 1)[i])
             a = figure(view, legs, (far, near), ph, up=up, head=((0, 0), (1, 0), (1, 0), (0, 0))[i], cloth=cloth, wisps={"rise": cloth["rise"]}, glow=flare)
             if i == 1:
                 _arc(a, 13, 9, 6.2, 0.62, "bone")
@@ -367,7 +370,7 @@ def parry(view):
             legs = _front_legs()
             _limb(near, (5, 8 + y), (4, 10 + y), ((3, 12), (2, 10), (2, 10), (3, 11))[i])
             hx, hy = ((3, 14), (2, 12), (2, 12), (3, 13))[i]
-            _beads(near, hx, hy, swing=(0, -1, 0, 1)[i], n=3)
+            _beads(near, hx, hy, swing=(0, -1, 0, 1)[i])
             if i == 0:
                 _limb(near, (13, 8), (15, 10), (13, 10), sleeve=True, palm=((0, 0), (1, 0), (0, -1), (1, -1)))
             elif i == 3:
@@ -383,7 +386,7 @@ def parry(view):
             legs = _front_legs()
             _limb(near, (13, 8 + y), (14, 10 + y), ((15, 12), (16, 11), (16, 11), (15, 12))[i])
             hx, hy = ((16, 14), (17, 13), (17, 13), (16, 14))[i]
-            _beads(near, hx, hy, swing=(0, 1, 0, -1)[i], n=3)
+            _beads(near, hx, hy, swing=(0, 1, 0, -1)[i])
             elbow, hand = (((3, 10), (4, 8)), ((2, 8), (3, 5)), ((2, 8), (3, 5)), ((2, 9), (3, 7)))[i]
             _limb(near, (5, 8 + y), elbow, hand, sleeve=True, palm=((0, 0), (1, 0), (-1, -1), (0, -1), (1, -1), (-1, -2), (1, -2)) if i in (1, 2) else None)
             a = figure(view, legs, (far, near), ph, up=(0, y), cloth=cloth, wisps={"rise": cloth["rise"]}, glow=flare)
@@ -436,15 +439,18 @@ def dash(view):
             legs = _front_legs(((0, 2), (2, 1), (0, 0))[i])
             y = (1, 2, 1)[i]
             if view == "front":
-                _limb(near, (5, 8 + y), (3, 9 + y), (2, 7 + y))
-                _limb(near, (13, 8 + y), (15, 9 + y), (15, 7 + y), sleeve=True)
+                hand = (7, 7, 11)[i] + y  # flung up behind him, then down
+                _limb(near, (5, 8 + y), (3, 9 + y), (2, hand))
+                _beads(near, 2, hand + 2, swing=(0, 0, 1)[i])
+                _limb(near, (13, 8 + y), (15, 9 + y), (15, hand), sleeve=True)
             else:
                 _limb(near, (13, 8 + y), (15, 10 + y), (15, 12 + y))
+                _beads(near, 16, 14 + y, swing=(0, 1, 0)[i], n=2 if i == 1 else 3)
                 _limb(near, (5, 8 + y), (3, 10 + y), (3, 12 + y), sleeve=True)
             a = figure(view, legs, (far, near), ph, up=(0, y), cloth={"amp": 0.8, "rise": (0.7, 0.9, 0.3)[i] * s}, wisps=False, end=2)
             if i == 1:
                 behind = np.arange(H) if s > 0 else H - 1 - np.arange(H)
-                a = _ghost(_faded(a, 0.6 + behind[:, None] / 18), a, 0, -4 * s, 0.7)
+                a = _ghost(_faded(a, 0.6 + behind[:, None] / 18), a, 0, -3 * s, 0.7)
         if i == 2:
             _air(a, {"stone": PUFF})
         frames.append(a)
@@ -536,7 +542,7 @@ def death():
     fade = [0.45 if y < 12 else 0.7 if y < 15 else 1.0 for y in range(H)]
     frames.append(seated((1, 7), ("stone", "stone"), keep=fade, mist=((4, 4, 13, 1.5), (9, 1, 7, 0.0), (15, 5, 13, 3.0))))
 
-    for i, mist in enumerate((((6, 3, 12, 2.4), (11, 0, 11, 0.8), (15, 3, 10, 4.0)), ((8, 0, 7, 3.4), (13, 1, 5, 1.6)))):
+    for i, mist in enumerate((((6, 3, 12, 2.4), (11, 0, 11, 0.8), (15, 3, 10, 4.0)), ((9, 5, 14, 3.4),))):
         a = _part(HEAPS[i])
         y = 13 if i == 0 else 15
         for x, t in enumerate("SBBBM"):  # the blindfold on the empty robe, its ends down to the ground

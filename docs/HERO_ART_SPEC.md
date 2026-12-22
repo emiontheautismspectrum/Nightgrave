@@ -117,7 +117,8 @@ the bottom of the box. Heights on the screen, in game px:
    had before the table" and "with the atlas of today", and the size of `fx_ghost_knight` in `spec.py` (the afterimage of the
    dark effects is cut from his dash frame).
 6. Not covered by the table: the chain coils of the dark Toller (`chain_wrap_*`, 16x16, 4 px above the sim position). The Mage
-   and the Monk borrow the Knight's afterimage, the Monk also the plain dash trail, until they get their own.
+   and the Monk borrow the Knight's afterimage, the Monk also the Knight's gray cloak trail (`knight_cloak_trail`: look at
+   `?skin=monk` when it is redrawn), until they get their own.
 
 ## When a pose is shown
 

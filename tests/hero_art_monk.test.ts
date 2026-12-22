@@ -23,6 +23,7 @@ const EXPECTED: Record<string, [number, number, number]> = {
   monk_death: [20, 20, 8],
 };
 const BONE = 'd9d2c0';
+const STONE = '3a4558';
 const OUTLINE = '0b0d12';
 const LIGHT = new Set(['ffd86b', 'ffb347', 'ff7a2f']);
 
@@ -63,14 +64,40 @@ describe('the frames of the Monk', () => {
       }
   });
 
-  it('he stands on the feet line in every frame of idle and parry, with one foot at least when he runs or dashes, and to the end of his death', () => {
-    for (const a of ['idle', 'parry'] as const)
-      for (const v of VIEWS)
-        for (let i = 0; i < POSES[a]; i++) expect(pixels(`monk_${a}${v}_${i}`)[19]!.filter((c) => c === OUTLINE).length, `${a}${v} ${i}`).toBeGreaterThanOrEqual(6);
-    // running, he leaves the ground for a moment: never for more than 1 px
-    for (const a of ['run', 'dash'] as const)
-      for (const v of VIEWS) for (let i = 0; i < POSES[a]; i++) expect(pixels(`monk_${a}${v}_${i}`).slice(18).some((r) => r.includes(OUTLINE)), `${a}${v} ${i}`).toBe(true);
+  it('he stands on the feet line in every frame of idle and parry and to the end of his death; running, he leaves it in frames 3 and 7 only', () => {
+    /** Is a sandal on the ground: its dark cloth colour on row 18 with the outline under it on row 19. */
+    const stands = (f: string[][]): boolean => f[18]!.some((c, x) => c !== '' && c !== OUTLINE && c !== BONE && x > 1 && x < 18 && f[19]![x] === OUTLINE);
+    for (const v of VIEWS) {
+      for (const a of ['idle', 'parry'] as const) for (let i = 0; i < POSES[a]; i++) {
+        expect(stands(pixels(`monk_${a}${v}_${i}`)), `${a}${v} ${i}`).toBe(true);
+        expect(pixels(`monk_${a}${v}_${i}`)[19]!.filter((c) => c === OUTLINE).length, `${a}${v} ${i}`).toBeGreaterThanOrEqual(6);
+      }
+      for (let i = 0; i < POSES.run; i++) {
+        const f = pixels(`monk_run${v}_${i}`);
+        expect(stands(f), `run${v} ${i}`).toBe(i !== 3 && i !== 7);
+        expect(f[18]!.some(Boolean), `run${v} ${i}: at most 1 px up`).toBe(true);
+      }
+    }
     for (let i = 0; i < 8; i++) expect(pixels(`monk_death_${i}`)[19]!.some(Boolean), `death ${i}`).toBe(true);
+  });
+
+  it('the beads hang from his RIGHT hand: the near one in the side view, left in the front view, right in the back view', () => {
+    // a string: bone, stone, bone under each other, dark on both sides (nothing else on him looks like that out there)
+    const strings = (f: string[][]): number[] => f.flatMap((r, y) => r.flatMap((c, x) => {
+      const dark = (yy: number): boolean => [x - 1, x + 1].every((xx) => !f[yy]?.[xx] || f[yy]![xx] === OUTLINE);
+      return c === BONE && f[y + 1]?.[x] === STONE && dark(y + 1) && (f[y + 2]?.[x] === BONE || f[y + 2]?.[x - 1] === BONE || f[y + 2]?.[x + 1] === BONE) ? [x] : [];
+    }));
+    for (let i = 0; i < POSES.idle; i++) {
+      expect(strings(pixels(`monk_idle_dn_${i}`)).some((x) => x <= 4), `front ${i}`).toBe(true);
+      expect(strings(pixels(`monk_idle_up_${i}`)).some((x) => x >= 15), `back ${i}`).toBe(true);
+      const side = pixels(`monk_idle_${i}`);
+      expect([14, 15].some((y) => side[y]![5] === BONE && side[y + 1]![5] === STONE && side[y + 2]![5] === BONE), `side ${i}`).toBe(true);
+    }
+    // (frame 1 of the dash is half mist)
+    for (const i of [0, 2]) {
+      expect(strings(pixels(`monk_dash_dn_${i}`)).some((x) => x <= 4), `dash front ${i}`).toBe(true);
+      expect(strings(pixels(`monk_dash_up_${i}`)).some((x) => x >= 15), `dash back ${i}`).toBe(true);
+    }
   });
 
   it('the body does not make room for the cloth: head and hips stay near the middle of the frame', () => {
@@ -119,7 +146,7 @@ describe('the frames of the Monk', () => {
 
 describe('the wiring', () => {
   it('the skin is available with views of his own, and stays a skin: no hero', () => {
-    expect(HERO_VIEWS.monk).toMatchObject({ available: true, size: [20, 20], facings: 'dir3' });
+    expect(HERO_VIEWS.monk).toMatchObject({ available: true, size: [20, 20], facings: 'dir3', dashTrail: 'knight_cloak_trail' }); // (gray: the plain trail is a flame)
     expect(HERO_IDS).toEqual(['knight', 'wisp']);
     const has = (k: string): boolean => k in SPRITES;
     expect(poseKeys('monk', has).parry).toEqual({ side: 'monk_parry', down: 'monk_parry_dn', up: 'monk_parry_up' });
