@@ -224,8 +224,8 @@ export class FxView {
     else this.sparks(x, y, full ? 22 : 8, FX_COL.moon, FX_COL.stone, 2.4);
     if (!full) return;
     const [a, b] = fell ? [FX_COL.gold, FX_COL.amber] : [FX_COL.moon, FX_COL.stone];
-    this.ring(x, y, 14, 96, 44, a);
-    this.ring(x, y, 14, 74, 44, b, 2, 9);
+    this.ring(x, y, 14, 96, 44, a, 2); // (always dotted: a closed ring is the Toller's attack)
+    this.ring(x, y, 14, 74, 44, b, 3, 9);
   }
 
   // ---------------------------------------------------------------- the new bosses' moves

@@ -419,6 +419,8 @@ production build the code is dead (`tests/prodbundle.test.ts`).
 - `?boss=thorn|toller|eye|lich`: the FIRST boss of the run (an unrecorded option, like `?wave=`; ignored for a disabled
   boss);
 - with `?wave=3` the first boss comes at once, `&play=1` skips the title;
+- `?fx=2`: the dark effects FX_V2 (render-only: `src/render/fxV2.ts`, docs/ASSETS_SPEC.md "Effects v2"); works alone or
+  with the others and changes nothing in the Sim. Cut-over = `FX_V2 = true` in that file.
 - `?attack=<pattern>`: EVERY attack of the first boss is that one (another unrecorded option, `forceAttack`). The name
   alone picks the boss: eye `ring beam spawns`; lich `fan wraiths triple soulfire grasp`; thorn `hedge bloom lash
   spores`; toller `toll pendulum knell peal echo chains`. `&chain=iron|break` fixes the variant of the chains. A pair
@@ -431,7 +433,7 @@ it) or while the dash would not be back in time; no ring and no second chain whi
 tolls); an iron chain with the dash on cooldown is a toll (do not waste the dash); no pendulum over a toll, one knell at a time, one hedge at a time. A forced peal, echo or
 chain also waits for a clear field as always.
 
-Examples: `http://localhost:5173/?flags=bosses&boss=thorn&wave=3`, `http://localhost:5173/?flags=toller&boss=toller&wave=3&play=1`,
+Examples: `http://localhost:5173/?fx=2`, `http://localhost:5173/?flags=bosses&boss=thorn&wave=3`, `http://localhost:5173/?flags=toller&boss=toller&wave=3&play=1`,
 `http://localhost:5173/?flags=bosses,knot,briar&wave=3`, the whole of U3b:
 `http://localhost:5173/?flags=bosses,bossOrder,bossMotion,bossMoves&play=1` (with `&boss=toller&wave=3` for the
 Toller at once).
