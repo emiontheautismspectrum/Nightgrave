@@ -7,7 +7,6 @@
  * sprites are created once, particles live in typed arrays, one Graphics object draws the small pixels.
  */
 import type Phaser from 'phaser';
-import { RUNES } from '../data/arena';
 import { isDashing } from '../sim/sim';
 import type { SimParams } from '../sim/params';
 import type { SimEvent, SimState } from '../sim/state';
@@ -150,7 +149,6 @@ export class FxView {
     const h = st.hero;
     switch (e.type) {
       case 'parry_hit':
-        this.answer(st, e.x, e.y);
         if (m.parry !== 'off') this.parry(h.x, h.y - 2, e.x, e.y, e.perfect, m.parry === 'full');
         break;
       case 'parry_start':
@@ -534,23 +532,6 @@ export class FxView {
   private ring(x: number, y: number, r0: number, r1: number, ticks: number, col: number, step = 1, delay = 0, top = false): void {
     const r = this.rings.find((q) => q.at < 0 || this.now - q.at >= q.ticks);
     if (r) Object.assign(r, { at: this.now + delay, ticks, x, y, r0, r1, col, step, top });
-  }
-
-  /** The nearest resting rune stone answers a parry: a warm ring spreads from it (never one that is a telegraph). */
-  private answer(st: SimState, x: number, y: number): void {
-    const m = this.modes.rune;
-    if (m === 'off') return;
-    let best = -1;
-    let d: number = FX.runeReach;
-    RUNES.forEach((r, i) => {
-      const q = Math.hypot(r.x - x, r.y - y);
-      if (q < d && !st.telegraphs.some((t) => t.rune === i)) [best, d] = [i, q];
-    });
-    if (best < 0) return;
-    const r = RUNES[best]!;
-    if (m === 'quiet') return this.ring(r.x, r.y, 8, 8, 26, FX_COL.dry, 2);
-    this.ring(r.x, r.y, 7, 13, 26, FX_COL.amber, 3);
-    this.ring(r.x, r.y, 7, 9, 34, FX_COL.dry, 2);
   }
 
   // ---------------------------------------------------------------- drawing

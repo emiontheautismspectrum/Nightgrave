@@ -267,6 +267,8 @@ atlas so that no older frame moves (`ATLAS_FILL`), at most 6% of 512 x 1024 (the
 - Colours: red means "unparryable" and nothing else: the only red of the layer is the glow under a blade (no tint, no red ring,
   crack or particle, no ember orange). Violet only in the glow of a violet threat, a violet boss move and the PARRY-BREAK chain while it exists
   (its burst is gold and bone); teal only for Slow Time; the exact table per sprite is `FX_COLORS` in `tools/validate_palette.py`.
+- The rune stones belong to the rune bursts: no effect draws a ring, a dotted shape or a glow on one (a circle there reads as
+  a telegraph). Rings of the layer are centred on the hero, the pickup or the boss.
 - A glow leaves the first pixels round the silhouette free, never overlaps another glow or a lamp's pool, and yields to a
   threat beside the pickup: overlapping glows cost contrast (found by the pixel audit).
 - Order: everything lies below the ground telegraphs (depth < 3). Only the pickup, its cues, the peal frame and the cut

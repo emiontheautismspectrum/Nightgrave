@@ -2,6 +2,7 @@
 // rune, the Wisp's dash as in production, smaller combat effects. The real GameScene runs on tests/fake_phaser.ts.
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import atlas from '../assets/atlas/nightgrave.json';
+import { RUNES } from '../src/data/arena';
 import { withFeatures } from '../src/data/features';
 import type { HeroId } from '../src/data/heroes';
 import { dailySeed } from '../src/daily';
@@ -137,4 +138,47 @@ describe('1. no red on boss waves', () => {
       expect(fought).toBeGreaterThan(30);
       expect([...red]).toEqual([]);
     }, 30000);
+});
+
+describe('3. a rune stone never answers a parry', () => {
+  /** How far from a rune a parry used to be answered. */
+  const REACH = 58;
+  type Ring = { at: number; x: number; y: number };
+
+  /** Play a run; at every parry, what the layer spawns: rings (anywhere but round the hero) and pixels round the runes. */
+  async function parries(hero: HeroId, telegraph: 'none' | 'nearest', settings: Record<string, unknown> = {}): Promise<{ near: number; stray: string[] }> {
+    const run = await startScene({ seed: dailySeed('2026-11-02'), hero, settings, preview: { features: withFeatures(), fx: true } });
+    const fx = (run.scene as unknown as { fx2: { rings: Ring[]; onEvent(e: SimEvent, st: SimState): void } }).fx2;
+    const out = { near: 0, stray: [] as string[] };
+    const before = new Set<string>();
+    const key = (r: Ring): string => `${r.at} ${r.x} ${r.y}`;
+    const onEvent = fx.onEvent.bind(fx);
+    fx.onEvent = (e, st) => {
+      if (e.type !== 'parry_hit') return onEvent(e, st);
+      const d = RUNES.map((r, i) => [Math.hypot(r.x - e.x, r.y - e.y), i] as const).sort((a, b) => a[0] - b[0]);
+      const [dist, rune] = d[0]!;
+      if (dist < REACH) out.near++;
+      const real = st.telegraphs;
+      const tele = { ...real[0], id: 99000, rune, x: RUNES[rune]!.x, y: RUNES[rune]!.y } as SimState['telegraphs'][number];
+      st.telegraphs = telegraph === 'nearest' ? [...real, tele] : [];
+      before.clear();
+      for (const r of fx.rings) before.add(key(r));
+      onEvent(e, st);
+      st.telegraphs = real;
+      // (the one ring a parry may have is the shockwave: its centre is the hero, wherever he stands)
+      for (const r of fx.rings)
+        if (!before.has(key(r)) && !(r.x === st.hero.x && r.y === st.hero.y - 2) && RUNES.some((q) => Math.hypot(q.x - r.x, q.y - r.y) <= REACH)) out.stray.push(`tick ${st.tick}: a ring at ${r.x},${r.y}`);
+    };
+    for (let i = 0; i < 1500 && run.scene.sim.state.alive; i++) run.tick();
+    return out;
+  }
+
+  for (const hero of ['knight', 'wisp'] as const)
+    for (const telegraph of ['none', 'nearest'] as const)
+      for (const [name, settings] of [['no control', {}], ['reduced flashes', { reducedFlashes: true }], ['effects low', { effects: 'low' }]] as const)
+        it(`${hero}, ${telegraph === 'none' ? 'the rune is at rest' : 'the nearest rune is a live telegraph'}, ${name}: no ring near any rune`, async () => {
+          const r = await parries(hero, telegraph, settings);
+          expect(r.near).toBeGreaterThan(5);
+          expect(r.stray).toEqual([]);
+        });
 });

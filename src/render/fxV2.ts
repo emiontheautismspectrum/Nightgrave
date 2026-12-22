@@ -21,7 +21,9 @@ export const FX_BUILD = FX_V2 || import.meta.env.DEV || import.meta.env.VITE_SMO
  *    bright effect pixel is drawn within KEEP_OUT px of a threat's sprite;
  * 3. the glow of a threat is the dark shade of its own colour (violet_dark / blood_dark);
  * 4. red means "unparryable": no effect is red (nor crimson, blood or ember red) but the glow under a blade. FX_COL has no
- *    red at all (tests/fx_v2_polish.test.ts scans the boss fights).
+ *    red at all (tests/fx_v2_polish.test.ts scans the boss fights);
+ * 5. the ground runes belong to the rune bursts: no effect draws a ring, a dotted shape or a glow on a rune stone (a
+ *    circle there would read as a telegraph).
  */
 import type { SimParams } from '../sim/params';
 import type { Projectile, SimState } from '../sim/state';
@@ -49,8 +51,6 @@ export const FX_RULES = {
   fog: { low: 'off', flashes: 'quiet', motion: 'quiet' },
   /** Cracks and bone dust (still pictures; the quiet form is the same picture). */
   ground: { low: 'off', flashes: 'quiet', motion: 'quiet' },
-  /** The rune stone that answers a nearby parry. Quiet: a steady ring, no spread. */
-  rune: { low: 'off', flashes: 'off', motion: 'quiet' },
   /** The pickup drawn above props with its glow. Quiet: a steady glow (never off: it is what makes it findable). */
   pickup: { low: 'quiet', flashes: 'quiet', motion: 'quiet' },
   /** The pickup's appear cue and take burst. Quiet: a few motes, no ring. */
@@ -122,8 +122,6 @@ export const FX = {
   /** A lethal projectile that passed with less than this gap (px) between the edges is a near miss. */
   nearMissPx: 7,
   fog: { alpha: 0.5, laneClear: 26, laneFull: 56 },
-  /** A rune stone within this distance of the parry answers it. */
-  runeReach: 58,
 } as const;
 
 // ------------------------------------------------------------------ dice

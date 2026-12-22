@@ -34,18 +34,12 @@ async function measure(control: Control): Promise<Seen> {
   for (const [r, end] of runs) {
     const run = await startScene(r);
     // the layer's own calls, counted per event
-    type Fx = { onEvent(e: SimEvent, st: unknown): void; ring(...a: unknown[]): void; answer(...a: unknown[]): void; parts: { add(...a: unknown[]): boolean }; stats(): { motes: number; parts: number; rings: number } };
+    type Fx = { onEvent(e: SimEvent, st: unknown): void; ring(...a: unknown[]): void; parts: { add(...a: unknown[]): boolean }; stats(): { motes: number; parts: number; rings: number } };
     const fx = (run.scene as unknown as { fx2: Fx }).fx2;
     const count = { n: 0, rings: 0 };
-    const [onEvent, ring, answer, add] = [fx.onEvent.bind(fx), fx.ring.bind(fx), fx.answer.bind(fx), fx.parts.add.bind(fx.parts)];
+    const [onEvent, ring, add] = [fx.onEvent.bind(fx), fx.ring.bind(fx), fx.parts.add.bind(fx.parts)];
     fx.ring = (...a) => (count.rings++, ring(...a));
     fx.parts.add = (...a) => (count.n++, add(...a));
-    fx.answer = (...a) => {
-      const before = count.rings;
-      answer(...a);
-      if (count.rings > before) note('rune', count.rings - before);
-      count.rings = before;
-    };
     fx.onEvent = (e, st) => {
       Object.assign(count, { n: 0, rings: 0 });
       onEvent(e, st);
