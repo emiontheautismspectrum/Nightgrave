@@ -20,7 +20,8 @@ const FRAMES = atlas.frames as Record<string, { frame: { x: number; y: number; w
 const POSES = { idle: 6, run: 8, parry: 4, dash: 3 } as const;
 const VIEWS = ['', '_dn', '_up'] as const;
 const BODY: Record<string, number> = { ...Object.fromEntries(VIEWS.flatMap((v) => Object.entries(POSES).map(([a, n]) => [`knight_${a}${v}`, n]))), knight_death: 8 };
-const [BONE, BG0] = ['d9d2c0', '0b0d12'];
+const [BONE, MOON, BG0] = ['d9d2c0', '7f93b8', '0b0d12'];
+const PLATE = new Set([BONE, MOON, '3a4558']);
 const WARM = new Set(['ffd86b', 'ffb347', 'ff7a2f']);
 
 const sheet = decode('assets/atlas/nightgrave.png');
@@ -67,7 +68,7 @@ describe('the frames of the Knight', () => {
       }
   });
 
-  it('he stands on the feet line in every frame: a boot (bone) on row 22, only its outline under it', () => {
+  it('he stands on the feet line in every frame: a boot on row 22, only its outline under it', () => {
     for (const [n, frames] of Object.entries(BODY))
       for (let i = 0; i < frames; i++) {
         const f = pixels(`${n}_${i}`);
@@ -75,7 +76,7 @@ describe('the frames of the Knight', () => {
         expect(last.length, `${n} ${i}`).toBeGreaterThanOrEqual(4);
         if (n === 'knight_death') continue; // (its first frame has the amber outline of a hit)
         expect(new Set(last), `${n} ${i}`).toEqual(new Set([BG0]));
-        expect(f[22]!.filter(Boolean).length, `${n} ${i}`).toBeGreaterThanOrEqual(4);
+        expect(f[22]!.filter((c) => PLATE.has(c)).length, `${n} ${i}`).toBeGreaterThanOrEqual(3);
       }
   });
 
@@ -91,7 +92,7 @@ describe('the frames of the Knight', () => {
       for (const v of ['_dn', '_up'])
         for (let i = 0; i < POSES[a]; i++) {
           const rows = pixels(`knight_${a}${v}_${i}`).slice(9, 12);
-          const plate = rows.flatMap((r) => r.flatMap((c, x) => (c === BONE || c === '7f93b8' || c === '3a4558' ? [x] : [])));
+          const plate = rows.flatMap((r) => r.flatMap((c, x) => (PLATE.has(c) ? [x] : [])));
           expect(Math.abs((Math.min(...plate) + Math.max(...plate)) / 2 - 11.5), `${a}${v} ${i}`).toBeLessThanOrEqual(1);
         }
   });
@@ -113,11 +114,54 @@ describe('the frames of the Knight', () => {
       }
   });
 
-  it('the visor glows in every living frame of the side and the front, never from behind', () => {
-    // the slit: a run of 3 or 4 amber / gold pixels inside the helm, with plate above and below it
-    const slit = (f: string[][]): boolean => f.some((r, y) => y >= 5 && y <= 14 && r.some((_, x) => [0, 1, 2].every((k) => WARM.has(r[x + k] ?? '')) && [0, 1, 2].every((k) => [BONE, '7f93b8', '3a4558'].includes(f[y - 1]![x + k] ?? ''))));
-    for (const [a, frames] of Object.entries(POSES))
-      for (let i = 0; i < frames; i++) for (const v of ['', '_dn']) expect(slit(pixels(`knight_${a}${v}_${i}`)), `${a}${v} ${i}`).toBe(true);
+  /** Where the visor slit starts: 3 amber / gold pixels in a row with the plate of the helm above and below; null = no slit. */
+  const slit = (f: string[][]): [number, number] | null => {
+    for (let y = 5; y <= 14; y++)
+      for (let x = 0; x < 22; x++)
+        if ([0, 1, 2].every((k) => WARM.has(f[y]![x + k]!)) && [0, 1, 2].every((k) => PLATE.has(f[y - 1]![x + k]!)) && [0, 1, 2].some((k) => PLATE.has(f[y + 1]![x + k]!))) return [x, y];
+    return null;
+  };
+  const living = (view: string): [string, string[][]][] =>
+    Object.entries(POSES).flatMap(([a, n]) => Array.from({ length: n }, (_, i): [string, string[][]] => [`knight_${a}${view}_${i}`, pixels(`knight_${a}${view}_${i}`)]));
+
+  it('the visor glows in every living frame of the side (he faces right) and the front (on the middle), never from behind', () => {
+    for (const [n, f] of living('')) expect([13, 14, 15, 16, 17], n).toContain(slit(f)?.[0]);
+    for (const [n, f] of living('_dn')) expect([10, 11], n).toContain(slit(f)?.[0]);
+    for (const [n, f] of living('_up')) expect(slit(f), n).toBeNull();
+  });
+
+  it('the helm does not jump: in a loop the slit moves at most 1 px from frame to frame', () => {
+    for (const a of ['idle', 'run'] as const)
+      for (const v of ['', '_dn'])
+        for (let i = 0; i < POSES[a]; i++) {
+          const [p, q] = [slit(pixels(`knight_${a}${v}_${i}`))!, slit(pixels(`knight_${a}${v}_${(i + 1) % POSES[a]}`))!];
+          expect(Math.max(Math.abs(p[0] - q[0]), Math.abs(p[1] - q[1])), `${a}${v} ${i}`).toBeLessThanOrEqual(1);
+        }
+  });
+
+  it('the sword hangs at the left edge of every front view and at the right edge of every back view', () => {
+    // the blade: bone, and its shaded side (moon) to the right of it
+    const blade = (f: string[][], x: number): number => f.slice(14, 23).filter((r) => r[x] === BONE && r[x + 1] === MOON).length;
+    for (const [n, f] of living('_dn')) expect(Math.max(blade(f, 1), blade(f, 2), blade(f, 3)), n).toBeGreaterThanOrEqual(2);
+    for (const [n, f] of living('_up')) expect(blade(f, 19), n).toBeGreaterThanOrEqual(3);
+  });
+
+  it('side view: the gold rim of the far shield never blinks out; a parry holds the whole shield out from its first frame', () => {
+    const rim = (f: string[][]): number => f.slice(6, 17).filter((r) => r.slice(17).some((c) => WARM.has(c))).length;
+    for (const a of ['idle', 'run'] as const)
+      for (let i = 0; i < POSES[a]; i++) expect(rim(pixels(`knight_${a}_${i}`)), `${a} ${i}`).toBeGreaterThanOrEqual(4);
+    // the pulse starts with the press: the first two frames are shown while it is active
+    for (const i of [0, 1, 2]) expect(rim(pixels(`knight_parry_${i}`)), `parry ${i}`).toBeGreaterThanOrEqual(9);
+    const warm = (f: string[][], x0: number, x1: number, y0: number, y1: number): number => f.slice(y0, y1).flatMap((r) => r.slice(x0, x1)).filter((c) => WARM.has(c)).length;
+    for (const i of [0, 1, 2]) {
+      expect(warm(pixels(`knight_parry_dn_${i}`), 8, 16, 8, 20), `front ${i}: before his chest`).toBeGreaterThanOrEqual(20);
+      expect(warm(pixels(`knight_parry_up_${i}`), 0, 9, 0, 9), `back ${i}: over his left shoulder`).toBeGreaterThanOrEqual(12);
+    }
+  });
+
+  it('nothing is cut off at the sides: only an outline or the light of a parry is on the first and the last column', () => {
+    for (const v of VIEWS)
+      for (const [n, f] of living(v)) if (!n.includes('parry')) expect(f.flatMap((r) => [r[0]!, r[23]!]).filter((c) => c && c !== BG0), n).toEqual([]);
   });
 });
 

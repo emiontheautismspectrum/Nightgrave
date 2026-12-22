@@ -112,7 +112,8 @@ the bottom of the box. Heights on the screen, in game px:
    yet also needs `size`, `pipsY`, `labelY`, `chevronY` ("Placement") and `menuScale` ("In the hero menu").
 4. Frame rates come by rule (`heroRate`): `_dn` / `_up` play at the rate of the side animation. A skin without rows of its own
    in `ANIM` (`src/render/assets.ts`) uses the defaults of `heroViews.ts`; add side rows there only to change the rate.
-5. `npm run assets`, then `npm test`. `tests/fixtures/atlas_frames.json` (every frame of before stage H0) and
+5. `npm run assets`, then `npm test`. `tests/fixtures/atlas_frames.json` (every frame of before stage H0,
+   the Knight's since his new art) and
    `tests/fixtures/look_production.json` protect the production look: they change only in a stage that is meant to replace
    the art of a hero of the game (`RECORD_LOOK=1`; last: the 24x24 Knight). `fx_ghost_knight`, the afterimage of the dark
    effects, is cut from the Knight's dash frame and has its size.

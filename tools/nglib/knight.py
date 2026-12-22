@@ -2,7 +2,7 @@
 16 x 16 sprite of the first release.
 
 The heaviest hero, a wall of armour: huge round pauldrons wider than the great helm, a glowing amber visor slit, a tall
-amber plume, a torn dark cloak, a broadsword in the RIGHT hand and a kite shield with a gold crown-and-tree crest on the
+amber plume, a torn dark cloak, a broadsword in the RIGHT hand and a kite shield with a gold tree crest on the
 LEFT arm. In the side view the left arm is the far one (only the shield's gold edge shows behind the body), in the front
 view the shield is at the right edge and the sword at the left, in the back view the other way round.
 
@@ -14,6 +14,8 @@ Palette: plate bone / moon / stone (three tones), trim gold / amber, its shaded 
 stone / stone_dark / fog. Moon and dry share the 10% accent budget; the warm colours stay under 0.22 (validate_palette.py).
 """
 import math
+
+import numpy as np
 
 from . import canvas as C
 from . import layers as L
@@ -109,7 +111,7 @@ TORSO = {
                      ".BBBBSS.",
                      ".DDDDDD.",
                      "BBBDDBSS"]),
-    "back": (8, 9, ["BBBBBBMS",
+    "back": (8, 9, [".BBBBMS.",
                     "DDDDDDDD",
                     "DDDDDDDD"]),
 }
@@ -143,7 +145,8 @@ SHIELD = [".GGGGGA.",
           ".GBBBSW.",
           "..GBSW..",
           "...AW..."]
-SHIELD_EDGE = (15, 9, ["GG..", "SSG.", "SDSG", "SDSG", "SDSG", "SDSA", "SDSA", "SSA.", "SA..", "A..."])  # seen past his chest
+SHIELD_EDGE = (15, 9, ["GG..", "SSG.", "SDSG", "SDSG", "SDSG", "SDSG", "SDSG", "SSA.", "SA..", "A..."])  # seen past his chest;
+# its outer rim is all gold: amber out there is the colour of the dash chevron, which the Knight does not have
 SHIELD_IN = ["..GGGG", ".GSSSS", "GSDDDD", "GSDDDD", "GSDDDD", "GSDDDD", ".GSDDD", ".ASDDD", "..ASDD", "...AAA"]  # from behind
 SHIELD_TURNED = [".GGA.",
                  "GBBMA",
@@ -155,16 +158,14 @@ SHIELD_TURNED = [".GGA.",
                  ".GBSW",
                  ".GBW.",
                  "..AW."]  # raised in the side view
-SHIELD_BACK = [".GGGGGA.",
-               "GSDDDDSA",
-               "GDDDDDDA",
-               "GDWWWWDA",
-               "GDDDDDDA",
-               "GDWWWWDA",
+SHIELD_BACK = ["..GGGG..",
+               ".GSSSDG.",
+               "GSDDDDDA",
+               "GSDDDDDA",
                ".GDDDDA.",
-               ".ADDDDA.",
-               "..ADDA..",
-               "...AA..."]  # raised in the back view: its inside with the straps
+               ".GDDDDA.",
+               "..GDDA..",
+               "...AA..."]  # raised in the back view: its inside
 CLOAK = {
     "side": (3, 9, [".....SDD",
                     "....SDDD",
@@ -199,7 +200,7 @@ CLOAK = {
                      "SDFD.DSDDFDF",
                      ".D.D..D.D.D."]),
 }
-CLOAK_RUN = (0, 9, ["......SDDDD",
+CLOAK_RUN = (1, 9, ["......SDDDD",
                     "....SSDDDDD",
                     "...SDDDDFDD",
                     "..SDDDFFDDD",
@@ -409,10 +410,13 @@ def run(view):
         if view == "side":
             legs = tuple((h, int(round(8 + f)), int(round(u))) for h, (f, u) in zip((9, 10), steps))
             swing = int(round(math.sin(ph + 0.8)))
-            a = _side(by=by, lean=1, head=(0, nod), near=(0, (0, 0, 1, 0)[i % 4]), legs=legs, arm=(-swing, 0), edge=(swing, 0),
+            a = _side(by=by, lean=1, head=(0, nod), near=(0, (0, 0, 1, 0)[i % 4]), legs=legs, arm=(-max(0, swing), min(0, swing)),
+                      edge=(max(0, swing), min(0, swing)),  # (never drawn back behind his chest: it is all that shows of the shield)
                       plume={"table": PLUME_RUN, "phase": 2 * ph, "amp": 1.3}, cloak={"table": CLOAK_RUN, "phase": 2 * ph, "amp": 1.0, "fly": 1.6})
         else:
-            legs = tuple((x, int(round(u))) for x, (_f, u) in zip((7, 13), steps))
+            # the foot that is farther from the viewer stands 1 px higher: left and right steps differ
+            far = -1 if view == "front" else 1
+            legs = tuple((x, max(int(round(u)), int(far * f > 2))) for x, (f, u) in zip((7, 13), steps))
             roll = (0, 1, 1, 0, 0, -1, -1, 0)[i]
             fig = _front if view == "front" else _back
             a = fig(by=by, head=(0, nod), left=(0, max(0, roll)), right=(0, max(0, -roll)), legs=legs, arm=(0, 0 if by else max(0, -roll)),
@@ -434,51 +438,52 @@ FLASH = {  # light round the raised shield: (at the hit, fading)
              {"amber": [(23, 5), (23, 9), (23, 14), (21, 3), (21, 19)], "bone": [(23, 11), (22, 4), (22, 17)]}),
     "front": ({"gold": [(6, 9), (17, 9), (6, 13), (17, 13), (7, 17), (16, 17), (8, 6), (15, 6)], "bone": [(6, 11), (17, 11), (6, 15), (17, 15), (5, 7), (18, 7), (11, 20), (12, 20)]},
               {"amber": [(5, 8), (18, 8), (5, 14), (18, 14), (8, 19), (15, 19)], "bone": [(5, 11), (18, 11), (11, 21), (12, 21)]}),
-    "back": ({"gold": [(3, 0), (5, 0), (8, 0), (1, 2), (1, 5), (0, 3)], "bone": [(4, 0), (6, 0), (7, 0), (1, 3), (1, 4), (0, 1), (10, 1)]},
-             {"amber": [(2, 0), (7, 0), (0, 5), (1, 1)], "bone": [(5, 0), (0, 3), (9, 0)]}),
+    "back": ({"gold": [(2, 0), (4, 0), (6, 0), (8, 0), (0, 1), (0, 6)], "bone": [(3, 0), (5, 0), (7, 0), (0, 3), (0, 4), (1, 8), (9, 1)]},
+             {"amber": [(2, 0), (7, 0), (0, 5)], "bone": [(4, 0), (0, 2), (9, 1)]}),
 }
 
 
 def _parry_side(k):
-    x, y = ((14, 11), (17, 6), (17, 7), (16, 9))[k]
-    a = _side(by=(1, 0, 1, 1)[k], lean=(-1, 1, 1, 0)[k], head=((0, 1), (0, 0), (0, 0), (0, 0))[k], near=((0, 0), (1, -1), (1, 0), (0, 0))[k],
-              legs=((8, 6, 0), (11, (13, 15, 15, 14)[k], 0)), arm=((-2, 0), (-3, 1), (-3, 0), (-1, 0))[k], shield=(24, 0), glint=(-1, 2, 1, -1)[k],
-              plume={"phase": (0.5, 3.5, 4.5, 5.5)[k], "amp": 1.6}, cloak={"phase": (3.5, 0.6, 1.4, 2.6)[k], "amp": 1.8, "fly": (0, 2, 1, 0)[k]})
-    if k in (1, 2):  # the far arm holds it out
+    x, y = ((17, 6), (18, 6), (17, 7), (16, 9))[k]
+    a = _side(by=(0, 0, 1, 1)[k], lean=(1, 1, 1, 0)[k], near=((1, -1), (1, 0), (1, 0), (0, 0))[k],
+              legs=((8, 6, 0), (11, (15, 15, 15, 14)[k], 0)), arm=((-3, 1), (-3, 0), (-3, 0), (-1, 0))[k], shield=(24, 0), glint=(2, 1, 0, -1)[k],
+              plume={"phase": (3.5, 4.5, 5.5, 6.5)[k], "amp": 1.6}, cloak={"phase": (0.6, 1.4, 2.6, 3.5)[k], "amp": 1.8, "fly": (2, 1, 0, 0)[k]})
+    if k < 3:  # the far arm holds it out
         _stamp(a, _part((15, y + 4, ["MS", "SD"])))
     s = _part((x, y, SHIELD_TURNED))
-    _stamp(a, _blaze(s, 3 - k) if k in (1, 2) else s)
+    _stamp(a, _blaze(s, 2 - k) if k < 2 else s)
     return a
 
 
 def _parry_front(k):
-    x, y = ((12, 12), (8, 8), (8, 9), (11, 10))[k]
-    a = _front(by=(1, 0, 1, 1)[k], head=(0, (1, -1, -1, 0)[k]), right=((-1, 0), (-2, 1), (-2, 0), (-1, 0))[k],
-               legs=(((7, 0), (13, 0)) if k in (0, 3) else ((6, 0), (14, 0))), arm=((0, 0), (-1, -1), (-1, 0), (0, 0))[k], shield=(24, 0), glint=(-1, 1, 2, -1)[k],
-               plume={"phase": (0.5, 3.5, 4.5, 5.5)[k], "amp": 1.6}, cloak={"phase": (3.5, 0.6, 1.4, 2.6)[k], "amp": 1.2, "fly": (0, 3, 2, 0)[k]})
+    x, y = ((8, 8), (8, 9), (8, 10), (11, 10))[k]
+    a = _front(by=(0, 0, 1, 1)[k], head=(0, (-1, -1, -1, 0)[k]), right=((-2, 1), (-2, 0), (-2, 0), (-1, 0))[k],
+               legs=(((7, 0), (13, 0)) if k == 3 else ((6, 0), (14, 0))), arm=((-1, -1), (-1, 0), (-1, 0), (0, 0))[k], shield=(24, 0), glint=(1, 2, 3, -1)[k],
+               plume={"phase": (3.5, 4.5, 5.5, 6.5)[k], "amp": 1.6}, cloak={"phase": (0.6, 1.4, 2.6, 3.5)[k], "amp": 1.2, "fly": (3, 2, 1, 0)[k]})
     s = _part((x, y, SHIELD))
-    _stamp(a, _blaze(s, 3 - k) if k in (1, 2) else s)
+    _stamp(a, _blaze(s, 2 - k) if k < 2 else s)
     return a
 
 
 def _parry_back(k):
-    x, y = ((1, 6), (2, 1), (2, 2), (1, 5))[k]
+    x, y = (1, (1, 1, 2, 5)[k])
     a = C.new(W, H)
     s = _part((x, y, SHIELD_BACK))
-    _stamp(a, C.recolor(s, {"amber": "gold"}) if k == 1 else s)
-    _stamp(a, _part(((3, y + 5, ["BBM", "BBM", "BBS"]))))  # the arm that holds it up
-    C.paste(a, _back(by=(1, 0, 1, 1)[k], head=((0, 0), (1, 0), (1, 0), (0, 0))[k], left=((0, 0), (1, -1), (1, -1), (0, 0))[k], right=((0, 0), (0, 1), (0, 0), (0, 0))[k],
-                     legs=(((7, 0), (13, 0)) if k in (0, 3) else ((6, 0), (14, 0))), shield=(24, 0), arm=((0, 0), (0, 1), (0, 0), (0, 0))[k],
-                     plume={"phase": (0.5, 3.5, 4.5, 5.5)[k], "amp": 1.6}, cloak={"phase": (3.5, 0.6, 1.4, 2.6)[k], "amp": 1.4, "fly": (0, 2, 1, 0)[k]}), 0, 0)
+    _stamp(a, C.recolor(s, {"amber": "gold"}) if k == 0 else s)
+    C.paste(a, _back(by=(0, 0, 1, 1)[k], head=((1, 0), (1, 0), (1, 0), (0, 0))[k], left=((0, 2), (0, 2), (0, 1), (0, 0))[k], right=((0, 1), (0, 0), (0, 0), (0, 0))[k],
+                     legs=(((7, 0), (13, 0)) if k == 3 else ((6, 0), (14, 0))), shield=(24, 0), arm=((0, 1), (0, 0), (0, 0), (0, 0))[k],
+                     plume={"phase": (3.5, 4.5, 5.5, 6.5)[k], "amp": 1.6}, cloak={"phase": (0.6, 1.4, 2.6, 3.5)[k], "amp": 1.4, "fly": (2, 1, 0, 0)[k]}), 0, 0)
+    C.paste(a, _part((x + 3, y + 3, ["BB", "BM", "BM", "MS", "MS"][:(5, 5, 4, 2)[k]])), 0, 0)  # the arm that holds it up
     return a
 
 
 def parry(view):
-    """The shield swings up towards the aim (1), stands there in a bone and gold flash (2, 3) and comes back (4)."""
+    """The shield is up towards the aim from the first tick (a parry has no wind-up: the pulse starts at once): the hit in a
+    bone and gold flash (1), the light fades (2), it stands there (3) and comes back (4)."""
     fig = {"side": _parry_side, "front": _parry_front, "back": _parry_back}[view]
     frames = [_finish(fig(k)) for k in range(4)]
-    for k in (1, 2):
-        _light(frames[k], FLASH[view][k - 1])
+    for k in (0, 1):
+        _light(frames[k], FLASH[view][k])
     return frames
 
 
@@ -613,15 +618,15 @@ def _dash_side(k):
     lean, by = ((1, 2), (3, 3), (1, 2))[k]
     _stamp(a, _part(CLOAK_DASH[k], (1, 2, 1)[k], by - 1))
     _stamp(a, _part(SHIELD_EDGE, lean, by - 1))
-    legs = (((8, 4, 1), (12, 13, 1)), ((9, 2, 0), (13, 17, 0)), ((8, 6, 0), (12, 15, 0)))[k]
+    legs = (((8, 4, 0), (12, 13, 1)), ((9, 2, 0), (13, 17, 0)), ((8, 6, 0), (12, 15, 0)))[k]
     _stamp(a, _leg_side(*legs[1], TONES["far"], top=15 + by))
     _stamp(a, _leg_side(*legs[0], TONES["near"], top=15 + by))
     _stamp(a, _part(TORSO["side"], lean, by))
     hx, hy = lean + (1, 1, 0)[k], by + (0, 0, 1)[k]
-    _stamp(a, _plume("side", dx=hx - 1, dy=hy - 1, table=PLUME_DASH if k < 2 else PLUME_RUN, phase=k * 2.0, amp=0.8))
+    _stamp(a, _plume("side", dx=hx - (k < 2), dy=hy - 1, table=PLUME_DASH if k < 2 else PLUME_RUN, phase=k * 2.0, amp=0.8))
     _stamp(a, _glint(_part(HELM["side"], hx, hy), "side", (0, 2, -1)[k], hx, hy))
     if k == 1:
-        _stamp(a, _part(THRUST, lean - 2, by))
+        _stamp(a, _part(THRUST, lean - 3, by))
         _stamp(a, _part(ARM_THRUST, lean - 1, by))
     else:
         _stamp(a, _part(SWORD["side"], lean, by - 1 + (0, 0, -1)[k]))
@@ -642,8 +647,8 @@ def _dash_front(k):
     _stamp(a, _part((TABARD[0], TABARD[1], TABARD[2][:(5, 3, 5)[k]]), 0, by))
     hy = by + (0, 1, 1)[k]
     _stamp(a, _plume("front", table=PLUME_UP[k], dy=(0, 2, 1)[k], amp=0))
-    _stamp(a, _part((2, 16, ["GGGGA", ".BM..", ".BM..", ".B..."]), (0, -2, 0)[k], (1, 2, 1)[k]))
-    _stamp(a, _part(ARM["l"], (0, -2, 0)[k], (1, 2, 1)[k]))
+    _stamp(a, _part((2, 16, ["GGGGA", ".BM..", ".BM..", ".B..."]), (0, -1, 0)[k], (1, 2, 1)[k]))
+    _stamp(a, _part(ARM["l"], (0, -1, 0)[k], (1, 2, 1)[k]))
     _stamp(a, _part(PAULDRON["l"], (0, -1, 0)[k], by))
     _stamp(a, _part(PAULDRON["r"], (0, 1, 0)[k], by))
     _stamp(a, _glint(_part(HELM["front"], 0, hy), "front", (0, 2, -1)[k], 0, hy))
@@ -655,8 +660,8 @@ def _dash_back(k):
     """A lunge away from the player: the cloak and the plume stream back towards him."""
     a = C.new(W, H)
     by = (1, 0, 1)[k]
-    _stamp(a, _part((1 - (k == 1), 9 + by - (k == 1), SHIELD_IN)))
-    legs = (((7, 0), (13, 2)), ((6, 3), (14, 0)), ((6, 0), (14, 0)))[k]
+    _stamp(a, _part((1, 9 + by - (k == 1), SHIELD_IN)))
+    legs = (((7, 0), (13, 2)), ((7, 1), (14, 0)), ((6, 0), (14, 0)))[k]
     _stamp(a, _leg_front(*legs[0], TONES["right"], 1, top=15 + by))
     _stamp(a, _leg_front(*legs[1], TONES["right"], 0, top=15 + by))
     _stamp(a, _part(SWORD["r"], 0, by + (0, -2, 0)[k]))
@@ -743,7 +748,7 @@ def _helm(dx, dy, slit):
 
 def _dying(k):
     """The living half of the death: 1 staggers, the shield is flung back; 2 falls to his knees and holds on to the planted sword;
-    3 the head sinks, the great pauldron slides off."""
+    3 the head sinks, the great pauldron slides off and rolls away in front of him."""
     a = C.new(W, H)
     if k == 1:
         _stamp(a, _part((0, 10, SHIELD)))  # flung back; it lies there to the end
@@ -765,7 +770,7 @@ def _dying(k):
     else:
         _stamp(a, _part((10, 15, ["BBBM.", "BBBBM", ".BBMS"])))  # the bare shoulder
         _stamp(a, _part(GRIP, 1, 3))
-        _stamp(a, _part(PAULDRON["side"], -5, by + 2))
+        _stamp(a, _part(PAULDRON["side"], 0, by + 2))
     return a
 
 
@@ -776,7 +781,7 @@ def _relics(k):
     _stamp(a, _part((0, 13, SHIELD)))
     _stamp(a, _part(PLANTED, 1))
     _stamp(a, _part(HEAP[min(2, k - 4)]))
-    _stamp(a, _part(FALLEN_PLATE, (-2, -1, -1, -1)[k - 4] + 2, 0) if k == 4 else _part((13, 20, ["BBBM.", "BBBMS", "GGMSA"])))
+    _stamp(a, _part(FALLEN_PLATE, 2, 0) if k == 4 else _part((13, 20, ["BBBM.", "BBBMS", "GGMSA"])))
     if k == 4:
         _stamp(a, _part(STUB[1], 3, 6))
     _stamp(a, _helm((0, -1, -1, -1)[k - 4], (8, 13, 14, 14)[k - 4], ("ember", "ember", "stone_dark", "bg0")[k - 4]))
@@ -788,11 +793,20 @@ MOTES = {3: ((3, 9), (5, 5), (1, 13)), 4: ((8, 6), (5, 8), (12, 4), (3, 4), (15,
          7: ((9, 4), (14, 2), (6, 1), (12, 8))}
 
 
+def _lit_edge(a):
+    """The outline of a hit: every dark pixel on the rim of the figure (also where the frame ends) is amber."""
+    out = np.pad(a, 1, constant_values=C.T) == C.T
+    rim = out[:-2, 1:-1] | out[2:, 1:-1] | out[1:-1, :-2] | out[1:-1, 2:]
+    a = a.copy()
+    a[rim & (a == C.ci("bg0"))] = C.ci("amber")
+    return a
+
+
 def death():
     """Struck; the shield flies off; he sinks to his knees over the planted sword; the plates come off and the plume goes out in
     ember motes. Shield, helm and sword are left."""
     struck = _side(lean=-1, head=(-1, 0), arm=(0, -1), plume={"phase": 3.5, "amp": 2.0}, cloak={"phase": 0.6, "amp": 1.8, "fly": 2.0})
-    frames = [C.outline(L.flash(struck, keep=("bg0", "gold", "amber", "ember", "fog")), "amber")]
+    frames = [_lit_edge(L.flash(struck, keep=("bg0", "gold", "amber", "ember", "fog")))]
     for k in range(1, 8):
         a = _finish(_dying(k) if k < 4 else _relics(k))
         frames.append(_light(a, _embers(MOTES.get(k, ()))))
