@@ -163,7 +163,7 @@ it('one shockwave per pulse, however many ticks its kills are spread over', asyn
   const waves = new Map<number, number>();
   const ring = fx.ring.bind(fx);
   fx.ring = (...a) => {
-    if (a[2] === 12 && a[3] === 30) {
+    if (a[2] === 9 && a[3] === 20) {
       const p = run.scene.sim.state.hero.parryStart;
       waves.set(p, (waves.get(p) ?? 0) + 1);
     }

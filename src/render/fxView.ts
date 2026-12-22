@@ -155,12 +155,12 @@ export class FxView {
         this.waveAt = -1;
         break;
       case 'trail_kill':
-        if (m.parry !== 'off') this.sparks(e.x, e.y, m.parry === 'full' ? 4 : 2, FX_COL.gold, FX_COL.amber, 1.4);
+        if (m.parry !== 'off') this.sparks(e.x, e.y, m.parry === 'full' ? 4 : 2, FX_COL.gold, FX_COL.amber, 0.95);
         break;
       case 'guard_break':
         if (m.parry === 'off') break;
-        this.sparks(e.x, e.y, m.parry === 'full' ? 10 : 4, FX_COL.bone, FX_COL.amber, 1.9);
-        if (m.parry === 'full') this.ring(h.x, h.y - 2, 9, 24, 16, FX_COL.bone);
+        this.sparks(e.x, e.y, m.parry === 'full' ? 10 : 4, FX_COL.bone, FX_COL.amber, 1.2);
+        if (m.parry === 'full') this.ring(h.x, h.y - 2, 8, 16, 16, FX_COL.bone);
         break;
       case 'dash_start':
         // (never for a hero with a burning trail, whatever his skin, nor for the skin of one: that dash is the game's own)
@@ -207,13 +207,13 @@ export class FxView {
 
   /** A successful parry: sparks where the projectile died and one shockwave per pulse from the hero (PERFECT: two, wider). */
   private parry(hx: number, hy: number, x: number, y: number, perfect: boolean, full: boolean): void {
-    this.sparks(x, y, full ? (perfect ? 12 : 6) : 3, FX_COL.gold, FX_COL.amber, perfect ? 2.4 : 1.7);
+    this.sparks(x, y, full ? (perfect ? 10 : 6) : 3, FX_COL.gold, FX_COL.amber, perfect ? 1.6 : 1.15);
     if (!full) return;
-    if (this.waveAt < 0) this.ring(hx, hy, 12, 30, 16, FX_COL.amber);
+    if (this.waveAt < 0) this.ring(hx, hy, 9, 20, 16, FX_COL.amber);
     this.waveAt = this.now;
     if (perfect) {
-      this.ring(hx, hy, 12, 46, 22, FX_COL.gold);
-      this.ring(hx, hy, 10, 38, 22, FX_COL.amber, 2, 5);
+      this.ring(hx, hy, 9, 31, 22, FX_COL.gold);
+      this.ring(hx, hy, 8, 25, 22, FX_COL.amber, 2, 5);
     }
   }
 
@@ -222,19 +222,19 @@ export class FxView {
     const [w, h] = this.host.hero().size;
     for (let i = 0; i < n; i++) {
       const c = this.dice.next();
-      this.parts.add(x + this.dice.span(2 - w / 2, w / 2 - 2), y + this.dice.span(FEET_Y + 2 - h, FEET_Y), this.dice.span(-0.5, 0.5), this.dice.span(-1.9, -0.4), this.dice.span(30, 95),
+      this.parts.add(x + this.dice.span(2 - w / 2, w / 2 - 2), y + this.dice.span(FEET_Y + 2 - h, FEET_Y), this.dice.span(-0.33, 0.33), this.dice.span(-1.25, -0.27), this.dice.span(30, 95),
         c < 0.25 ? FX_COL.gold : c < 0.75 ? FX_COL.amber : FX_COL.dry, i % 4 === 0 ? 2 : 1, P_FADE);
     }
   }
 
   /** A boss arrives (pale dust rings from its feet) or falls (gold and bone burst). */
   private flourish(x: number, y: number, fell: boolean, full: boolean): void {
-    if (fell) this.sparks(x, y, full ? 40 : 10, FX_COL.gold, FX_COL.bone, 3.4);
-    else this.sparks(x, y, full ? 22 : 8, FX_COL.moon, FX_COL.stone, 2.4);
+    if (fell) this.sparks(x, y, full ? 28 : 10, FX_COL.gold, FX_COL.bone, 2.3);
+    else this.sparks(x, y, full ? 16 : 8, FX_COL.moon, FX_COL.stone, 1.6);
     if (!full) return;
     const [a, b] = fell ? [FX_COL.gold, FX_COL.amber] : [FX_COL.moon, FX_COL.stone];
-    this.ring(x, y, 14, 96, 44, a, 2); // (always dotted: a closed ring is the Toller's attack)
-    this.ring(x, y, 14, 74, 44, b, 3, 9);
+    this.ring(x, y, 14, 64, 44, a, 2); // (always dotted: a closed ring is the Toller's attack)
+    this.ring(x, y, 14, 49, 44, b, 3, 9);
   }
 
   // ---------------------------------------------------------------- the new bosses' moves
@@ -252,8 +252,8 @@ export class FxView {
         for (let i = 0; i < 14; i++) {
           const a = (2 * Math.PI * i) / 14;
           const [cx, cy] = [Math.cos(a), Math.sin(a)];
-          this.parts.add(this.bossX + cx * 18, this.bossY - 8 + cy * 26, cx * 0.7, cy * 0.5 - 0.3, this.dice.span(20, 34), i & 1 ? FX_COL.moon : FX_COL.bone, 1, P_FADE);
-          this.parts.add(e.x + cx * 40, e.y - 6 + cy * 44, -cx * 1.1, -cy * 1.1, 24, i & 1 ? FX_COL.moon : FX_COL.bone);
+          this.parts.add(this.bossX + cx * 12, this.bossY - 8 + cy * 17, cx * 0.47, cy * 0.33 - 0.2, this.dice.span(20, 34), i & 1 ? FX_COL.moon : FX_COL.bone, 1, P_FADE);
+          this.parts.add(e.x + cx * 29, e.y - 6 + cy * 32, -cx * 0.75, -cy * 0.75, 24, i & 1 ? FX_COL.moon : FX_COL.bone);
         }
         break;
       }
@@ -265,15 +265,15 @@ export class FxView {
       case 'ring_cut':
         this.cutAt = this.now;
         this.cutId = e.id;
-        if (full) this.sparks(e.x, e.y, 12, FX_COL.gold, FX_COL.bone, 2.2);
+        if (full) this.sparks(e.x, e.y, 10, FX_COL.gold, FX_COL.bone, 1.45);
         break;
       case 'chain_bind': {
         // the chain closes: rings tighten round the hero (IRON grey, PARRY-BREAK violet)
         const [a, c] = e.kind === 'iron' ? [FX_COL.moon, FX_COL.stone] : [FX_COL.violet, FX_COL.violetDark];
         this.chainKind = e.kind;
         if (full) {
-          this.ring(h.x, h.y - 3, 34, 12, 14, a);
-          this.ring(h.x, h.y - 3, 40, 13, 20, c, 1, 3);
+          this.ring(h.x, h.y - 3, 24, 12, 14, a);
+          this.ring(h.x, h.y - 3, 28, 13, 20, c, 1, 3);
         } else this.ring(h.x, h.y - 3, 13, 13, 24, a, 2);
         break;
       }
@@ -282,8 +282,8 @@ export class FxView {
         const [a, c] = this.chainKind === 'iron' ? [FX_COL.moon, FX_COL.bone] : [FX_COL.gold, FX_COL.bone];
         for (const r of this.rings) if (r.col === FX_COL.violet || r.col === FX_COL.violetDark) r.at = -1; // a bind still closing
         // the links fly apart; a chain that merely ran out just drops
-        if (full) this.sparks(h.x, h.y - 3, e.how === 'time' ? 6 : 16, a, c, e.how === 'time' ? 1 : 2.6);
-        if (e.how !== 'time') this.ring(h.x, h.y - 3, full ? 9 : 14, full ? 30 : 14, 18, a, full ? 1 : 2);
+        if (full) this.sparks(h.x, h.y - 3, e.how === 'time' ? 6 : 12, a, c, e.how === 'time' ? 0.7 : 1.7);
+        if (e.how !== 'time') this.ring(h.x, h.y - 3, full ? 9 : 14, full ? 20 : 14, 18, a, full ? 1 : 2);
         break;
       }
       case 'boss_grasp':
@@ -326,7 +326,7 @@ export class FxView {
           }
           if (full && fresh && t % 2 === 0) {
             const s = this.dice.next() < 0.5 ? -1 : 1;
-            this.parts.add(b.x + s * this.dice.span(20, 34), b.y + 40, s * this.dice.span(0.2, 0.9), this.dice.span(-1.5, -0.7), 34, this.dice.next() < 0.5 ? FX_COL.dry : FX_COL.stone, 1 + (t & 2) / 2, P_FALL);
+            this.parts.add(b.x + s * this.dice.span(18, 28), b.y + 40, s * this.dice.span(0.13, 0.6), this.dice.span(-1.2, -0.55), 34, this.dice.next() < 0.5 ? FX_COL.dry : FX_COL.stone, 1 + (t & 2) / 2, P_FALL);
           }
         }
       }
@@ -335,7 +335,7 @@ export class FxView {
           // embers of the violet fire are drawn in from all sides (they stop short of its own flames)
           const q = this.dice.span(0, Math.PI * 2);
           const [cx, cy] = [Math.cos(q), Math.sin(q)];
-          this.parts.add(b.x + cx * 52, b.y - 15 + cy * 46, -cx * 1.3, -cy * 1.15, 22, t & 2 ? FX_COL.violet : FX_COL.violetDark);
+          this.parts.add(b.x + cx * 37, b.y - 15 + cy * 34, -cx * 0.9, -cy * 0.8, 22, t & 2 ? FX_COL.violet : FX_COL.violetDark);
         }
         if (a.pattern === 'grasp' && t >= a.windStart && t <= a.fire) for (const [x, y] of a.points) cracks = this.crack(cracks, x, y, Math.min(2, Math.floor(((t - a.windStart) / Math.max(1, a.fire - a.windStart)) * 3)));
       }
@@ -363,14 +363,14 @@ export class FxView {
     const step = m.cue === 'full' ? (age < 10 ? 2 : age < 20 ? 4 : 7) : 4;
     g.fillStyle(FX_COL.bone, 1);
     for (let l = 0; l < this.frameLines; l++) {
-      const d = 1 + l * 4;
-      for (let x = x0 + d; x < x1 - d; x += 2 * step) {
-        this.px(g, x, y0 + d, 2);
-        this.px(g, x, y1 - d - 2, 2);
+      const d = 1 + l * 3;
+      for (let x = x0 + d; x < x1 - d; x += step) {
+        this.px(g, x, y0 + d);
+        this.px(g, x, y1 - d - 1);
       }
-      for (let y = y0 + d; y < y1 - d; y += 2 * step) {
-        this.px(g, x0 + d, y, 2);
-        this.px(g, x1 - d - 2, y, 2);
+      for (let y = y0 + d; y < y1 - d; y += step) {
+        this.px(g, x0 + d, y);
+        this.px(g, x1 - d - 1, y);
       }
     }
   }
@@ -389,7 +389,7 @@ export class FxView {
       if (half <= post) continue;
       for (const s of [-1, 1]) {
         const a = mid + s * (half - post);
-        for (let d = -5; d <= 5; d++) {
+        for (let d = -3; d <= 3; d++) {
           const x = Math.round(ring.x + Math.cos(a) * (ring.r + d));
           const y = Math.round(ring.y + Math.sin(a) * (ring.r + d));
           if (projectileNear(st, x, y, 12)) continue;
@@ -407,16 +407,16 @@ export class FxView {
     const n = full ? (appear ? 8 : 14) : 5;
     for (let i = 0; i < n; i++) {
       const a = (2 * Math.PI * (i + 0.5 * this.dice.next())) / n;
-      const v = full ? this.dice.span(0.9, 1.5) : 0.5;
+      const v = full ? this.dice.span(0.6, 1) : 0.33;
       const [cx, cy] = [Math.cos(a), Math.sin(a)];
-      if (appear) this.parts.add(x + cx * 18, y + cy * 18, -cx * v, -cy * v, 16, col, 1, P_TOP);
-      else this.parts.add(x + cx * 7, y + cy * 7, cx * v, cy * v, this.dice.span(18, 30), col, full && i % 3 === 0 ? 2 : 1, P_TOP | P_FADE);
+      if (appear) this.parts.add(x + cx * 14, y + cy * 14, -cx * v, -cy * v, 16, col, 1, P_TOP);
+      else this.parts.add(x + cx * 6, y + cy * 6, cx * v, cy * v, this.dice.span(18, 30), col, full && i % 3 === 0 ? 2 : 1, P_TOP | P_FADE);
     }
     if (!full) return;
     if (appear) {
-      this.ring(x, y, 22, 9, 26, col, 2, 0, true);
-      this.ring(x, y, 9, 14, 16, col, 3, 26, true);
-    } else if (col === FX_COL.teal) this.ring(x, y, 9, 24, 20, col, 1, 0, true);
+      this.ring(x, y, 15, 8, 26, col, 2, 0, true);
+      this.ring(x, y, 8, 11, 16, col, 3, 26, true);
+    } else if (col === FX_COL.teal) this.ring(x, y, 8, 16, 20, col, 1, 0, true);
   }
 
   // ---------------------------------------------------------------- popups
@@ -486,7 +486,7 @@ export class FxView {
     const d = this.dash;
     if (d && d.end < 0) {
       if (!isDashing(st, p)) d.end = this.now;
-      if (m.dash === 'full' ? (this.now - d.at) % 3 === 1 : m.dash === 'quiet' && this.now - d.at === 1) {
+      if (m.dash === 'full' ? this.now - d.at > 3 && (this.now - d.at) % 3 === 1 : m.dash === 'quiet' && this.now - d.at === 1) {
         const g = this.ghosts[this.ghostNext++ % this.ghosts.length]!;
         g.at = this.now;
         g.img.setFrame(GHOST[0]!);
@@ -655,7 +655,7 @@ export class FxView {
     const gap = 2 + (age >> 1);
     for (let k = -1; k <= 1; k++) {
       this.g.fillStyle(k === 0 ? FX_COL.bone : FX_COL.moon, 1);
-      for (let s = age * 3 + (k & 1) * 5; s < len - 6; s += gap) this.px(this.g, Math.round(d.x + ux * s - uy * k * 4), Math.round(d.y + uy * s + ux * k * 4));
+      for (let s = len / 3 + age * 2 + (k & 1) * 4; s < len - 6; s += gap) this.px(this.g, Math.round(d.x + ux * s - uy * k * 3), Math.round(d.y + uy * s + ux * k * 3));
     }
   }
   private tipX = 0;
@@ -753,7 +753,7 @@ const TIP = [0, 1, 2, 3].map((i) => frame('fx_root_tip', i));
 /** Three stages under a live hand, then the scar it leaves (all stone: the red of the hand is its own crack ring). */
 const FISSURE = [0, 1, 2, 3].map((i) => frame('fx_ground_crack', i));
 /** The root tips round the Thorn Mother's hem [dx, dy]. */
-const TIPS: readonly (readonly [number, number])[] = [[-32, 0], [-24, 8], [-13, 12], [13, 12], [24, 8], [32, 0]];
+const TIPS: readonly (readonly [number, number])[] = [[-26, 0], [-19, 6], [-10, 9], [10, 9], [19, 6], [26, 0]];
 const GHOST_TICKS = 16;
 const GHOST = [0, 1].map((i) => frame('fx_ghost_knight', i));
 const GLOW_VIOLET = [0, 1, 2].map((i) => frame('fx_glow_violet', i));

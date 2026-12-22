@@ -138,7 +138,7 @@ def root_tip():
     """A root breaking the ground (four heights): earth and dry, a dark outline, a clod at its foot."""
     spine = ((4, 11), (4, 10), (3, 9), (3, 8), (4, 7), (5, 6), (5, 5), (4, 4), (3, 3), (3, 2))
     frames = []
-    for n in (2, 5, 8, 10):
+    for n in (2, 4, 5, 7):
         a = C.new(10, 14)
         for k in range(n):
             x, y = spine[k]
@@ -157,7 +157,7 @@ def ground_crack():
     the hand's own crack ring (grasp_crack) carries it, and it alone shows where the danger is. The fourth frame is the
     scar that stays when the hand is gone."""
     frames = []
-    arms = ((0.25, 15), (1.35, 10), (2.35, 14), (3.45, 15), (4.4, 10), (5.45, 13))
+    arms = ((0.25, 11), (1.35, 8), (2.35, 10), (3.45, 11), (4.4, 8), (5.45, 10))
     for stage in (0.45, 0.72, 1.0, 1.0):
         a = C.new(36, 26)
         for k, (ang, ln) in enumerate(arms):
@@ -166,7 +166,7 @@ def ground_crack():
                 bend = math.sin(s * 0.9 + k * 2.1) * 0.4
                 x += math.cos(ang + bend)
                 y += math.sin(ang + bend) * 0.62
-                if s < 4:  # under the hand itself: its own art (grasp_crack) is drawn there
+                if s < 3:  # under the hand itself: its own art (grasp_crack) is drawn there
                     continue
                 C.put(a, int(x), int(y), "stone_dark" if s % 3 else "bg0")
                 C.put(a, int(x), int(y) + 1, "bg0")

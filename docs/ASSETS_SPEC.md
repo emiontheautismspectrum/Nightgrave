@@ -276,6 +276,10 @@ atlas so that no older frame moves (`ATLAS_FILL`), at most 6% of 512 x 1024 (the
 - Order: everything lies below the ground telegraphs (depth < 3). Only the pickup, its cues, the peal frame and the cut
   posts lie higher (997); a threat or the hero near a raised pickup is raised above it. Bright pixels drawn in code skip a
   keep-out grid round every threat and telegraph (`KeepOut`).
+- Sizes (stage U5c, a third smaller than the first version): parry ring 20 px, PERFECT 31 and 25, guard break 16, boss intro and
+  death 64 and 49, pickup 15 in / 16 out, chain 28 in / 20 out, edge pulse 14 px deep; sparks and embers fly 60 to 70% as far.
+  `tests/fx_v2_polish.test.ts` measures the reach of each on the real layer; `tests-e2e/fx_polish_shots.cjs` makes the
+  before | after sheets `polish_*.png`.
 - Alpha: only the fog banks (0.5 at most) and the edge pulse; everything else is opaque pixels.
 - Edge markers of the phone view (stage U5b, `src/render/markerView.ts`): markers of one colour within 14 px along an edge
   become one (never violet with red or bone; a wall's gap always stands alone), at the most urgent one and as big as it, with

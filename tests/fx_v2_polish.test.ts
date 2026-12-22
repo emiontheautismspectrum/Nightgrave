@@ -235,3 +235,65 @@ describe('2. the glow under a flying threat is small and faint', () => {
     expect(most).toBeGreaterThan(8);
   });
 });
+
+describe('5. the combat effects reach about a third less far', () => {
+  /** How far each effect reached (px from its centre: rings, and particles over their whole life) before stage U5c. */
+  const BEFORE: Record<string, number> = {
+    parry: 30, 'perfect parry': 46, 'trail kill': 22.5, 'guard break': 29.5, death: 39.5, 'boss intro': 96, 'boss death': 96,
+    'pickup cue': 22, 'pickup take': 27.8, 'ring cut': 33, 'chain bind': 40, 'chain free': 38.7, arrival: 43.8,
+  };
+  type Pool = { life: Int16Array; x: Float32Array; y: Float32Array; step(): void };
+  type Layer = { quiet(): void; onEvent(e: SimEvent, st: SimState): void; parts: Pool; rings: { at: number; x: number; y: number; r0: number; r1: number }[] };
+
+  async function reaches(): Promise<Record<string, number>> {
+    const run = await startScene({ seed: dailySeed('2026-11-25'), hero: 'knight', startWave: 3, preview: { features: flagged, firstBoss: 'toller', fx: true } });
+    while (!run.scene.sim.state.boss) run.tick();
+    for (let i = 0; i < 5; i++) run.tick();
+    const fx = (run.scene as unknown as { fx2: Layer }).fx2;
+    const st = run.scene.sim.state;
+    const h = st.hero;
+    const at = { id: 1, x: h.x, y: h.y - 2 };
+    const pickup = { id: 1, kind: 'slow', x: h.x, y: h.y - 2, born: st.tick, expires: st.tick + 600 } as unknown as NonNullable<SimState['pickup']>;
+    st.pickup = pickup;
+    const boss = st.boss!;
+    const B = { x: boss.x, y: boss.y + 4 };
+    const list: [string, unknown, { x: number; y: number }][] = [
+      ['parry', { type: 'parry_hit', ...at, points: 25, multiplier: 1, perfect: false, multAfter: 1 }, at],
+      ['perfect parry', { type: 'parry_hit', ...at, points: 25, multiplier: 1, perfect: true, multAfter: 1 }, at],
+      ['trail kill', { type: 'trail_kill', ...at, points: 10 }, at],
+      ['guard break', { type: 'guard_break', ...at }, at],
+      ['death', { type: 'death', ...at, by: 1 }, at],
+      ['boss intro', { type: 'boss_intro', kind: 'toller' }, B],
+      ['boss death', { type: 'boss_defeated', kind: 'toller', x: boss.x, y: boss.y, points: 1000, charges: 1 }, B],
+      ['pickup cue', { type: 'pickup_spawn', id: 1, kind: 'slow' }, at],
+      ['pickup take', { type: 'pickup_take', ...at, kind: 'slow' }, at],
+      ['ring cut', { type: 'ring_cut', ...at, paid: true }, at],
+      ['chain bind', { type: 'chain_bind', kind: 'iron' }, { x: h.x, y: h.y - 3 }],
+      ['chain free', { type: 'chain_free', how: 'dash' }, { x: h.x, y: h.y - 3 }],
+      ['arrival', { type: 'boss_teleport', x: boss.x, y: boss.y }, { x: boss.x, y: boss.y - 6 }],
+    ];
+    const out: Record<string, number> = {};
+    for (const [name, e, c] of list) {
+      let far = 0;
+      for (let k = 0; k < 12; k++) {
+        fx.quiet();
+        fx.onEvent({ type: 'parry_start' } as SimEvent, st); // (a new pulse: its shockwave comes again)
+        fx.onEvent(e as SimEvent, st);
+        for (const r of fx.rings) if (r.at >= 0) far = Math.max(far, r.r0, r.r1);
+        for (let t = 0; t < 100; t++) {
+          for (let i = 0; i < fx.parts.life.length; i++) if (fx.parts.life[i]! > 0) far = Math.max(far, Math.hypot(fx.parts.x[i]! - c.x, fx.parts.y[i]! - c.y));
+          fx.parts.step();
+        }
+      }
+      out[name] = Math.round(far * 10) / 10;
+    }
+    return out;
+  }
+
+  it('every one of them, measured on the real layer', async () => {
+    const now = await reaches();
+    expect(Object.keys(now)).toEqual(Object.keys(BEFORE));
+    // (not below a half either: an effect has to stay readable)
+    for (const [k, v] of Object.entries(now)) expect([v / BEFORE[k]! <= 0.75, v / BEFORE[k]! >= 0.5], `${k}: ${BEFORE[k]} -> ${v}`).toEqual([true, true]);
+  });
+});

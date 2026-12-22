@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Puts the frames of tests-e2e/fx_shots.cjs together: docs/screenshots/fx_v2/desktop_<moment>.png and phone.png (before |
 after) and fx_v2.gif. Same frames in, same pixels out. Usage: python3 tools/fx_sheet.py <directory with the frames>
+With `polish` as the second argument: the pairs of tests-e2e/fx_polish_shots.cjs (stage U5c), a file per picture, before |
+after at 2x or 3x, to polish_<name>.png.
 With `markers` as the second argument: the frames of tests-e2e/marker_shots.cjs, two pairs a row at 2x, to markers.png."""
 import glob
 import os
@@ -56,10 +58,31 @@ def markers(src):
     print(f"markers.png: {len(shots)} frames")
 
 
+def polish(src):
+    """polish-<file>-<row>-<zoom>-<0 before | 1 after>.png -> polish_<file>.png: a row per moment, before | after."""
+    files = {}
+    for n in sorted(os.listdir(src)):
+        _, name, row, zoom, side = n[:-4].split("-")
+        img = Image.open(os.path.join(src, n)).convert("RGB")
+        files.setdefault(name, {}).setdefault(row, {})[side] = img.resize((img.width * int(zoom), img.height * int(zoom)), Image.NEAREST)
+    for name, rows in files.items():
+        small(side_by_side([[r["0"], r["1"]] for _, r in sorted(rows.items())])).save(os.path.join(OUT, f"polish_{name}.png"), optimize=True)
+    total()
+
+
+def total():
+    size = sum(os.path.getsize(os.path.join(OUT, f)) for f in os.listdir(OUT))
+    print(f"{len(os.listdir(OUT))} files, {size} bytes in docs/screenshots/fx_v2")
+    if size > 3_000_000:
+        sys.exit("over 3 MB")
+
+
 def main():
     src = sys.argv[1]
     if sys.argv[2:] == ["markers"]:
         return markers(src)
+    if sys.argv[2:] == ["polish"]:
+        return polish(src)
     os.makedirs(OUT, exist_ok=True)
     rd = lambda n: Image.open(os.path.join(src, n)).convert("RGB")  # noqa: E731
     pairs = {}
@@ -80,10 +103,7 @@ def main():
     pal = palette(side_by_side([frames[i:i + 8] for i in range(0, len(frames), 8)]), 96)
     out = [f.quantize(palette=pal, dither=Image.NONE).resize((CROP[0] * 2, CROP[1] * 2), Image.NEAREST) for f in frames]
     out[0].save(os.path.join(OUT, "fx_v2.gif"), save_all=True, append_images=out[1:], duration=60, loop=0, optimize=False, disposal=1)
-    size = sum(os.path.getsize(os.path.join(OUT, f)) for f in os.listdir(OUT))
-    print(f"{len(os.listdir(OUT))} files, {size} bytes in docs/screenshots/fx_v2")
-    if size > 1_500_000:
-        sys.exit("over 1.5 MB")
+    total()
 
 
 if __name__ == "__main__":

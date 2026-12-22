@@ -118,7 +118,7 @@ export const FX = {
   keepOut: 4,
   /** A projectile gets its glow once its own fade-in (120 ms) is over. */
   glowDelayTicks: 8,
-  edge: { depthPx: 20, ticks: 26, nearMiss: 0.3, telegraph: 0.22, cooldown: 45 },
+  edge: { depthPx: 14, ticks: 26, nearMiss: 0.3, telegraph: 0.22, cooldown: 45 },
   /** A lethal projectile that passed with less than this gap (px) between the edges is a near miss. */
   nearMissPx: 7,
   fog: { alpha: 0.5, laneClear: 26, laneFull: 56 },
