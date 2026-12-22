@@ -15,7 +15,7 @@ not easier to hit, so the art must not promise a bigger body than it needs.
 |---|---|---|---|
 | `knight` | 16x16 today, **24x24** with his new art | side, front, back (front and back not drawn yet) | in the game |
 | `wisp` | 16x16, unchanged | omni (one set) | in the game |
-| `mage` | **16x24** | side, front, back | no frames yet |
+| `mage` | **16x24** | side, front, back | drawn (`tools/nglib/mage.py`); a look only, dev preview `?skin=mage` |
 | `monk` | **20x20** | side, front, back | no frames yet |
 
 ## Frames
@@ -30,6 +30,8 @@ not easier to hit, so the art must not promise a bigger body than it needs.
 
 - One set = 71 frames: side 29 (with the death), front 21, back 21. `_dn` = front (he walks down, towards the player),
   `_up` = back. A front or back animation has exactly as many frames as its side animation: a turn keeps the frame index.
+- The Mage's effects (side only, no pose): `mage_ward` 24x24 4f (loop: the glyph her parry will leave on the ground, not used by
+  the game yet) and `mage_blink_flash` 16x16 3f (once: the motes where she vanished, her `dashTrail`).
 - The Wisp keeps his set: idle 4, pulse 3 (his parry), dash 2, death 6, no run (he glides on his idle loop).
 - A missing view falls back to the side set, one animation at a time, so views can arrive in any order.
 
@@ -69,7 +71,7 @@ opaque pixels:
 |---|---|---|
 | knight | 0.049 (measured 0.039) | 0.22 |
 | wisp | 0.737 (measured 0.727) | unchanged |
-| mage | 0.12 (no frames yet) | 0.12 |
+| mage | 0.12 (measured 0.100 in `mage_blink_up`) | 0.12 |
 | monk | 0.06 (no frames yet) | 0.06 |
 
 One exception from before the rule: `knight_death` has 8 px of `blood_dark` (`HERO_LEGACY`). The new Knight removes the row.
@@ -115,7 +117,7 @@ the bottom of the box. Heights on the screen, in game px:
    had before the table" and "with the atlas of today", and the size of `fx_ghost_knight` in `spec.py` (the afterimage of the
    dark effects is cut from his dash frame).
 6. Not covered by the table: the chain coils of the dark Toller (`chain_wrap_*`, 16x16, 4 px above the sim position). The Mage
-   and the Monk borrow the Knight's afterimage and the plain dash trail until they get their own.
+   and the Monk borrow the Knight's afterimage, the Monk also the plain dash trail, until they get their own.
 
 ## Known limits of the animation (older than this contract, kept as they were)
 
@@ -132,7 +134,7 @@ A skin becomes a HERO (selectable, with rules) only through CLAUDE.md "Adding a 
 `python3 tools/hero_sheet.py` (part of `npm run assets`, deterministic, checked by `tools/check_repro.py`) writes
 `docs/screenshots/hero_<skin>/` for every skin that has frames, under 600 KB each:
 
-- `sheet.png`: every frame at 8x, one labelled row per animation and view. Look for jumping pixels, a drifting centre, feet
+- `sheet.png`: every frame at 8x, one labelled row per animation and view, then the skin's effect sprites. Look for jumping pixels, a drifting centre, feet
   off the bottom row.
 - `squint.png`: the squint test. One frame per pose on the arena floor at 3x and 1x, next to the idle of every other hero, and
   the side poses at 1x in the dark corner. Step back and half close your eyes: each pose, and each hero, must be told from
