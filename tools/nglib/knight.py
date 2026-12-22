@@ -158,12 +158,13 @@ SHIELD_TURNED = [".GGA.",
                  ".GBSW",
                  ".GBW.",
                  "..AW."]  # raised in the side view
-SHIELD_BACK = ["..GGGG..",
-               ".GSSSDG.",
-               "GSDDDDDA",
-               "GSDDDDDA",
-               ".GDDDDA.",
-               ".GDDDDA.",
+SHIELD_BACK = [".GGGGGG.",
+               "GSSSSSDA",
+               "GSSSSDDA",
+               "GSSSDDDA",
+               "GSSSDDDA",
+               ".GSSDDA.",
+               ".GSDDDA.",
                "..GDDA..",
                "...AA..."]  # raised in the back view: its inside
 CLOAK = {
@@ -438,8 +439,8 @@ FLASH = {  # light round the raised shield: (at the hit, fading)
              {"amber": [(23, 5), (23, 9), (23, 14), (21, 3), (21, 19)], "bone": [(23, 11), (22, 4), (22, 17)]}),
     "front": ({"gold": [(6, 9), (17, 9), (6, 13), (17, 13), (7, 17), (16, 17), (8, 6), (15, 6)], "bone": [(6, 11), (17, 11), (6, 15), (17, 15), (5, 7), (18, 7), (11, 20), (12, 20)]},
               {"amber": [(5, 8), (18, 8), (5, 14), (18, 14), (8, 19), (15, 19)], "bone": [(5, 11), (18, 11), (11, 21), (12, 21)]}),
-    "back": ({"gold": [(2, 0), (4, 0), (6, 0), (8, 0), (0, 1), (0, 6)], "bone": [(3, 0), (5, 0), (7, 0), (0, 3), (0, 4), (1, 8), (9, 1)]},
-             {"amber": [(2, 0), (7, 0), (0, 5)], "bone": [(4, 0), (0, 2), (9, 1)]}),
+    "back": ({"gold": [(0, 2), (0, 3), (0, 4), (0, 5)], "bone": [(x, 0) for x in range(2, 8)] + [(1, 1), (8, 1)]},
+             {"amber": [(0, 3), (0, 4)], "bone": [(x, 0) for x in range(3, 7)]}),
 }
 
 
@@ -473,7 +474,7 @@ def _parry_back(k):
     C.paste(a, _back(by=(0, 0, 1, 1)[k], head=((1, 0), (1, 0), (1, 0), (0, 0))[k], left=((0, 2), (0, 2), (0, 1), (0, 0))[k], right=((0, 1), (0, 0), (0, 0), (0, 0))[k],
                      legs=(((7, 0), (13, 0)) if k == 3 else ((6, 0), (14, 0))), shield=(24, 0), arm=((0, 1), (0, 0), (0, 0), (0, 0))[k],
                      plume={"phase": (3.5, 4.5, 5.5, 6.5)[k], "amp": 1.6}, cloak={"phase": (0.6, 1.4, 2.6, 3.5)[k], "amp": 1.4, "fly": (2, 1, 0, 0)[k]}), 0, 0)
-    C.paste(a, _part((x + 3, y + 3, ["BB", "BM", "BM", "MS", "MS"][:(5, 5, 4, 2)[k]])), 0, 0)  # the arm that holds it up
+    C.paste(a, _part((x + 2, y + 4, ["BBBM", "BMMK"][:(2, 2, 2, 1)[k]])), 0, 0)  # the forearm in its straps
     return a
 
 
