@@ -35,8 +35,12 @@ const dist = (ax: number, ay: number, bx: number, by: number): number => Math.sq
 export const earlierHazardsAlive = (s: SimState, b: Boss): boolean =>
   s.projectiles.length > 0 || s.beams.length > 0 || !!(s.walls && s.walls.length) || !!(s.rings && s.rings.length) || !!(b.pending && b.pending.length);
 
-/** The variant of the chains the attack with this serial casts (an integer hash of the serial, by the row weights). */
-export function chainKind(s: SimState, p: SimParams, b: Boss, serial: number): Chain['kind'] {
+/**
+ * The variant of the chains the attack with this serial casts (an integer hash of the serial, by the row weights).
+ * `force`: the dev preview's variant (boss.ts `ForceAttack`), never set in a real run.
+ */
+export function chainKind(s: SimState, p: SimParams, b: Boss, serial: number, force?: Chain['kind']): Chain['kind'] {
+  if (force) return force;
   const c = rows(p).chains;
   const total = Math.max(0, c.ironWeight) + Math.max(0, c.breakWeight);
   return total > 0 && hashUnit(s, b, HASH.chain, serial) * total < Math.max(0, c.ironWeight) ? 'iron' : 'break';
@@ -82,14 +86,14 @@ export const mustWait = (s: SimState, _p: SimParams, b: Boss): boolean => earlie
  * The move that really starts: an IRON chain is cast only while the hero's dash is ready (the escape must exist); when
  * it is not, a toll starts instead (no draw, never a wait: a held dash key could otherwise stall the fight forever).
  */
-export const startableMove = (s: SimState, p: SimParams, b: Boss, k: 'peal' | 'echo' | 'chains'): BossPattern =>
-  k === 'chains' && chainKind(s, p, b, b.serial + 1) === 'iron' && !dashReady(s, p) ? 'toll' : k;
+export const startableMove = (s: SimState, p: SimParams, b: Boss, k: 'peal' | 'echo' | 'chains', force?: Chain['kind']): BossPattern =>
+  k === 'chains' && chainKind(s, p, b, b.serial + 1, force) === 'iron' && !dashReady(s, p) ? 'toll' : k;
 
 /** A wind-up of `n` beats (>= 2 for a ring), never below 15 ticks. */
 const beats = (n: number, beat: number, min: number): number => Math.max(15, Math.max(min, Math.round(n)) * beat);
 
 /** Begin a new move: its wind-up (whole beats), the fallback toll's gap (hashed), or the chain's spot. */
-export function beginTollerMove(s: SimState, p: SimParams, b: Boss, pattern: 'peal' | 'echo' | 'chains', beat: number): BossAttack {
+export function beginTollerMove(s: SimState, p: SimParams, b: Boss, pattern: 'peal' | 'echo' | 'chains', beat: number, force?: Chain['kind']): BossAttack {
   const m = rows(p);
   const t = s.tick;
   const a: BossAttack = { pattern, tpOut: t, tpIn: t, windStart: t, fire: t, dirX: 0, dirY: 0, sign: 1, points: [] };
@@ -97,7 +101,7 @@ export function beginTollerMove(s: SimState, p: SimParams, b: Boss, pattern: 'pe
     const c = m.chains;
     const wind = Math.ceil(Math.max(15, ticks(c.telegraphSeconds), Math.round(c.windupBeats) * beat) / beat) * beat;
     a.fire = t + wind;
-    const kind = chainKind(s, p, b, b.serial + 1);
+    const kind = chainKind(s, p, b, b.serial + 1, force);
     // the spot: the hero's position now (always inside the arena: the hero is clamped into it)
     s.chain = { serial: b.serial + 1, kind, x: s.hero.x, y: s.hero.y, r: c.spotRadius, start: t, land: a.fire, bound: false, until: -1, left: 0 };
     s.events.push({ type: 'boss_chain', kind, x: s.hero.x, y: s.hero.y });

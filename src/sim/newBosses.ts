@@ -16,7 +16,7 @@ import { beginTollerMove, breakBound, landChain, launchRing, tollerMoveTable } f
 import { emitLich, launchLichMove } from './lichMoves';
 import { nextFloat, range } from './rng';
 import { reachableBeamSign, type Spawn } from './boss';
-import type { Beam, Boss, BossAttack, BossEmission, BossPattern, SimState } from './state';
+import type { Beam, Boss, BossAttack, BossEmission, BossPattern, Chain, SimState } from './state';
 
 /** The attacks of the new bosses. */
 export type NewPattern = Exclude<BossPattern, 'ring' | 'beam' | 'spawns' | 'fan' | 'wraiths' | 'triple'>;
@@ -157,7 +157,7 @@ export const beatTicks = (p: SimParams): number => Math.max(1, Math.round(toller
 // ------------------------------------------------------------------ the wind-up
 
 /** Begin an attack of a new boss: the wind-up (>= 15 ticks) and what it shows (a line, the bloom spots). */
-export function beginNewAttack(s: SimState, p: SimParams, b: Boss, pattern: BossPattern): BossAttack {
+export function beginNewAttack(s: SimState, p: SimParams, b: Boss, pattern: BossPattern, forceChain?: Chain['kind']): BossAttack {
   const t = s.tick;
   if (b.kind === 'thorn') {
     const c = thornRow(p);
@@ -186,7 +186,7 @@ export function beginNewAttack(s: SimState, p: SimParams, b: Boss, pattern: Boss
   // the Toller: wind-ups are whole beats, so every launch lands on a beat tick
   const c = tollerRow(p);
   const beat = beatTicks(p);
-  if (pattern === 'peal' || pattern === 'echo' || pattern === 'chains') return beginTollerMove(s, p, b, pattern, beat); // FEATURES.bossMoves
+  if (pattern === 'peal' || pattern === 'echo' || pattern === 'chains') return beginTollerMove(s, p, b, pattern, beat, forceChain); // FEATURES.bossMoves
   const wind = Math.max(15, Math.round(pattern === 'pendulum' ? c.pendulum.windupBeats : c.windupBeats) * beat);
   const a: BossAttack = { pattern, tpOut: t, tpIn: t, windStart: t, fire: t + wind, dirX: 0, dirY: 0, sign: 1, points: [] };
   if (pattern === 'pendulum') {

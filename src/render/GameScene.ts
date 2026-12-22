@@ -14,6 +14,7 @@ import { arcGeom, arcPixels, type ArcGeom } from './knightArc';
 import { heroDef } from '../data/heroes';
 import { HOLLOWS, RUNES } from '../data/arena';
 import type { BossKind, SimEvent } from '../sim/state';
+import type { ForceAttack } from '../sim/boss';
 import type { Features } from '../data/features';
 import { bestScore, mergeFromDisk, persist, recordRun, save, shouldSaveRun } from '../storage';
 import { ARENA_PROPS, ATLAS, MANIFEST, bgKey, createAnimations, frame, preloadAssets, type SpriteName } from './assets';
@@ -92,10 +93,10 @@ export interface RunConfig {
   startWave?: number;
   /**
    * Dev preview only (`npm run dev` with ?flags= / ?boss=, src/web/devPreview.ts): the run is simulated under these
-   * variant flags and may force its first boss. Never set in production builds; such a run has no replay, is never
-   * saved, never submitted, never a best, and shows a PREVIEW tag.
+   * variant flags and may force its first boss and that boss's attack. Never set in production builds; such a run has
+   * no replay, is never saved, never submitted, never a best, and shows a PREVIEW tag.
    */
-  preview?: { features: Features; firstBoss?: BossKind };
+  preview?: { features: Features; firstBoss?: BossKind; forceAttack?: ForceAttack };
   isTouch: () => boolean;
   /** Quit to the title screen. */
   quit: (scene: Phaser.Scene) => void;
@@ -792,7 +793,7 @@ export class GameScene extends Phaser.Scene {
     this.sim = new Sim(run.seed, this.cfg.difficulty, {
       hero: this.cfg.hero,
       ...(this.cfg.startWave ? { startWave: this.cfg.startWave } : {}),
-      ...(this.cfg.preview ? { features: this.cfg.preview.features, ...(this.cfg.preview.firstBoss ? { firstBoss: this.cfg.preview.firstBoss } : {}) } : {}),
+      ...(this.cfg.preview ? { features: this.cfg.preview.features, ...(this.cfg.preview.firstBoss ? { firstBoss: this.cfg.preview.firstBoss } : {}), ...(this.cfg.preview.forceAttack ? { forceAttack: this.cfg.preview.forceAttack } : {}) } : {}),
     });
     this.driver = new RunDriver(this.sim);
     this.runZoomed = false;
