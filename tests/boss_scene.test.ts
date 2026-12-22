@@ -4,6 +4,7 @@ import { HOLLOWS, RUNES } from '../src/data/arena';
 import { ARENA_PROPS } from '../src/render/assets';
 import * as B from '../src/render/bossScene';
 import { createState } from '../src/sim/sim';
+import { lichSpots } from '../src/sim/boss';
 import { makeParams, ticks } from '../src/sim/params';
 import type { Boss, BossKind, SimState } from '../src/sim/state';
 
@@ -343,8 +344,16 @@ describe('the signatures', () => {
   });
 
   it("the Lich's mist and wisps stay inside the arena wherever he rises", () => {
-    for (const [x0, y0] of [[60, 47], [190, 231], [300, 231], [420, 180], [120, 78]] as const) {
-      for (const [dx, dy] of B.COLD_MIST) expect([B.coldX(x0, dx) >= 84, B.coldX(x0, dx) <= 396, B.coldY(y0, dy) >= 48, B.coldY(y0, dy) <= 222]).toEqual([true, true, true, true]);
+    for (const [x0, y0] of lichSpots(P)) {
+      const at = B.COLD_MIST.map(([dx, dy]) => [B.coldX(x0, dx), B.coldY(y0, dy)] as const);
+      for (const [x, y] of at) expect(x >= 78 && x <= 402 && y >= 48 && y <= 222, `${x0},${y0}: ${x},${y}`).toBe(true);
+      // two banks over each other would be too bright (tools/check_readability.py measures one)
+      for (const [i, a] of at.entries()) for (const b of at.slice(i + 1)) expect(Math.abs(a[0] - b[0]) >= 100 || Math.abs(a[1] - b[1]) >= 18, `${x0},${y0}`).toBe(true);
+      for (const [x, y] of at) {
+        for (const [i, [mx, my]] of B.EDGE_MIST.entries()) if (!B.MIST_OF_LICH.includes(i)) expect(Math.abs(mx - x) >= 100 || Math.abs(my - y) >= 17, `${x0},${y0}: ${x},${y} over the mist at ${mx},${my}`).toBe(true);
+        for (const row of [40, 228]) expect(Math.abs(row - y), 'the two denser rows of fog').toBeGreaterThanOrEqual(16);
+      }
+      for (const [dx, dy] of B.WISPS) expect(B.coldY(y0, dy) + 8 - B.WISP_RISE > 27).toBe(true);
     }
     expect([B.wispCount(false), B.wispCount(true)]).toEqual([4, 2]);
   });

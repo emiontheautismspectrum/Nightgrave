@@ -80,7 +80,11 @@ it('every light lies where the pure half (and so the readability tool) says, as 
       const lamps = ARENA_PROPS.props.filter((p) => LAMPS[p.sprite] !== undefined).map((p) => [Math.round(p.x + p.w / 2), p.baseY + LAMPS[p.sprite]!]);
       expect(lamps.length).toBeGreaterThan(2);
       expect(v.lamps.map((o) => [o.x, o.y])).toEqual(lamps);
-      for (const o of v.lamps) expect([o.tex, o.alpha, o.drawn]).toEqual(['light_v2_warm', L.k * dim, [2 * L.rx, 2 * L.ry]]);
+      const fx2 = (run.scene as unknown as { fx2: { lampLevel(i: number): number } | null }).fx2;
+      v.lamps.forEach((o, i) => {
+        expect([o.tex, o.drawn]).toEqual(['light_v2_warm', [2 * L.rx, 2 * L.ry]]);
+        expect(o.alpha).toBeCloseTo(L.k * dim * (fx2 ? fx2.lampLevel(i) : 1), 9); // (the lamps die for a boss: the effects layer)
+      });
       expect([v.hero.tex, v.hero.x, v.hero.y, v.hero.drawn]).toEqual(['light_v2_warm', Math.round(st.hero.x), Math.round(st.hero.y) + 2, [2 * H.r, 2 * H.r]]);
       expect(v.hero.alpha).toBeGreaterThanOrEqual(H.k * dim - 1e-9);
       expect(v.hero.alpha).toBeLessThanOrEqual((H.k + H.parry) * dim + 1e-9);
