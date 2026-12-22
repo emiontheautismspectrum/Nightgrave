@@ -12,6 +12,7 @@ import { dashCooldownLeft, dashDirection, isDashing, isFading, isInvulnerable, i
 import { drawHeroFx } from './heroView';
 import { arcGeom, arcPixels, type ArcGeom } from './knightArc';
 import { heroDef } from '../data/heroes';
+import { HeroPose, ticksOf, wantPose } from './heroPose';
 import { flipSide, heroAnchor, heroBox, HERO_VIEWS, pickFacing, poseKeys, ringPixels, type Facing, type HeroAnim, type HeroView, type PoseKeys, type SkinId } from './heroViews';
 import { HOLLOWS, RUNES } from '../data/arena';
 import type { BossKind, SimEvent } from '../sim/state';
@@ -42,7 +43,7 @@ import { decayAlpha, doubleActive, LABEL, LABEL_MS, labelSpot, multColor, type L
 import { emitAudioEvent } from './events';
 import { InputCollector } from './input';
 import { settingsPage, type MenuCtx } from './menus';
-import { canRestart, isPortraitView, RunDriver, type PauseReason } from './runDriver';
+import { canRestart, isPortraitView, RunDriver, STEP_MS, type PauseReason } from './runDriver';
 import { cardLines, ContextHints, getDevice, hintText } from './hints';
 import { t as tr } from '../i18n';
 import { fmtDayMonth, fmtDec, fmtInt } from '../i18n/format';
@@ -73,8 +74,6 @@ const ARENA_RECT = MANIFEST.layout.arena as [number, number, number, number];
 const OVERHANG_DEPTH = 8; // forest overhang reaches at most 8 px into the arena (arena_layout.OVERHANG_MAX)
 /** Base y of the portal altar prop: the shade and its ignite telegraph draw in front of it. */
 const ALTAR_BASE = ARENA_PROPS.props.find((p) => p.sprite === 'portal_altar')?.baseY ?? 0;
-/** The hero moved this much (px) since the last frame: he runs. */
-const MOVED_PX = 0.3;
 const FONT = '"Press Start 2P", monospace';
 
 export type HeroKind = HeroId;
@@ -147,7 +146,8 @@ export class GameScene extends Phaser.Scene {
   private poses!: PoseKeys;
   private pose: HeroAnim = 'idle';
   private face: Facing = 'side';
-  private facePos = { x: 0, y: 0 };
+  /** Which pose and for how long, by sim ticks (src/render/heroPose.ts): never by render frames. */
+  private timing = new HeroPose(0, 0);
   private declare hitboxGfx?: Phaser.GameObjects.Graphics;
   private shadow!: Phaser.GameObjects.Image;
   private pulse!: Phaser.GameObjects.Sprite;
@@ -877,6 +877,7 @@ export class GameScene extends Phaser.Scene {
     if (!save().settings.touchHintSeen && !this.hint) this.showTouchHint();
     this.takeView();
     this.hero.setVisible(true);
+    this.timing = new HeroPose(this.sim.state.hero.x, this.sim.state.hero.y);
     this.playHero('idle');
     this.shadow.setVisible(true).setFrame(frame(this.view.shadow as SpriteName));
   }
@@ -913,18 +914,35 @@ export class GameScene extends Phaser.Scene {
   private faceHero(press = false): void {
     const st = this.sim.state;
     const h = st.hero;
-    const step = { x: h.x - this.facePos.x, y: h.y - this.facePos.y }; // (not dirX / dirY: stale in a dash's last tick)
-    const moved = Math.abs(step.x) + Math.abs(step.y) > MOVED_PX;
-    if (!press) this.facePos = { x: h.x, y: h.y };
+    const step = this.timing.step; // (not dirX / dirY: stale in a dash's last tick)
     const aim = { x: h.aimX, y: h.aimY };
     if (press) this.face = pickFacing(this.face, aim, aim, 'parry');
     else if (isDashing(st, this.sim.params)) this.face = pickFacing(this.face, { x: h.dashDirX, y: h.dashDirY }, aim, 'dash');
-    else if (!this.parrying()) this.face = pickFacing(this.face, step, aim, moved ? 'move' : 'idle');
+    else if (!this.parrying()) this.face = pickFacing(this.face, step, aim, this.timing.moved() ? 'move' : 'idle');
   }
 
   /** The parry pose is still being shown (it outlasts the pulse a little). */
   private parrying(): boolean {
-    return (this.pose === 'parry' && this.hero.anims.isPlaying) || isParryActive(this.sim.state, this.sim.params);
+    return (this.pose === 'parry' && this.timing.parrying()) || isParryActive(this.sim.state, this.sim.params);
+  }
+
+  /** After a sim tick and its events: turn the hero and pick his pose. */
+  private poseHero(): void {
+    const st = this.sim.state;
+    if (!st.alive) return;
+    this.faceHero();
+    const want = wantPose({ dashing: isDashing(st, this.sim.params), parrying: this.parrying(), moving: this.timing.moving(), hasRun: !!this.view.anims.run });
+    if (want && want !== this.pose) this.playHero(want);
+    else if (want) this.turnHero();
+    if (this.pose === 'parry') this.showParryFrame();
+  }
+
+  /** The parry pose is shown frame by frame from the ticks, not from Phaser's clock: no display and no pause can cut it. */
+  private showParryFrame(): void {
+    const a = this.hero.anims;
+    const frames = a.currentAnim?.frames;
+    const f = frames?.[this.timing.parryFrame(frames.length)];
+    if (f && f !== a.currentFrame) a.setCurrentFrame(f);
   }
 
   override update(_time: number, delta: number): void {
@@ -967,7 +985,9 @@ export class GameScene extends Phaser.Scene {
     if (this.zoomed) this.runZoomed = true;
     this.killsThisTick = [];
     this.pointsThisTick = 0;
+    this.timing.tick(this.sim.state.tick, this.sim.state.hero.x, this.sim.state.hero.y);
     for (const e of this.sim.state.events) this.onEvent(e);
+    this.poseHero();
     if (this.pointsThisTick > 0) {
       // the points of this tick's parry, gold under Double Score, clear of projectiles, kills and the multiplier label
       const txt = `+${Math.round(this.pointsThisTick)}`;
@@ -1015,6 +1035,8 @@ export class GameScene extends Phaser.Scene {
         }
         this.faceHero(true);
         this.playHero('parry');
+        this.hero.anims.pause(); // showParryFrame moves it
+        this.timing.parry(ticksOf(this.anims.get(this.poses.parry[this.face])?.duration ?? 0, STEP_MS));
         break;
       }
       case 'parry_hit':
@@ -1024,9 +1046,10 @@ export class GameScene extends Phaser.Scene {
         this.killsThisTick.push({ x: e.x, y: e.y });
         this.pointsThisTick += e.points;
         if (!this.lowFx()) this.burst('parry_spark', e.x, e.y);
-        if (this.view.hitPause > 0 && this.hero.anims.isPlaying) {
-          // render-only hit-stop: the parry pose holds for a moment (the sim never pauses)
-          this.hero.anims.pause();
+        // render-only hit-stop: the pose holds for a moment (the sim never pauses)
+        if (this.pose === 'parry') this.timing.hit(ticksOf(this.view.hitPause, STEP_MS));
+        else if (this.view.hitPause > 0 && this.hero.anims.isPlaying) {
+          this.hero.anims.pause(); // (a pulse during a dash)
           this.time.delayedCall(this.view.hitPause, () => this.hero.anims.resume());
         }
         this.vibrate(12);
@@ -1212,11 +1235,9 @@ export class GameScene extends Phaser.Scene {
     this.bossView.draw(st, p, !(this.lowFx() || this.reducedFx()));
     this.drawChevron();
     this.drawKnightArc();
-    if (st.alive) {
-      this.faceHero();
-      const want = isDashing(st, p) ? 'dash' : this.parrying() ? null : this.view.anims.run && this.moving() ? 'run' : 'idle';
-      if (want && want !== this.pose) this.playHero(want);
-      else if (want) this.turnHero();
+    if (st.alive && this.driver.paused && this.pose === 'run') {
+      this.timing.stand(); // no tick comes
+      this.playHero('idle');
     }
     this.hero.setFlipX(flipSide(this.hero.anims.currentAnim?.key ?? '', h.facing));
     if (import.meta.env.DEV && this.cfg.preview?.hitbox) this.hitboxGfx = drawHitbox(this.hitboxGfx?.active ? this.hitboxGfx : this.add.graphics(), h.x, h.y);
@@ -1398,7 +1419,7 @@ export class GameScene extends Phaser.Scene {
     if (!this.view.dust || !st.alive || this.lowFx()) return;
     const h = st.hero;
     const dot = h.dirX * this.lastDir.x + h.dirY * this.lastDir.y;
-    if (dot < 0 && this.moving() && this.time.now - this.lastDir.at > 150) {
+    if (dot < 0 && this.timing.moved() && this.time.now - this.lastDir.at > 150) {
       const d = this.add.sprite(Math.round(h.x - h.dirX * 4), Math.round(h.y + 4), ATLAS, frame('dust_puff')).setDepth(D_YSORT + h.y + 3.5);
       d.play('dust_puff').once(Phaser.Animations.Events.ANIMATION_COMPLETE, () => d.destroy());
       this.lastDir.at = this.time.now;
@@ -1671,15 +1692,6 @@ export class GameScene extends Phaser.Scene {
       if (a !== target) p.s.setAlpha(a < target ? Math.min(target, a + FADE_PER_MS * dt) : Math.max(target, a - FADE_PER_MS * dt));
     }
   }
-
-  /** Stateful (it stores the position): a second call in the same frame says no. */
-  private moving(): boolean {
-    const h = this.sim.state.hero;
-    const last = this.lastPos;
-    this.lastPos = { x: h.x, y: h.y };
-    return Math.abs(h.x - last.x) + Math.abs(h.y - last.y) > MOVED_PX;
-  }
-  private lastPos = { x: 0, y: 0 };
 }
 
 /**
