@@ -1,5 +1,34 @@
 """Expected sizes (frame w, frame h, frame count) of every generated asset. The validator enforces this."""
 
+# The skins (docs/HERO_ART_SPEC.md; SkinId in src/render/heroViews.ts), whether their art exists yet or not. A sprite named
+# `<skin>_...` obeys the hero colour rule (validate_palette.py), is measured (check_readability.py) and drawn on the
+# review sheets (hero_sheet.py).
+HERO_SKINS = ("knight", "wisp", "mage", "monk")
+# The names of the five poses: a skin uses one of each (the Wisp and the Monk may leave out what they do not have).
+HERO_POSES = {"idle": ("idle",), "run": ("run",), "parry": ("parry", "pulse", "cast"), "dash": ("dash", "blink"),
+              "death": ("death",)}
+HERO_VIEWS = {"side": "", "front": "_dn", "back": "_up"}
+
+
+def hero_set(skin, w, h, anims, views=("side", "front", "back")):
+    """The SPRITES rows of one skin. `anims`: {animation: frames}, e.g. {"idle": 6, "run": 8, "cast": 4, "blink": 3,
+    "death": 8}. The side set first, then the front (`_dn`) and the back (`_up`), without the death (side only).
+    `views=("side",)` for a skin that looks the same from everywhere (omni, like the Wisp).
+    Use: SPRITES = {**hero_set("mage", 16, 24, {...}), ...}"""
+    assert skin in HERO_SKINS, f"{skin} is not in HERO_SKINS"
+    assert w % 2 == 0 and h % 2 == 0, f"{skin}: {w}x{h}, a hero needs even sizes (whole-pixel anchors)"
+    known = {a for names in HERO_POSES.values() for a in names}
+    assert set(anims) <= known, f"{skin}: unknown animations {sorted(set(anims) - known)}"
+    return {f"{skin}_{a}{HERO_VIEWS[v]}": (w, h, n) for v in views for a, n in anims.items() if v == "side" or a != "death"}
+
+
+def hero_rows(skin, sprites):
+    """[(sprite, pose, view)] of the body sprites of `skin` present in `sprites`: per view, in the order of the poses.
+    (Effect sprites such as knight_bash are not body sprites.)"""
+    return [(n, pose, view) for view, suffix in HERO_VIEWS.items() for pose, names in HERO_POSES.items()
+            for n in (f"{skin}_{a}{suffix}" for a in names) if n in sprites]
+
+
 SPRITES = {
     # heroes
     "knight_idle": (16, 16, 4), "knight_run": (16, 16, 6), "knight_parry": (16, 16, 3),

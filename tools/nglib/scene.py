@@ -61,5 +61,12 @@ def compose_rgb(bg, sprites, props, actors=(), telegraphs=(), alphas=None, overr
     return np.clip(np.round(img), 0, 255).astype(np.uint8)
 
 
+def hero_actor(sprites, name, f, x, y, flip=False):
+    """A hero and his shadow for a hero at (x, y), as GameScene places them (src/render/heroViews.ts): the sprite's bottom
+    edge on the feet line y + 4 and centred on x, whatever its size; the shadow's centre at y + 5."""
+    h, w = sprites[name][f].shape
+    return [("hero_shadow", 0, x - 6, y + 2, y + 4, False), (name, f, x - w // 2, y + 4 - h, y + 4, flip)]
+
+
 def upscale(a, s):
     return np.repeat(np.repeat(a, s, axis=0), s, axis=1)

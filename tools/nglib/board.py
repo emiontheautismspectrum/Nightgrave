@@ -5,7 +5,7 @@ from . import canvas as C
 from . import font
 from .palette import NAMES
 from .palette import RGB
-from .scene import W, compose_rgb, upscale
+from .scene import W, compose_rgb, hero_actor, upscale
 
 SCALE = 3
 
@@ -45,10 +45,9 @@ def style_board(art, game, order, title):
     """Gameplay sprites in context on the revised arena + a labelled catalogue of every gameplay sprite."""
     sp = {**art["sprites"], **game}
     cx, cy = art["layout"]["heroSpawn"]
-    actors = [("hero_shadow", 0, cx - 6, cy + 2, cy + 4, False), ("parry_pulse", 1, cx - 12, cy - 14, cy + 4, False),
-              ("knight_parry", 1, cx - 8, cy - 12, cy + 4, False),
-              ("hero_shadow", 0, cx + 54, cy + 22, cy + 24, False), ("dash_trail", 0, cx + 40, cy + 4, cy + 23, False),
-              ("wisp_idle", 0, cx + 52, cy + 8, cy + 24, False),
+    knight, wisp = hero_actor(sp, "knight_parry", 1, cx, cy), hero_actor(sp, "wisp_idle", 0, cx + 60, cy + 20)
+    actors = [knight[0], ("parry_pulse", 1, cx - 12, cy - 14, cy + 4, False), knight[1],
+              wisp[0], ("dash_trail", 0, cx + 40, cy + 4, cy + 23, False), wisp[1],
               ("orb_small", 0, cx + 20, cy - 20, cy - 14, False), ("orb_large", 0, cx - 60, cy - 30, cy - 20, False),
               ("rune_shard", 0, cx + 30, cy + 40, cy + 48, False), ("blade", 0, cx + 90, cy - 30, cy - 14, False),
               ("wraith", 0, cx - 40, cy + 40, cy + 56, False)]
@@ -74,7 +73,7 @@ def stress_board(art, game, title, count=80, seed=4242):
              + ["orb_armored"] * 5 + ["orb_split"] * 4 + ["blood_sigil"] * 1)[:count]
     actors = []
     for hx, hy in heroes:
-        actors += [("hero_shadow", 0, hx - 6, hy + 2, hy + 4, False), ("knight_idle", 0, hx - 8, hy - 12, hy + 4, False)]
+        actors += hero_actor(sp, "knight_idle", 0, hx, hy)
     for k in kinds:
         while True:
             x, y = rng.uniform(x0 + 4, x1 - 4), rng.uniform(y0 + 4, y1 - 4)

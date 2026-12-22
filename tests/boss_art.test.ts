@@ -343,7 +343,7 @@ describe('boss art: atlas', () => {
     chain_iron: [8, 8, 2], chain_violet: [8, 8, 2], chain_wrap_iron: [16, 16, 2], chain_wrap_violet: [16, 16, 2],
   };
 
-  it('every new frame name exists in the atlas JSON with its source size; the atlas is still 512 x 1024', () => {
+  it('every new frame name exists in the atlas JSON with its source size; the atlas is 512 x 2048 (stage H0)', () => {
     for (const [n, [w, h, c]] of Object.entries(NEW)) {
       expect([SPRITES[n]?.w, SPRITES[n]?.h, SPRITES[n]?.frames, SPRITES[n]?.group], n).toEqual([w, h, c, 'gameplay']);
       for (let i = 0; i < c; i++) {
@@ -353,7 +353,7 @@ describe('boss art: atlas', () => {
         expect(f!.frame.w * f!.frame.h).toBeGreaterThan(0);
       }
     }
-    expect(atlas.meta.size).toEqual({ w: 512, h: 1024 });
+    expect(atlas.meta.size).toEqual({ w: 512, h: 2048 });
   });
 
   it('only the dark boss frames and the dark effects (fx_) are stored trimmed; every other frame is whole', () => {

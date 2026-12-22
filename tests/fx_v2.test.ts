@@ -65,10 +65,10 @@ describe('the layer\'s parts', () => {
     expect(roll(7)).not.toEqual(roll(8));
   });
 
-  it('the new sprites use at most 6% of the unchanged 512 x 1024 atlas', () => {
+  it('the new sprites use at most 6% of 512 x 1024 (the atlas is twice as high since stage H0)', () => {
     const frames = Object.entries((atlas as unknown as { frames: Record<string, { frame: { w: number; h: number } }> }).frames);
     const area = frames.filter(([n]) => n.startsWith('fx_')).reduce((a, [, f]) => a + (f.frame.w + 2) * (f.frame.h + 2), 0);
-    expect(atlas.meta.size).toEqual({ w: 512, h: 1024 });
+    expect(atlas.meta.size).toEqual({ w: 512, h: 2048 });
     expect(area).toBeGreaterThan(1000);
     expect(area / (512 * 1024)).toBeLessThanOrEqual(0.06);
   });
