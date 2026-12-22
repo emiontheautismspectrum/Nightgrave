@@ -47,6 +47,9 @@ export class FxView {
   /** The pickup's own cues, at the pickup's depth (masked by the keep-out grid and the hero's box). */
   private readonly top: Phaser.GameObjects.Graphics;
   private readonly edge: Phaser.GameObjects.Graphics;
+  /** The blood-moon tint: one flat rectangle on the ground (below every telegraph, threat and prop) and its strength. */
+  private readonly moon: Phaser.GameObjects.Graphics;
+  private moonK = 0;
   private readonly pickGlow: Img;
   private readonly glows: Img[] = [];
   private readonly heroGlow: Img;
@@ -88,6 +91,8 @@ export class FxView {
     const img = (name: SpriteName, depth: number, x = 0, y = 0): Img => scene.add.image(x, y, ATLAS, frame(name)).setDepth(depth).setVisible(false);
     this.g = scene.add.graphics().setDepth(FX_DEPTH.parts).setName('fx_v2_layer');
     this.edge = scene.add.graphics().setDepth(FX_DEPTH.edge);
+    this.moon = scene.add.graphics().setDepth(FX_DEPTH.moon).setVisible(false);
+    this.moon.fillStyle(FX_COL.bloodDark, 1).fillRect(-64, -64, 608, 398);
     this.top = scene.add.graphics().setDepth(PICKUP_DEPTH - 0.1);
     this.pickGlow = img('fx_glow_gold', PICKUP_DEPTH - 0.05);
     this.heroGlow = img('fx_glow_hero', FX_DEPTH.hero);
@@ -114,6 +119,7 @@ export class FxView {
     this.now = 0;
     this.rest = 0;
     this.edgeAt = -1000;
+    this.moonK = 0;
     this.windSeen = -1;
     this.waveAt = -1;
     this.dash = null;
@@ -467,6 +473,9 @@ export class FxView {
         g.img.setPosition(Math.round(st.hero.x), Math.round(st.hero.y) - 4).setFlipX(d.flip);
       }
     }
+    const up = st.boss && st.boss.deathTick < 0 ? 1 : -1;
+    this.moonK = Math.max(0, Math.min(1, this.moonK + up / FX.moonFadeTicks));
+    if (m.motes !== 'off' && this.now % (m.motes === 'full' ? 9 : 18) === 0) this.mote();
     if (m.edge !== 'off') {
       const a = st.boss?.attack;
       if (a && st.tick >= a.windStart && a.windStart !== this.windSeen) {
@@ -485,6 +494,16 @@ export class FxView {
       this.now++;
       this.parts.step();
     }
+  }
+
+  /** One more mote: an ember rising from a lamp, or a pale speck that drifts over the clearing. */
+  private mote(): void {
+    const d = this.dice;
+    const { x0, y0, x1, y1 } = this.host.view();
+    if (d.next() < 0.4) {
+      const l = this.lights[Math.floor(d.next() * this.lights.length)];
+      if (l) this.parts.add(l.x + d.span(-9, 9), l.y + d.span(-8, 0), d.span(-0.06, 0.06), d.span(-0.26, -0.12), d.span(110, 220), d.next() < 0.3 ? FX_COL.amber : FX_COL.dry, 1, P_MOTE | P_FADE);
+    } else this.parts.add(d.span(x0, x1), d.span(y0, y1), d.span(-0.1, 0.16), d.span(-0.1, 0.03), d.span(150, 280), d.next() < 0.5 ? FX_COL.moon : FX_COL.dry, 1, P_MOTE | P_FADE);
   }
 
   private pulse(k: number): void {
@@ -525,6 +544,8 @@ export class FxView {
     this.drawPickup(st, m);
     this.drawGround(st, m);
     this.drawGlows(st, m);
+    this.moon.setVisible(m.moon !== 'off' && this.moonK > 0);
+    if (this.moon.visible) this.moon.setAlpha(FX.moonAlpha * this.moonK * (m.moon === 'full' ? 1 : 0.5));
     this.drawEdge(m);
     this.drawCues(st, p, m);
     this.drawDash(st, m);
@@ -683,8 +704,9 @@ export class FxView {
     if (q.count === 0) return;
     let col = -1;
     let last: Phaser.GameObjects.Graphics | null = null;
+    const motes = this.modes.motes === 'off'; // (switched off in the middle of a run: gone at once)
     for (let i = 0; i < FX.particles; i++) {
-      if (!q.shown(i)) continue;
+      if (!q.shown(i) || (motes && q.flags[i]! & P_MOTE)) continue;
       const top = (q.flags[i]! & P_TOP) !== 0;
       const g = top ? this.top : this.g;
       if (q.col[i] !== col || g !== last) g.fillStyle((col = q.col[i]!), 1);
