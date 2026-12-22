@@ -2,15 +2,17 @@
  * Stage H0: the hero view table (src/render/heroViews.ts, pure): any even size, three facings, one feet line. The two
  * existing heroes must land on exactly the pixels they always did.
  */
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import manifest from '../assets/atlas/manifest.json';
 import atlas from '../assets/atlas/nightgrave.json';
 import { HERO_IDS } from '../src/data/heroes';
+import { FEATURES } from '../src/data/features';
 import {
-  FACING_HYSTERESIS, FEET_Y, flipSide, heroAnchor, heroBox, heroRate, HERO_VIEWS, MENU_BOX, menuSprite, pickFacing, poseKeys, resolveKey, SKIN_IDS,
+  FACING_HYSTERESIS, FEET_Y, flipSide, heroAnchor, heroBox, heroRate, HERO_VIEWS, MENU_BOX, menuSprite, pickFacing, poseKeys, resolveKey, ringPixels, SKIN_IDS,
   type Facing, type HeroAnim,
 } from '../src/render/heroViews';
 import { CLIENT_VERSION, tuningFingerprint } from '../src/shared/version';
+import { parseDevPreview } from '../src/web/devPreview';
 import OLD from './fixtures/atlas_frames.json';
 
 const SPRITES = manifest.sprites as Record<string, { w: number; h: number; frames: number }>;
@@ -215,6 +217,39 @@ describe('pickFacing', () => {
       return Array.from({ length: 300 }, (_, i) => (f = pickFacing(f, v(i * 13), v(i * 7), (['move', 'idle', 'parry', 'dash'] as const)[i % 4]!)));
     };
     expect(walk()).toEqual(walk());
+  });
+});
+
+describe('dev preview: ?skin= and ?hitbox=1', () => {
+  const parse = (q: string) => parseDevPreview(new URLSearchParams(q));
+
+  it('a skin of the atlas is taken, alone or with the other parameters, under the production rules', () => {
+    expect(parse('skin=wisp')).toEqual({ features: FEATURES, flags: [], skin: 'wisp' });
+    expect(parse('hitbox=1')).toEqual({ features: FEATURES, flags: [], hitbox: true });
+    expect(parse('flags=bosses&play=1&wave=3&boss=toller&attack=toll&skin=knight&hitbox=1&fx=2')).toMatchObject({ flags: ['bosses'], firstBoss: 'toller', forceAttack: { boss: 'toller', pattern: 'toll' }, fx: true, skin: 'knight', hitbox: true });
+    for (const q of ['hitbox=0', 'hitbox=', 'hitbox=true', 'hero=wisp']) expect(parse(q)).toBeNull();
+  });
+
+  it('an unknown skin, or one without frames in the atlas, is ignored with a warning', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    for (const [i, s] of ['paladin', '', '__proto__', ...SKIN_IDS.filter((k) => !HERO_VIEWS[k].available)].entries()) {
+      expect(parse(`skin=${s}`), s).toBeNull();
+      expect(warn).toHaveBeenCalledTimes(i + 1);
+      expect(String(warn.mock.lastCall)).toContain('[dev preview] ignored');
+    }
+    warn.mockRestore();
+  });
+
+  it('the hurtbox ring: whole pixels, one px wide, on the circle, each once', () => {
+    for (const [x, y] of [[240, 135], [100.4, 77.7]] as const) {
+      const px = ringPixels(x, y, 3);
+      expect(new Set(px.map(String)).size).toBe(px.length);
+      expect(px.length).toBeGreaterThanOrEqual(16);
+      for (const [a, b] of px) {
+        expect(Number.isInteger(a) && Number.isInteger(b)).toBe(true);
+        expect(Math.abs(Math.hypot(a + 0.5 - x, b + 0.5 - y) - 3)).toBeLessThan(0.75);
+      }
+    }
   });
 });
 

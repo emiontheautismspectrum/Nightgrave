@@ -5,6 +5,7 @@
 import type { FakeObject, FakeScene } from './fake_phaser';
 import type { Features } from '../src/data/features';
 import type { HeroId } from '../src/data/heroes';
+import type { SkinId } from '../src/render/heroViews';
 import type { ForceAttack } from '../src/sim/boss';
 import type { BossKind, SimState } from '../src/sim/state';
 import type { Sim } from '../src/sim/sim';
@@ -14,7 +15,7 @@ export interface LookRun {
   seed: number;
   hero: HeroId;
   startWave?: number;
-  preview?: { features: Features; firstBoss?: BossKind; forceAttack?: ForceAttack; fx?: boolean };
+  preview?: { features: Features; firstBoss?: BossKind; forceAttack?: ForceAttack; fx?: boolean; skin?: SkinId; hitbox?: boolean };
   settings?: Record<string, unknown>;
   bot?: number;
   /** The hero stands still. */

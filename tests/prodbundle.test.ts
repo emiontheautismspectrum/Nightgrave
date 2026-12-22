@@ -31,6 +31,11 @@ describe('production bundle', () => {
       // the FX_V2 effects (?fx=2, src/render/fxV2.ts) are dark: neither the parameter nor the layer is in the bundle
       expect(js).not.toMatch(/get\("fx"\)|get\('fx'\)/);
       expect(js).not.toContain('fx_v2_layer');
+      // the skin and hurtbox preview (?skin=, ?hitbox=1, src/render/heroViews.ts) is `npm run dev` only
+      expect(js).not.toMatch(/get\(["'`](skin|hitbox)["'`]\)/);
+      expect(js).not.toMatch(/hitbox/i);
+      expect(js).not.toMatch(/preview\?*\.skin|\bskin:/);
+      expect(js).not.toMatch(/unknown skin|no idle frames/);
       // no source maps anywhere, no source-map comment in any bundle
       const walk = (d: string): string[] => readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(join(d, e.name)) : [join(d, e.name)]));
       const every = walk(out);

@@ -162,7 +162,9 @@ async function boot(): Promise<void> {
             }
           : () => ({ seed: crypto.getRandomValues(new Uint32Array(1))[0] ?? 1, label: '' }),
       ...(devWave ? { startWave: devWave } : {}),
-      ...(devPreview ? { preview: { features: devPreview.features, ...(devPreview.firstBoss ? { firstBoss: devPreview.firstBoss } : {}), ...(devPreview.forceAttack ? { forceAttack: devPreview.forceAttack } : {}), ...(devPreview.fx ? { fx: true } : {}) } } : {}),
+      ...(devPreview ? { preview: { features: devPreview.features, ...(devPreview.firstBoss ? { firstBoss: devPreview.firstBoss } : {}), ...(devPreview.forceAttack ? { forceAttack: devPreview.forceAttack } : {}), ...(devPreview.fx ? { fx: true } : {}),
+        // (?skin= and ?hitbox=1: `npm run dev` only, not even in a smoke build)
+        ...(import.meta.env.DEV && devPreview.skin ? { skin: devPreview.skin } : {}), ...(import.meta.env.DEV && devPreview.hitbox ? { hitbox: true } : {}) } } : {}),
       isTouch,
       quit: (scene) => scene.scene.start('title', titleConfig),
     };

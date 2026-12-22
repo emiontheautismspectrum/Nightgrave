@@ -5,14 +5,14 @@
 import Phaser from 'phaser';
 import { addText, setTextColor, setTextValue, snap, type UIText } from './text';
 import { TITLE, VIEW_HEIGHT, VIEW_WIDTH } from '../config';
-import { TICK_RATE, type Difficulty } from '../data/tuning';
+import { TICK_RATE, TUNING, type Difficulty } from '../data/tuning';
 import { utcDateKey } from '../daily';
 import { encodeReplay, type Replay } from '../sim/replay';
 import { dashCooldownLeft, dashDirection, isDashing, isFading, isInvulnerable, isParryActive, parryCooldownLeft, parryCooldownOf, Sim } from '../sim/sim';
 import { drawHeroFx } from './heroView';
 import { arcGeom, arcPixels, type ArcGeom } from './knightArc';
 import { heroDef } from '../data/heroes';
-import { flipSide, heroAnchor, heroBox, HERO_VIEWS, pickFacing, poseKeys, type Facing, type HeroAnim, type HeroView, type PoseKeys, type SkinId } from './heroViews';
+import { flipSide, heroAnchor, heroBox, HERO_VIEWS, pickFacing, poseKeys, ringPixels, type Facing, type HeroAnim, type HeroView, type PoseKeys, type SkinId } from './heroViews';
 import { HOLLOWS, RUNES } from '../data/arena';
 import type { BossKind, SimEvent } from '../sim/state';
 import type { ForceAttack } from '../sim/boss';
@@ -99,9 +99,10 @@ export interface RunConfig {
   /**
    * Dev preview only (`npm run dev` with ?flags= / ?boss=, src/web/devPreview.ts): the run is simulated under these
    * variant flags and may force its first boss and that boss's attack. Never set in production builds; such a run has
-   * no replay, is never saved, never submitted, never a best, and shows a PREVIEW tag.
+   * no replay, is never saved, never submitted, never a best, and shows a PREVIEW tag. `skin`: the look of another
+   * skin over the same sim hero; `hitbox`: the true hurtbox is drawn (both render-only).
    */
-  preview?: { features: Features; firstBoss?: BossKind; forceAttack?: ForceAttack; fx?: boolean };
+  preview?: { features: Features; firstBoss?: BossKind; forceAttack?: ForceAttack; fx?: boolean; skin?: SkinId; hitbox?: boolean };
   isTouch: () => boolean;
   /** Quit to the title screen. */
   quit: (scene: Phaser.Scene) => void;
@@ -147,6 +148,7 @@ export class GameScene extends Phaser.Scene {
   private pose: HeroAnim = 'idle';
   private face: Facing = 'side';
   private facePos = { x: 0, y: 0 };
+  private declare hitboxGfx?: Phaser.GameObjects.Graphics;
   private shadow!: Phaser.GameObjects.Image;
   private pulse!: Phaser.GameObjects.Sprite;
   private reticle!: Phaser.GameObjects.Image;
@@ -872,9 +874,9 @@ export class GameScene extends Phaser.Scene {
     this.shadow.setVisible(true).setFrame(frame(this.view.shadow as SpriteName));
   }
 
-  /** The look for this run: the hero's own skin. */
+  /** The look for this run: the hero's own skin (dev preview only: `?skin=` puts another one over the same sim hero). */
   private takeView(): void {
-    const skin: SkinId = this.cfg.hero;
+    const skin: SkinId = (import.meta.env.DEV ? this.cfg.preview?.skin : undefined) ?? this.cfg.hero;
     this.view = HERO_VIEWS[skin];
     this.poses = poseKeys(skin, hasSprite);
     this.face = 'side';
@@ -1209,6 +1211,7 @@ export class GameScene extends Phaser.Scene {
       else if (want) this.turnHero();
     }
     this.hero.setFlipX(flipSide(this.hero.anims.currentAnim?.key ?? '', h.facing));
+    if (import.meta.env.DEV && this.cfg.preview?.hitbox) this.hitboxGfx = drawHitbox(this.hitboxGfx?.active ? this.hitboxGfx : this.add.graphics(), h.x, h.y);
 
     // projectiles: sync sprite pool with sim state by id
     const seen = new Set<number>();
@@ -1669,6 +1672,16 @@ export class GameScene extends Phaser.Scene {
     return Math.abs(h.x - last.x) + Math.abs(h.y - last.y) > MOVED_PX;
   }
   private lastPos = { x: 0, y: 0 };
+}
+
+/**
+ * Dev preview only (?hitbox=1; not in a production bundle: tests/prodbundle.test.ts): the TRUE hurtbox, a ring round the
+ * sim position, whatever the size of the sprite.
+ */
+function drawHitbox(g: Phaser.GameObjects.Graphics, x: number, y: number): Phaser.GameObjects.Graphics {
+  g.setDepth(D_FOG - 0.4).clear().fillStyle(0xd9d2c0, 0.6);
+  for (const [px, py] of ringPixels(x, y, TUNING.hero.radius)) g.fillRect(px, py, 1, 1);
+  return g;
 }
 
 /**

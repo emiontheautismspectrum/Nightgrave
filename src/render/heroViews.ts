@@ -145,3 +145,16 @@ export function pickFacing(prev: Facing, move: Vec, aim: Vec, mode: FacingMode):
   if (prev === 'side' ? !(ay > FACING_HYSTERESIS * ax) : ax > FACING_HYSTERESIS * ay) return 'side';
   return y > 0 ? 'down' : 'up';
 }
+
+// ---------------------------------------------------------------- dev preview (?hitbox=1)
+
+/** The whole pixels of a 1 px ring of radius `r` around (x, y): the pixel containing each point of the circle. */
+export function ringPixels(x: number, y: number, r: number): [number, number][] {
+  const out = new Map<string, [number, number]>();
+  for (let i = 0; i < 64; i++) {
+    const a = (i / 64) * Math.PI * 2;
+    const p: [number, number] = [Math.floor(x + Math.cos(a) * r), Math.floor(y + Math.sin(a) * r)];
+    out.set(p.join(), p);
+  }
+  return [...out.values()];
+}

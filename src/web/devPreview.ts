@@ -6,8 +6,12 @@
  * run's Sim with `withFeatures(...)`, `?boss=thorn|toller|eye|lich` forces the first boss (an unrecorded option, like
  * `?wave=`), and `?attack=<pattern>` (with `&chain=iron|break` for the chains) every attack of that boss. A preview run is never saved, never submitted, never counts as a best and shows a PREVIEW tag.
  * `?fx=2` (alone or with the others) draws the dark effects of src/render/fxV2.ts; it changes nothing in the Sim.
+ * `?skin=knight|wisp|mage|monk` draws that skin's sprites (src/render/heroViews.ts) over the sim hero of `?hero=`, and
+ * `?hitbox=1` the true hurtbox: both alone or with the others, render-only.
  */
+import manifest from '../../assets/atlas/manifest.json';
 import { FEATURE_FLAGS, withFeatures, type FeatureFlag, type Features } from '../data/features';
+import { resolveKey, SKIN_IDS, type SkinId } from '../render/heroViews';
 import type { ForceAttack } from '../sim/boss';
 import type { BossKind, BossPattern } from '../sim/state';
 
@@ -20,6 +24,10 @@ export interface DevPreview {
   forceAttack?: ForceAttack;
   /** `?fx=2`: the FX_V2 effects are drawn (render-only). */
   fx?: true;
+  /** `?skin=`: the look of this skin over the sim hero (render-only). */
+  skin?: SkinId;
+  /** `?hitbox=1`: the true hurtbox is drawn (render-only). */
+  hitbox?: true;
 }
 
 const NAMES: readonly string[] = [...FEATURE_FLAGS, 'bosses'];
@@ -54,6 +62,16 @@ function parseAttack(q: URLSearchParams, boss: BossKind | undefined, features: F
   return { boss: kind, pattern, ...(pattern === 'chains' && chain ? { chain } : {}) };
 }
 
+/** `?skin=`: one whose sprites are in the atlas; anything else is ignored with a warning. */
+function parseSkin(q: URLSearchParams): SkinId | undefined {
+  const s = q.get('skin');
+  if (s === null) return undefined;
+  const skin = SKIN_IDS.find((k) => k === s);
+  if (!skin) return ignored(`unknown skin "${s}"`);
+  const has = (key: string): boolean => Object.hasOwn(manifest.sprites, key);
+  return has(resolveKey(skin, 'idle', 'side', has)) ? skin : ignored(`skin "${s}" has no idle frames in the atlas yet`);
+}
+
 /** Parse the preview parameters; null when the URL asks for none (then the run is an ordinary dev run). */
 export function parseDevPreview(q: URLSearchParams): DevPreview | null {
   const flags = (q.get('flags') ?? '')
@@ -66,6 +84,8 @@ export function parseDevPreview(q: URLSearchParams): DevPreview | null {
   const forceAttack = parseAttack(q, boss, features);
   const firstBoss = boss ?? forceAttack?.boss; // `attack` alone picks its boss
   const fx = q.get('fx') === '2';
-  if (!flags.length && !firstBoss && !fx) return null;
-  return { features, flags, ...(firstBoss ? { firstBoss } : {}), ...(forceAttack ? { forceAttack } : {}), ...(fx ? { fx } : {}) };
+  const skin = parseSkin(q);
+  const hitbox = q.get('hitbox') === '1';
+  if (!flags.length && !firstBoss && !fx && !skin && !hitbox) return null;
+  return { features, flags, ...(firstBoss ? { firstBoss } : {}), ...(forceAttack ? { forceAttack } : {}), ...(fx ? { fx } : {}), ...(skin ? { skin } : {}), ...(hitbox ? { hitbox } : {}) };
 }
