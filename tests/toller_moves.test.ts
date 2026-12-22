@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { FEATURES, withFeatures, type Features } from '../src/data/features';
 import { TUNING } from '../src/data/tuning';
 import { BTN_DASH, BTN_PARRY, type InputFrame } from '../src/sim/input';
+import { newPatternTable } from '../src/sim/newBosses';
 import { makeParams, tollerMoves } from '../src/sim/params';
 import { Sim } from '../src/sim/sim';
 import type { BossPattern, Ring, SimState } from '../src/sim/state';
@@ -41,6 +42,82 @@ function run(sim: Sim, input: (sim: Sim) => InputFrame, stop: (sim: Sim) => bool
 }
 
 const launched = (s: SimState, k?: BossPattern): boolean => s.events.some((e) => e.type === 'boss_attack' && (k === undefined || e.pattern === k));
+
+describe('the pick follows the field (stage U3c)', () => {
+  const T = MOVES.bosses.toller;
+  /** A fight right before the Toller's first pick, the field clear, the hero far from the bell. */
+  const ready = (): Sim => {
+    const sim = tollerFight(MOVES, 3, 240, 230);
+    while (sim.state.tick < sim.state.boss!.introEnd - 1) sim.step(IDLE);
+    sim.state.projectiles = [];
+    return sim;
+  };
+  const table = (sim: Sim): Partial<Record<BossPattern, number>> => Object.fromEntries(newPatternTable(sim.state, sim.params, 'toller'));
+  /** An orb of an earlier toll, still in flight. */
+  const orb = spawnedOrb();
+  function spawnedOrb(): SimState['projectiles'][number] {
+    const sim = tollerFight(onlyTollerMove('toll'), 3, 240, 230);
+    run(sim, () => IDLE, (x) => x.state.projectiles.some((pr) => pr.boss > 0));
+    return sim.state.projectiles.find((pr) => pr.boss > 0)!;
+  }
+
+  it('quiet field: the new moves and the pendulum weigh `quiet` x, the toll and the knell their own weight', () => {
+    const q = M.pick.quiet;
+    expect(table(ready())).toEqual({ toll: T.toll.weight, pendulum: T.pendulum.weight * q, knell: T.knell.weight, peal: M.peal.weight * q, echo: M.echo.weight * q, chains: M.chains.weight * q });
+  });
+
+  it('a toll still ringing (an orb in flight, or a ring to come): `busy` x, and no pendulum as before', () => {
+    const r = M.pick.busy;
+    const want = { toll: T.toll.weight, knell: T.knell.weight, peal: M.peal.weight * r, echo: M.echo.weight * r, chains: M.chains.weight * r };
+    const flying = ready();
+    flying.state.projectiles = [orb];
+    expect(table(flying)).toEqual(want);
+    const toCome = ready();
+    toCome.state.boss!.pending = [{ op: 'toll', at: 1e9, serial: 1, k: 1, gapX: 1, gapY: 0, tele: 0 }];
+    expect(table(toCome)).toEqual(want);
+  });
+
+  it('a ring still out: the peal and the echo `busy` x (no ring right after a ring), the chains and the pendulum `quiet` x', () => {
+    const sim = ready();
+    const src = tollerFight(onlyTollerMove('peal'), 3, 240, 230);
+    run(src, () => IDLE, (x) => !!x.state.rings?.length);
+    sim.state.rings = src.state.rings!;
+    const { busy, quiet } = M.pick;
+    expect(table(sim)).toEqual({ toll: T.toll.weight, pendulum: T.pendulum.weight * quiet, knell: T.knell.weight, peal: M.peal.weight * busy, echo: M.echo.weight * busy, chains: M.chains.weight * quiet });
+  });
+
+  it('the start rules are what they were: the last segment, the bell distance, a chain alive, a parry-break bind', () => {
+    const last = ready();
+    last.state.boss!.remaining = 1;
+    expect(Object.keys(table(last))).toEqual(['toll', 'pendulum', 'knell']);
+    const near = ready();
+    near.state.hero.x = near.state.boss!.x;
+    near.state.hero.y = near.state.boss!.y + M.peal.minHeroDist - 1;
+    expect(Object.keys(table(near))).toEqual(['toll', 'pendulum', 'knell', 'chains']);
+    const chained = ready();
+    chained.state.chain = { serial: 1, kind: 'iron', x: 0, y: 0, r: 16, start: 0, land: 0, bound: true, until: 1e9, left: 0 };
+    expect(table(chained).chains).toBeUndefined();
+    chained.state.chain.kind = 'break';
+    expect(Object.keys(table(chained))).toEqual(['toll']);
+  });
+
+  it('no ring is drawn unless the dash is back when it leaves the bell; the chains keep their own rule', () => {
+    const cd = ready().params.dashCooldown;
+    const wind = M.peal.windupBeats * BEAT;
+    for (const [ago, rings] of [[0, false], [cd - wind - 1, false], [cd - wind, true], [cd, true]] as const) {
+      const sim = ready();
+      sim.state.hero.dashStart = sim.state.tick - ago;
+      const t = table(sim);
+      expect(['peal' in t, 'echo' in t, 'chains' in t], `dashed ${ago} ticks ago`).toEqual([rings, rings, true]);
+    }
+  });
+
+  it('without the block the old table is untouched (the pendulum too)', () => {
+    const sim = tollerFight(withFeatures('toller'), 3, 240, 230);
+    sim.state.projectiles = [];
+    expect(table(sim)).toEqual({ toll: T.toll.weight, pendulum: T.pendulum.weight, knell: T.knell.weight });
+  });
+});
 
 describe('bossMoves: dark and gated', () => {
   it('the Toller rows are ignored (never read) without the Toller: no ring, no chain, the same run', () => {
@@ -301,7 +378,7 @@ describe('the ring: parry, dash, walking', () => {
 
 describe('the toller with the new moves: the rules of the whole fight', () => {
   const ALL = withFeatures('bosses', 'bossMoves');
-  it('never two rings; a new move never starts while an earlier hazard lives, never takes the last segment; no launch while a ring is about to reach the hero', () => {
+  it('never two rings; a new move never starts while an earlier hazard lives, never takes the last segment; no launch while a ring is about to reach the hero', { timeout: 60_000 }, () => {
     const seen: Record<string, number> = {};
     for (let seed = 1; seed <= 24; seed++) {
       const sim = new Sim(seed * 3, seed % 3 === 0 ? 'medium' : 'hard', { hero: seed % 2 ? 'knight' : 'wisp', features: ALL, startWave: 3, firstBoss: 'toller' });

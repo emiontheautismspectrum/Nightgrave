@@ -46,7 +46,18 @@ export function chainKind(s: SimState, p: SimParams, b: Boss, serial: number, fo
   return total > 0 && hashUnit(s, b, HASH.chain, serial) * total < Math.max(0, c.ironWeight) ? 'iron' : 'break';
 }
 
+/** A toll still rings: an orb of any toll is in flight, or a ring of one is still to come. */
+export const tollRinging = (s: SimState, b: Boss | null): boolean =>
+  s.projectiles.some((pr) => pr.boss > 0 && pr.kind === 'orb_small') || !!b?.pending?.some((e) => e.op === 'toll');
+
 const dashReady = (s: SimState, p: SimParams): boolean => s.tick - s.hero.dashStart >= p.dashCooldown;
+
+/**
+ * Will the hero's dash be back when a ring drawn now leaves the bell (its wind-up of `n` beats)? Both answers to a ring
+ * must exist: without this, a ring right after an iron chain (broken by the dash) found the dash on cooldown.
+ */
+const dashBack = (s: SimState, p: SimParams, n: number): boolean =>
+  s.tick + beats(n, Math.max(1, Math.round(p.toller!.beatTicks)), 2) - s.hero.dashStart >= p.dashCooldown;
 
 /** A parry-break bind is on: the boss launches only the allowed (parryable) patterns. */
 export const breakBound = (s: SimState): boolean => !!(s.chain && s.chain.bound && s.chain.kind === 'break');
@@ -54,7 +65,9 @@ export const breakBound = (s: SimState): boolean => !!(s.chain && s.chain.bound 
 /**
  * The Toller's table with the new moves (appended after the old patterns: the old weights and the one PRNG draw of the
  * pick are unchanged). The new moves never take the last segment; the peal and the echo need the hero >= minHeroDist
- * from the bell; the chains need no chain alive. While a BREAK bind lasts only the allowed patterns remain. A new
+ * from the bell and his dash back by their launch; the chains need no chain alive. How likely they are follows the
+ * field (`pick`): `busy` x while a toll rings (the peal and the echo also while a ring is out), else `quiet` x (the
+ * pendulum too). While a BREAK bind lasts only the allowed patterns remain. A new
  * move is never STARTED while an earlier hazard is alive (`mustWait`: the Toller waits for a clear field).
  */
 export function tollerMoveTable(s: SimState, p: SimParams, b: Boss, old: [BossPattern, number][]): [BossPattern, number][] {
@@ -64,12 +77,17 @@ export function tollerMoveTable(s: SimState, p: SimParams, b: Boss, old: [BossPa
     const out = old.filter(([k]) => allow.includes(k));
     return out.length ? out : [['toll', 1]];
   }
-  const out = [...old];
+  // a new move drawn now would only make the Toller wait: a toll still rings, or a ring is still out
+  const { busy, quiet } = m.pick;
+  const ringing = tollRinging(s, b);
+  const f = ringing ? busy : quiet;
+  const ring = s.rings && s.rings.length ? busy : f; // no ring right after a ring
+  const out = old.map(([k, w]): [BossPattern, number] => [k, k === 'pendulum' && !ringing ? w * quiet : w]);
   if (b.remaining <= 1) return out;
   const d = dist(s.hero.x, s.hero.y, b.x, b.y);
-  if (d >= m.peal.minHeroDist) out.push(['peal', m.peal.weight]);
-  if (d >= m.echo.minHeroDist) out.push(['echo', m.echo.weight]);
-  if (!s.chain) out.push(['chains', m.chains.weight]);
+  if (d >= m.peal.minHeroDist && dashBack(s, p, m.peal.windupBeats)) out.push(['peal', m.peal.weight * ring]);
+  if (d >= m.echo.minHeroDist && dashBack(s, p, m.echo.windupBeats)) out.push(['echo', m.echo.weight * ring]);
+  if (!s.chain) out.push(['chains', m.chains.weight * f]);
   return out;
 }
 

@@ -274,9 +274,24 @@ rows need `bosses.toller` enabled too, else they are ignored: tested with a seal
 
 | The Toller (`bossMoves.toller`) | Value |
 |---|---|
-| `peal` (weight 0.55) | 2-beat wind-up (the ring forms as red ticks around the bell); a RING (radius 8) expands from the bell at 90 px/s x difficulty speed x encounter bonus, never slower than leaving the arena in 4.5 s; then the Toller teleports to a hashed band spot (>= 30 px inside, y <= 120) >= 90 px from the hero and its next attack starts 1 beat sooner (`hastenCount` 1, `hastenBeats` 1: 2 beats = 1.0 s instead of 3 beats = 1.5 s; never below 2 beats, always on the beat) |
-| `echo` (0.5) | like the peal (no teleport, no hasten), 100 px/s with a floor that keeps its whole life <= 8 s; holds 0.5 s at the farthest arena corner + 20 px (outside the arena), then contracts back to the bell at 70% of its speed; gaps cut persist, a cut on the way back pays nothing. While it is out beyond the hero (until it passed him back) no other attack starts or launches (`ownsReturn`) |
-| `chains` (0.6) | the chain lands on the hero's position fixed at the wind-up start, after >= 0.75 s (2 beats); a highlighted circle of 16 px marks it. A hero inside at the landing (the launch: the segment goes there) is BOUND, no damage; a hero who walked out, or is dashing, is not. Variant by hash of the serial (weights 1 : 1): IRON (ash grey): bound 2.0 s, cannot move (the aim still follows the input), the parry works, the dash breaks it at once; cast only while the dash is ready (else a toll starts instead: never a wait, so a held dash key cannot stall the fight), and an iron chain landing on a hero whose dash is on cooldown misses. PARRY-BREAK (violet): bound until 3 parry pulses were fired (every pulse counts, a whiff too) or 5.0 s; the DASH IS DISABLED while bound; the boss then launches only the allowed patterns (`allow`: the toll), one at a time (no start while an earlier hazard lives), its rings 2 beats apart (longer than the 0.9 s parry cooldown) |
+| `peal` (weight 14) | 2-beat wind-up (the ring forms as red ticks around the bell); a RING (radius 8) expands from the bell at 90 px/s x difficulty speed x encounter bonus, never slower than leaving the arena in 4.5 s; then the Toller teleports to a hashed band spot (>= 30 px inside, y <= 120) >= 90 px from the hero and its next attack starts 1 beat sooner (`hastenCount` 1, `hastenBeats` 1: 2 beats = 1.0 s instead of 3 beats = 1.5 s; never below 2 beats, always on the beat) |
+| `echo` (6) | like the peal (no teleport, no hasten), 100 px/s with a floor that keeps its whole life <= 8 s; holds 0.5 s at the farthest arena corner + 20 px (outside the arena), then contracts back to the bell at 70% of its speed; gaps cut persist, a cut on the way back pays nothing. While it is out beyond the hero (until it passed him back) no other attack starts or launches (`ownsReturn`) |
+| `chains` (5) | the chain lands on the hero's position fixed at the wind-up start, after >= 0.75 s (2 beats); a highlighted circle of 16 px marks it. A hero inside at the landing (the launch: the segment goes there) is BOUND, no damage; a hero who walked out, or is dashing, is not. Variant by hash of the serial (weights 1.45 iron : 1 break: an iron chain that finds the dash on cooldown becomes a toll): IRON (ash grey): bound 2.0 s, cannot move (the aim still follows the input), the parry works, the dash breaks it at once; cast only while the dash is ready (else a toll starts instead: never a wait, so a held dash key cannot stall the fight), and an iron chain landing on a hero whose dash is on cooldown misses. PARRY-BREAK (violet): bound until 3 parry pulses were fired (every pulse counts, a whiff too) or 5.0 s; the DASH IS DISABLED while bound; the boss then launches only the allowed patterns (`allow`: the toll), one at a time (no start while an earlier hazard lives), its rings 2 beats apart (longer than the 0.9 s parry cooldown) |
+
+**The pick** (`pick`, stage U3c; `tollerMoveTable`). A new move waits for a clear field, and what costs a fight its
+time is that wait: drawn right after a toll the bell stands idle ~4 s until the last orb is gone, after a knell ~2 s,
+after a chain not at all. So the table weighs the moves by the field:
+
+- while a toll still rings (`tollRinging`: an orb in flight or a ring to come) the peal, the echo and the chains weigh
+  `busy` (0.01) x their weight; otherwise they, and the pendulum (which never swings over a toll either), weigh `quiet`
+  (5) x;
+- while a ring is out the peal and the echo weigh `busy` x too: no ring right after a ring (without it eight echoes in a
+  row made a fight of 92 s);
+- `dashBack`: the peal and the echo are in the table only if the hero's dash will be back when the ring leaves the bell
+  (an iron chain that was just broken spends it, and a ring asks for the dash or a parry).
+
+The nominal weights are therefore NOT shares (measured shares: "How often the new moves really come"). Every start rule
+of a move is unchanged, and it is still one PRNG draw per pick.
 
 **The ring** (`Ring`, `s.rings`, one at a time): a FULL red circle, 2 px half-width, not a ring of orbs. The hero dies
 where his circle overlaps the band outside every gap: O(1) (distance to the centre within the band, and the unit
@@ -304,8 +319,8 @@ defeated (or its bar is empty), with the run, or at its time (real ticks).
 
 | The Lich (`bossMoves.lich`) | Value |
 |---|---|
-| `soulfire` (weight 1.4) | a violet orb spiral from where the Lich stood at the launch, over 1.0 s: 10 (max 12) small orbs at 0.95 x the orb speed, each turned >= 0.5 rad (turns x 2 pi / count) from the last, through the deferred queue (one attack, one segment; the defeat waits for the queue) |
-| `grasp` (1.5) | 3 (max 3) bone hands at hashed spots >= 90 px from the hero, 60 px apart, 30 px inside the arena, lit for >= 0.75 s (its wind-up); each bursts into a red ring of 6 blades (1.2 x the blade speed) with ONE gap (>= 0.5 rad and >= 1.6 x the ring spacing) centred within 1.0 rad of the hero's direction, 0.3 s apart. Dash or walk through the gap |
+| `soulfire` (weight 3.2) | a violet orb spiral from where the Lich stood at the launch, over 1.0 s: 10 (max 12) small orbs at 0.95 x the orb speed, each turned >= 0.5 rad (turns x 2 pi / count) from the last, through the deferred queue (one attack, one segment; the defeat waits for the queue) |
+| `grasp` (3.8) | 3 (max 3) bone hands at hashed spots >= 90 px from the hero, 60 px apart, 30 px inside the arena, lit for >= 0.75 s (its wind-up); each bursts into a red ring of 6 blades (1.2 x the blade speed) with ONE gap (>= 0.5 rad and >= 1.6 x the ring spacing) centred within 1.0 rad of the hero's direction, 0.3 s apart. Dash or walk through the gap |
 
 The Thorn Mother's new move is her sink and emerge (`bossMotion`).
 
@@ -328,17 +343,51 @@ ones unchanged (toll <= 30 orbs, knell rings <= 1, blooms <= 3, walls <= 1).
 **Balance** (`NG_FLAGS=bosses,bossOrder,bossMotion,bossMoves npx vite-node tools/bot/bosses_report.ts 50 hard`; row
 overrides `NG_ROWS` for the bosses, `NG_MOVES` for bossMoves; first encounter, the immortal skilled bot):
 
-| Hard, 50 seeds per hero | deaths / fight off -> on (knight / wisp on) | fights survived on (knight / wisp) | fight length on (median, range) | new attacks' share of deaths |
+| Before U3c: Hard, 50 seeds per hero | deaths / fight off -> on (knight / wisp on) | fights survived on (knight / wisp) | fight length on (median, range) | new attacks' share of deaths |
 |---|---|---|---|---|
 | Eye | 0.46 -> 0.25 (0.28 / 0.22) | 78% / 78% | 28.1 s (26-30) | - |
 | Lich | 0.15 -> 0.33 (0.48 / 0.18) | 66% / 84% | 28.8 s (27-33) | soulfire 21%, grasp 21% |
 | Thorn Mother | 0.44 -> 0.59 (0.66 / 0.52) | 52% / 66% | 32.3 s (30-37) | (her sink is no attack) |
 | The Toller | 0.39 -> 0.67 (0.94 / 0.40) | 52% / 68% | 36.3 s (23-51) | echo 4%, peal 1%, chains 0% (binds survived 100%) |
 
+**How often the new moves really come (stage U3c).** `npx vite-node tools/bot/moves_report.ts 200 hard` counts the
+launched attacks (not the nominal weights) at the first encounter with every block on: the immortal skilled bot, 200
+seeds, both heroes (400 fights per column). The Toller makes 14 attacks, the Lich 12.
+
+| Per fight (in % of the fights) | Hard before | Hard now | Easy before | Easy now | target |
+|---|---|---|---|---|---|
+| Toller: new moves, share | 15.0% | 26.2% | 17.4% | 23.8% | 40-55% (MISSED) |
+| `chains` | 0.82 (57%) | 2.06 (96%) | 1.05 (67%) | 2.09 (94%) | >= 1.5 (85%) |
+| - iron / break, in % of the fights | 29% / 36% | 67% / 66% | 45% / 39% | 67% / 69% | 60% each on Hard |
+| `peal` | 0.68 (48%) | 1.15 (63%) | 0.71 (50%) | 0.87 (59%) | >= 1 (60%) (Easy just misses) |
+| `echo` | 0.60 (47%) | 0.45 (37%) | 0.68 (49%) | 0.37 (32%) | >= 1 (60%) (MISSED, rarer than before) |
+| `toll` / `pendulum` / `knell` | 6.2 / 1.6 / 4.1 | 6.1 / 1.3 / 3.0 | 6.6 / 1.6 / 3.3 | 6.8 / 1.2 / 2.7 | >= 1 |
+| Toller fight, median | 35.8 s | 34.6 s | 43.5 s | 36.0 s | not longer than before |
+| Lich: new moves, share | 27.7% | 49.5% | 27.7% | 49.5% | 45-55% |
+| `soulfire` | 1.59 (83%) | 2.88 (97%) | 1.59 (83%) | 2.88 (97%) | >= 2 (85%) |
+| `grasp` | 1.73 (86%) | 3.06 (98%) | 1.73 (86%) | 3.06 (98%) | >= 2 (85%) |
+| `fan` / `wraiths` / `triple` | 3.6 / 2.5 / 2.5 | 2.6 / 1.8 / 1.7 | 3.6 / 2.5 / 2.5 | 2.6 / 1.8 / 1.7 | >= 1 |
+
+A second seed range (1001-1200, Hard) agrees: Toller 16.0% -> 25.6%, 36.2 -> 34.0 s, iron 64%, break 66%, peal 1.14.
+
+What was given up: the Toller's 40% and the echo. An echo keeps the field to itself for ~8.5 s until it is back, so
+every target together takes a fight of 45-49 s, with the weights alone (peal 2.5, echo 2.5, chains 6, no `pick`: 48.8 s)
+as well as with these rules. The fight length is the gate, so the echo paid. The whole set, to look at it (40.6% new
+moves, every target met, 45.7 s at the median; 50 seeds):
+`NG_MOVES='{"toller":{"pick":{"busy":1,"quiet":1},"peal":{"weight":3.5},"echo":{"weight":3.5},"chains":{"weight":6}}}'`.
+A small guard on these shares: `tests/boss_move_shares.test.ts`.
+
+| Fairness, Hard, 100 seeds per hero (`bosses_report.ts`), before -> now | deaths / fight | fights survived (knight / wisp) | fight length, median |
+|---|---|---|---|
+| Lich | 0.29 -> 0.26 (200 seeds: 0.32 -> 0.32) | 66% / 88% -> 71% / 81% (25% -> 12% apart) | 28.7 -> 28.8 s |
+| The Toller | 0.64 -> 0.35 (200 seeds: 0.54 -> 0.39) | 58% / 68% -> 69% / 80% (15% -> 14% apart) | 36.1 -> 34.4 s |
+
+The Toller's longest fights: p90 46 s (43.6 s before, 100 seeds), max 61 s (60 s before). Binds survived: 100% -> 99%.
+
 Simple bots (`tests/bossbots.test.ts`, every block on): Easy 8-10 of 10 for both bots and every boss; Medium 8-10 of
-10, except the parry bot against the Toller (4 of 10, as without the U3b blocks: its old toll handling). Rows
-tuned in the balance pass: new-move weights (peal 2 -> 0.55, echo 1.5 -> 0.5, chains 1.5 -> 0.6), `hastenCount`
-2 -> 1, the ring's `minHeroDist` 90 -> 70 (at 90 the hero in the centre, 77 px from the bell, never saw a ring),
+10, except the parry bot against the Toller (5 of 10, 4 without the U3b blocks: its old toll handling). Rows
+tuned in the U3b balance pass (the weights are U3c's now): new-move weights (peal 2 -> 0.55, echo 1.5 -> 0.5, chains
+1.5 -> 0.6), `hastenCount` 2 -> 1, the ring's `minHeroDist` 90 -> 70 (at 90 the hero in the centre, 77 px from the bell, never saw a ring),
 `echo.ownsReturn`, soulfire 0.95 x speed (weight 1.4), grasp 3 hands at 1.2 x speed aimed within 1.0 rad. Targets
 missed (the rows were tuned, not the targets): the Eye dies 0.25 per fight (< 0.3: the reachable beam side makes its
 beam fairer); heroes are 21-24% apart in fights survived for the Lich, the Thorn Mother and the Toller (the old
@@ -367,10 +416,36 @@ production build the code is dead (`tests/prodbundle.test.ts`).
   for one new boss);
 - `?boss=thorn|toller|eye|lich`: the FIRST boss of the run (an unrecorded option, like `?wave=`; ignored for a disabled
   boss);
-- with `?wave=3` the first boss comes at once, `&play=1` skips the title.
+- with `?wave=3` the first boss comes at once, `&play=1` skips the title;
+- `?attack=<pattern>`: EVERY attack of the first boss is that one (another unrecorded option, `forceAttack`). The name
+  alone picks the boss: eye `ring beam spawns`; lich `fan wraiths triple soulfire grasp`; thorn `hedge bloom lash
+  spores`; toller `toll pendulum knell peal echo chains`. `&chain=iron|break` fixes the variant of the chains. A pair
+  that does not fit (`boss=lich&attack=chains`), an unknown name or an attack whose block is not in `flags` is ignored
+  with a console warning.
+
+A forced attack still obeys its start rules; when one refuses it, the normal draw happens for that pick: the last
+segment is never a peal, an echo or a chain; no peal or echo with the hero within 70 px of the bell (stand away from
+it) or while the dash would not be back in time; no second chain while one lives (a parry-break bind allows only
+tolls); an iron chain with the dash on cooldown is a toll (do not waste the dash); no pendulum over a toll, one knell at a time, one hedge at a time. A forced peal, echo or
+chain also waits for a clear field as always.
 
 Examples: `http://localhost:5173/?flags=bosses&boss=thorn&wave=3`, `http://localhost:5173/?flags=toller&boss=toller&wave=3&play=1`,
 `http://localhost:5173/?flags=bosses,knot,briar&wave=3`, the whole of U3b:
 `http://localhost:5173/?flags=bosses,bossOrder,bossMotion,bossMoves&play=1` (with `&boss=toller&wave=3` for the
-Toller at once). A preview run is never saved, never submitted, never counts as a
+Toller at once).
+
+One attack again and again (append `&hero=knight` or `&hero=wisp`):
+
+| Boss | URL |
+|---|---|
+| Eye | `http://localhost:5173/?attack=beam&play=1&wave=3` |
+| Lich, soulfire | `http://localhost:5173/?flags=bosses,bossOrder,bossMotion,bossMoves&play=1&wave=3&attack=soulfire` |
+| Lich, grasp | `http://localhost:5173/?flags=bosses,bossOrder,bossMotion,bossMoves&play=1&wave=3&attack=grasp` |
+| Thorn Mother | `http://localhost:5173/?flags=bosses,bossOrder,bossMotion,bossMoves&play=1&wave=3&attack=hedge` |
+| Toller, peal | `http://localhost:5173/?flags=bosses,bossOrder,bossMotion,bossMoves&play=1&wave=3&attack=peal` |
+| Toller, echo | `http://localhost:5173/?flags=bosses,bossOrder,bossMotion,bossMoves&play=1&wave=3&attack=echo` |
+| Toller, iron chains | `http://localhost:5173/?flags=bosses,bossOrder,bossMotion,bossMoves&play=1&wave=3&attack=chains&chain=iron` |
+| Toller, parry-break chains | `http://localhost:5173/?flags=bosses,bossOrder,bossMotion,bossMoves&play=1&wave=3&attack=chains&chain=break` |
+
+A preview run is never saved, never submitted, never counts as a
 best, has no replay, and shows a PREVIEW tag in the HUD.

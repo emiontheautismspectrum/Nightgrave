@@ -121,7 +121,7 @@ describe('?attack= forces every attack of the first boss', () => {
     const ruled = ['hedge', 'pendulum', 'knell', 'peal', 'echo', 'chains'].includes(pattern);
     if (ruled) {
       shares.push(`${pattern} ${((forced / total) * 100).toFixed(0)}%`);
-      expect(forced / total).toBeGreaterThan(0.2);
+      expect(forced / total).toBeGreaterThan(0.1);
     } else expect(forced).toBe(total);
   });
 

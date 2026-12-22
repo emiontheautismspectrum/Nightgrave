@@ -12,7 +12,7 @@ import { TICK_RATE } from '../data/tuning';
 import { dcos, dsin, PI, rotate } from './dmath';
 import { inGapCorridor, placeWall, planWall } from './hunts';
 import { ticks, tollerMoves, type SimParams } from './params';
-import { beginTollerMove, breakBound, landChain, launchRing, tollerMoveTable } from './tollerMoves';
+import { beginTollerMove, breakBound, landChain, launchRing, tollerMoveTable, tollRinging } from './tollerMoves';
 import { emitLich, launchLichMove } from './lichMoves';
 import { nextFloat, range } from './rng';
 import { reachableBeamSign, type Spawn } from './boss';
@@ -134,7 +134,7 @@ export function newPatternTable(s: SimState, p: SimParams, kind: 'thorn' | 'toll
   // attack: walking behind the start line would mean walking through the rings)
   const b = s.boss;
   const swinging = s.beams.length > 0 || !!b?.pending?.some((e) => e.op === 'swing');
-  const ringing = s.projectiles.some((pr) => pr.boss > 0 && pr.kind === 'orb_small') || !!b?.pending?.some((e) => e.op === 'toll');
+  const ringing = tollRinging(s, b);
   if (!swinging && !ringing) out.push(['pendulum', c.pendulum.weight]);
   if (!knellAlive(s)) out.push(['knell', c.knell.weight]); // never two knell rings at once
   // FEATURES.bossMoves: the peal, the echo and the chains join the table (after the old patterns), and a parry-break

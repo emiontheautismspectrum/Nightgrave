@@ -13,9 +13,10 @@
 import { withFeatures } from '../../src/data/features';
 import type { HeroId } from '../../src/data/heroes';
 import type { Difficulty } from '../../src/data/tuning';
-import { Sim, step } from '../../src/sim/sim';
+import { Sim } from '../../src/sim/sim';
 import type { BossKind, SimState } from '../../src/sim/state';
 import { SkilledBot } from '../../tests/skilled';
+import { immortalStep } from './immortal';
 
 const N = Number(process.argv[2] ?? 50);
 const D = (process.argv[3] ?? 'hard') as Difficulty;
@@ -58,31 +59,13 @@ function immortal(kind: BossKind, hero: HeroId, seed: number): Fight {
   let start = -1;
   const patterns = new Map<number, string>();
   while (s.bossesDefeated === 0 && s.tick < 60 * 120) {
-    const input = bot.input(sim);
-    const snap = structuredClone(s);
-    step(s, input, sim.params, sim.options);
-    for (let guard = 0; !s.alive; guard++) {
-      const d = s.events.find((e) => e.type === 'death');
-      const by = d && d.type === 'death' ? d.by : 0;
-      if (s.boss && s.tick - 1 >= s.boss.start) {
-        out.deaths++;
-        const c = cause(by, snap, patterns);
-        out.causes[c] = (out.causes[c] ?? 0) + 1;
-        if (snap.chain?.bound) bindDied = true;
-      }
-      const r = structuredClone(snap) as unknown as Record<string, unknown>;
-      for (const k of Object.keys(r)) (s as unknown as Record<string, unknown>)[k] = r[k];
-      if (by > 0) s.projectiles = s.projectiles.filter((p) => p.id !== by);
-      else if (by === -3) s.walls = [];
-      else if (by === -4) s.rings = [];
-      else if (by === -1) s.beams = [];
-      else if (by === -2) s.sigils = s.sigils.filter((g) => Math.hypot(g.x - s.hero.x, g.y - s.hero.y) > g.r + 12);
-      step(s, input, sim.params, sim.options);
-      if (guard >= 5 && !s.alive) {
-        s.alive = true; // the killer appeared inside the step: keep it, revive
-        s.deathTick = -1;
-      }
-    }
+    immortalStep(sim, bot.input(sim), (by, before) => {
+      if (!before.boss) return;
+      out.deaths++;
+      const c = cause(by, before, patterns);
+      out.causes[c] = (out.causes[c] ?? 0) + 1;
+      if (before.chain?.bound) bindDied = true;
+    });
     if (s.events.some((e) => e.type === 'boss_intro')) start = s.tick - 1;
     for (const e of s.events) {
       if (e.type === 'boss_attack' && s.boss) {
