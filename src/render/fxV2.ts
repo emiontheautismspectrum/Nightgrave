@@ -19,7 +19,9 @@ export const FX_BUILD = FX_V2 || import.meta.env.DEV || import.meta.env.VITE_SMO
  * 2. the only things above that are the pickup with its glow and cues (harmless; a threat near them is drawn over
  *    them) and the boss moves' cues; both, like every bright particle and ring, are masked by the keep-out grid: no
  *    bright effect pixel is drawn within KEEP_OUT px of a threat's sprite;
- * 3. the glow of a threat is the dark shade of its own colour (violet_dark / blood_dark).
+ * 3. the glow of a threat is the dark shade of its own colour (violet_dark / blood_dark);
+ * 4. red means "unparryable": no effect is red (nor crimson, blood or ember red) but the glow under a blade. FX_COL has no
+ *    red at all (tests/fx_v2_polish.test.ts scans the boss fights).
  */
 import type { SimParams } from '../sim/params';
 import type { Projectile, SimState } from '../sim/state';
@@ -69,8 +71,6 @@ export const FX_RULES = {
   motes: { low: 'off', flashes: 'quiet', motion: 'off' },
   /** Pools of light under the lamps. Quiet: steady. */
   light: { low: 'off', flashes: 'quiet', motion: 'quiet' },
-  /** The blood-moon tint of the ground on boss waves. Quiet: half as strong. */
-  moon: { low: 'off', flashes: 'quiet', motion: 'quiet' },
 } as const satisfies Record<string, { low: FxMode; flashes: FxMode; motion: FxMode }>;
 export type FxEffect = keyof typeof FX_RULES;
 export type FxModes = Readonly<Record<FxEffect, FxMode>>;
@@ -95,14 +95,14 @@ export const fxModes = (c: FxControls): FxModes => MODES[(c.low ? 1 : 0) | (c.fl
 // ------------------------------------------------------------------ numbers
 
 /** Draw order of the layer: all below the ground telegraphs (GameScene D_GROUND_TELE = 3). */
-export const FX_DEPTH = { detail: 2, light: 2.1, fog: 2.2, moon: 2.3, edge: 2.4, hero: 2.5, glow: 2.6, ghost: 2.7, parts: 2.8 } as const;
+export const FX_DEPTH = { detail: 2, light: 2.1, fog: 2.2, edge: 2.4, hero: 2.5, glow: 2.6, ghost: 2.7, parts: 2.8 } as const;
 /** The pickup, raised above every y-sorted prop; a threat or the hero near it is raised above it in turn. */
 export const PICKUP_DEPTH = 997;
 
-/** Palette colours the layer draws in code (tools/nglib/palette.py). */
+/** Palette colours the layer draws in code (tools/nglib/palette.py). No red and no ember orange: red is the unparryable threats' alone. */
 export const FX_COL = {
-  bg0: 0x0b0d12, stone: 0x3a4558, bone: 0xd9d2c0, amber: 0xffb347, ember: 0xff7a2f, gold: 0xffd86b, teal: 0x4fd1c5,
-  moon: 0x7f93b8, dry: 0x5e4b34, earth: 0x2b221d, violet: 0x9b6bff, violetDark: 0x3d2a78, bloodDark: 0x6e1423,
+  bg0: 0x0b0d12, stone: 0x3a4558, bone: 0xd9d2c0, amber: 0xffb347, gold: 0xffd86b, teal: 0x4fd1c5,
+  moon: 0x7f93b8, dry: 0x5e4b34, earth: 0x2b221d, violet: 0x9b6bff, violetDark: 0x3d2a78,
 } as const;
 
 export const FX = {
@@ -122,8 +122,6 @@ export const FX = {
   /** A lethal projectile that passed with less than this gap (px) between the edges is a near miss. */
   nearMissPx: 7,
   fog: { alpha: 0.5, laneClear: 26, laneFull: 56 },
-  moonAlpha: 0.1,
-  moonFadeTicks: 60,
   /** A rune stone within this distance of the parry answers it. */
   runeReach: 58,
 } as const;

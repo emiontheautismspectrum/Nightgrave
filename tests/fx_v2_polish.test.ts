@@ -82,3 +82,59 @@ describe("4. the Wisp's dash is the one of production", () => {
     expect(Object.keys(FRAMES).filter((n) => n.startsWith('fx_ghost_')).map((n) => n.replace(/_\d+$/, ''))).toEqual(['fx_ghost_knight', 'fx_ghost_knight']);
   });
 });
+
+describe('1. no red on boss waves', () => {
+  it('the rule knows the reds of the palette from its warm and neutral tones', () => {
+    for (const c of [0x6e1423, 0xd12b3a, 0xff7a2f]) expect(reddish(c), c.toString(16)).toBe(true);
+    for (const c of [0xffb347, 0xffd86b, 0xd9d2c0, 0x7f93b8, 0x5e4b34, 0x2b221d, 0x9b6bff, 0x3d2a78, 0x0b0d12]) expect(reddish(c), c.toString(16)).toBe(false);
+  });
+
+  const fight = (kind: BossKind, date: string, hero: HeroId, force?: ForceAttack): LookRun => ({
+    seed: dailySeed(date), hero, startWave: 3, preview: { features: kind === 'eye' ? withFeatures() : flagged, firstBoss: kind, ...(force ? { forceAttack: force } : {}), fx: true },
+  });
+  const FIGHTS: [string, LookRun][] = [
+    ['eye, knight', fight('eye', '2026-11-03', 'knight')], ['eye, wisp', fight('eye', '2026-11-03', 'wisp')],
+    ['thorn', fight('thorn', '2026-11-04', 'wisp')], ['toller', fight('toller', '2026-11-25', 'knight')], ['lich', fight('lich', '2026-11-17', 'wisp')],
+    ['lich, grasp', fight('lich', '2026-11-17', 'knight', { boss: 'lich', pattern: 'grasp' })],
+    ['eye, a hero who stands still', { ...fight('eye', '2026-11-03', 'knight'), idle: true }],
+  ];
+  for (const [name, r] of FIGHTS)
+    it(`${name}: the intro, the fight and the death have no red effect but the glow of an unparryable threat`, async () => {
+      const run = await startScene(r);
+      const fx = (run.scene as unknown as { fx2: { onEvent(e: SimEvent, st: SimState): void } }).fx2;
+      const red = new Set<string>();
+      let intro = 0;
+      let fought = 0;
+      const look = (): void => {
+        const st = run.scene.sim.state;
+        for (const o of layer(run.scene)) {
+          if (o.frame.startsWith('fx_glow_blood')) {
+            expect(st.projectiles.some((q) => !q.parryable && Math.round(q.x) === o.x && Math.round(q.y) === o.y), 'a red glow without its threat').toBe(true);
+            continue;
+          }
+          const used = o.type === 'Graphics' ? o.cmds.filter((c) => c[0] === 'fillStyle' || c[0] === 'lineStyle').map((c) => Number(c[c[0] === 'fillStyle' ? 1 : 2])) : colours(o.frame);
+          for (const c of used) if (reddish(c)) red.add(`${o.frame || 'drawn in code'} at depth ${o.depth}: ${c.toString(16)}`);
+        }
+      };
+      for (let i = 0; i < 2400 && run.scene.sim.state.alive; i++) {
+        const st = run.tick();
+        if (!st.boss) continue;
+        if (st.tick < st.boss.introEnd) intro++;
+        else fought++;
+        look();
+      }
+      // the end of the fight, whatever the bot did: the boss falls beside the hero, his guard breaks, a trail burns, he dies
+      const st = run.scene.sim.state;
+      const at = { x: 240, y: 120, id: 1 };
+      for (const e of [{ type: 'boss_defeated', kind: 'eye', points: 1000, charges: 1, ...at }, { type: 'trail_kill', points: 10, ...at }, { type: 'guard_break', ...at }, { type: 'death', by: 1, ...at }] as SimEvent[]) {
+        fx.onEvent(e, st);
+        for (let i = 0; i < 30; i++) {
+          run.tick();
+          look();
+        }
+      }
+      expect(intro).toBeGreaterThan(20);
+      expect(fought).toBeGreaterThan(30);
+      expect([...red]).toEqual([]);
+    }, 30000);
+});

@@ -2,7 +2,7 @@
 ghosts, root tips and the grasp's fissures. DARK until the render constant FX_V2 is on.
 
 Rules (tools/validate_palette.py `fx_` table, docs/ASSETS_SPEC.md "Effects v2"): 1-bit alpha, softness = ordered dither;
-violet only in the glow of violet projectiles, red only in the glow of blades and the grasp's fissures, teal only in the
+violet only in the glow of violet projectiles, red only in the glow of blades, teal only in the
 Slow Time pickup's glow. No randomness: every shape is a formula or a table.
 """
 import math
@@ -148,11 +148,12 @@ def root_tip():
 
 
 def ground_crack():
-    """The fissures running out from under a grasping hand (three stages): bg0 splits with a blood_dark glow in them.
-    The fourth frame is what stays when the hand is gone: a dead stone scar without any red (red means danger)."""
+    """The fissures running out from under a grasping hand (three stages): bg0 splits with a lit stone_dark lip. No red:
+    the hand's own crack ring (grasp_crack) carries it, and it alone shows where the danger is. The fourth frame is the
+    scar that stays when the hand is gone."""
     frames = []
     arms = ((0.25, 15), (1.35, 10), (2.35, 14), (3.45, 15), (4.4, 10), (5.45, 13))
-    for stage, glow in ((0.45, "blood_dark"), (0.72, "blood_dark"), (1.0, "blood_dark"), (1.0, "stone_dark")):
+    for stage in (0.45, 0.72, 1.0, 1.0):
         a = C.new(36, 26)
         for k, (ang, ln) in enumerate(arms):
             x, y = 18.0, 13.0
@@ -162,7 +163,7 @@ def ground_crack():
                 y += math.sin(ang + bend) * 0.62
                 if s < 4:  # under the hand itself: its own art (grasp_crack) is drawn there
                     continue
-                C.put(a, int(x), int(y), glow if s % 3 else "bg0")
+                C.put(a, int(x), int(y), "stone_dark" if s % 3 else "bg0")
                 C.put(a, int(x), int(y) + 1, "bg0")
         frames.append(a)
     return frames

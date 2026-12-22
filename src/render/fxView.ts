@@ -54,9 +54,6 @@ export class FxView {
   /** The pickup's own cues, at the pickup's depth (masked by the keep-out grid and the hero's box). */
   private readonly top: Phaser.GameObjects.Graphics;
   private readonly edge: Phaser.GameObjects.Graphics;
-  /** The blood-moon tint: one flat rectangle on the ground (below every telegraph, threat and prop) and its strength. */
-  private readonly moon: Phaser.GameObjects.Graphics;
-  private moonK = 0;
   private readonly pickGlow: Img;
   private readonly glows: Img[] = [];
   private readonly heroGlow: Img;
@@ -99,8 +96,6 @@ export class FxView {
     const img = (name: SpriteName, depth: number, x = 0, y = 0): Img => scene.add.image(x, y, ATLAS, frame(name)).setDepth(depth).setVisible(false);
     this.g = scene.add.graphics().setDepth(FX_DEPTH.parts).setName('fx_v2_layer');
     this.edge = scene.add.graphics().setDepth(FX_DEPTH.edge);
-    this.moon = scene.add.graphics().setDepth(FX_DEPTH.moon).setVisible(false);
-    this.moon.fillStyle(FX_COL.bloodDark, 1).fillRect(-64, -64, 608, 398);
     this.top = scene.add.graphics().setDepth(PICKUP_DEPTH - 0.1);
     this.pickGlow = img('fx_glow_gold', PICKUP_DEPTH - 0.05);
     this.heroGlow = img('fx_glow_hero', FX_DEPTH.hero);
@@ -137,7 +132,6 @@ export class FxView {
     this.marks = new MarkerMemory();
     this.now = 0;
     this.rest = 0;
-    this.moonK = 0;
     this.windSeen = -1;
     this.waveAt = -1;
     this.cueTick = -1;
@@ -163,7 +157,7 @@ export class FxView {
         this.waveAt = -1;
         break;
       case 'trail_kill':
-        if (m.parry !== 'off') this.sparks(e.x, e.y, m.parry === 'full' ? 4 : 2, FX_COL.ember, FX_COL.amber, 1.4);
+        if (m.parry !== 'off') this.sparks(e.x, e.y, m.parry === 'full' ? 4 : 2, FX_COL.gold, FX_COL.amber, 1.4);
         break;
       case 'guard_break':
         if (m.parry === 'off') break;
@@ -231,7 +225,7 @@ export class FxView {
     for (let i = 0; i < n; i++) {
       const c = this.dice.next();
       this.parts.add(x + this.dice.span(2 - w / 2, w / 2 - 2), y + this.dice.span(FEET_Y + 2 - h, FEET_Y), this.dice.span(-0.5, 0.5), this.dice.span(-1.9, -0.4), this.dice.span(30, 95),
-        c < 0.4 ? FX_COL.ember : c < 0.75 ? FX_COL.amber : FX_COL.dry, i % 4 === 0 ? 2 : 1, P_FADE);
+        c < 0.25 ? FX_COL.gold : c < 0.75 ? FX_COL.amber : FX_COL.dry, i % 4 === 0 ? 2 : 1, P_FADE);
     }
   }
 
@@ -501,8 +495,6 @@ export class FxView {
         g.img.setPosition(Math.round(st.hero.x), Math.round(st.hero.y) + FEET_Y - g.img.height / 2).setFlipX(d.flip);
       }
     }
-    const up = st.boss && st.boss.deathTick < 0 ? 1 : -1;
-    this.moonK = Math.max(0, Math.min(1, this.moonK + up / FX.moonFadeTicks));
     if (m.motes !== 'off' && this.now % (m.motes === 'full' ? 9 : 18) === 0) this.mote();
     if (m.edge !== 'off') {
       const a = st.boss?.attack;
@@ -574,8 +566,6 @@ export class FxView {
     this.drawPickup(st, m);
     this.drawGround(st, m);
     this.drawGlows(st, m);
-    this.moon.setVisible(m.moon !== 'off' && this.moonK > 0);
-    if (this.moon.visible) this.moon.setAlpha(FX.moonAlpha * this.moonK * (m.moon === 'full' ? 1 : 0.5));
     this.drawEdge(m);
     this.drawCues(st, p, m);
     this.drawDash(st, m);
@@ -779,7 +769,7 @@ export class FxView {
 }
 
 const TIP = [0, 1, 2, 3].map((i) => frame('fx_root_tip', i));
-/** Three stages under a live hand, then the scar it leaves (no red: it is harmless). */
+/** Three stages under a live hand, then the scar it leaves (all stone: the red of the hand is its own crack ring). */
 const FISSURE = [0, 1, 2, 3].map((i) => frame('fx_ground_crack', i));
 /** The root tips round the Thorn Mother's hem [dx, dy]. */
 const TIPS: readonly (readonly [number, number])[] = [[-32, 0], [-24, 8], [-13, 12], [13, 12], [24, 8], [32, 0]];

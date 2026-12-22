@@ -86,9 +86,9 @@ HERO_WARM_MAX = {"knight": 0.049, "wisp": 0.737, "mage": 0.12, "monk": 0.06}
 # The 16 x 16 Knight's death (made before the rule) has a dark red outline round the embers; it goes with his new art.
 HERO_LEGACY = {"knight_death": {"blood_dark"}}
 # Effects v2 (tools/nglib/fx_v2.py, docs/ASSETS_SPEC.md "Effects v2"): the exact colours each sprite may use. Violet and
-# red exist only in the glow of a violet / red threat and in the grasp's fissures, teal only in the Slow Time glow.
+# red exist only in the glow of a violet / red threat, teal only in the Slow Time glow.
 FX_COLORS = {
-    "fx_glow_violet": {"violet_dark"}, "fx_glow_blood": {"blood_dark"}, "fx_ground_crack": {"blood_dark", "stone_dark", "bg0"},
+    "fx_glow_violet": {"violet_dark"}, "fx_glow_blood": {"blood_dark"}, "fx_ground_crack": {"stone_dark", "bg0"},
     "fx_glow_teal": {"teal"}, "fx_glow_gold": {"gold", "amber"}, "fx_glow_hero": {"earth", "dry"},
     "fx_light": {"earth", "dry"}, "fx_fog": {"fog"}, "fx_crack": {"bg0", "stone_dark"}, "fx_dust": {"stone", "moon"},
     "fx_ghost_knight": {"moon", "bone"}, "fx_root_tip": {"bg0", "earth", "dry"},

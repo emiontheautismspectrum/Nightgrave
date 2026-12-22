@@ -262,16 +262,17 @@ atlas so that no older frame moves (`ATLAS_FILL`), at most 6% of 512 x 1024 (the
 | `fx_crack`, `fx_dust` | 14x8x4, 10x6x3 | ground tones | ground details |
 | `fx_ghost_knight` | 16x16, 2 | moon, bone | the Knight's dash afterimages (the Wisp's dash is the game's own: no layer effect) |
 | `fx_root_tip` | 10x14, 4 | root tones | the Thorn Mother's sink and emerge |
-| `fx_ground_crack` | 36x26, 4 | blood_dark, bg0; the last frame stone_dark | the grasp: 3 stages under a live hand, then a red-free scar |
+| `fx_ground_crack` | 36x26, 4 | bg0, stone_dark | the grasp: 3 stages under a live hand, then a scar (the red is the hand's own `grasp_crack`) |
 
-- Colours: violet and red only in the glow of a threat of that colour, a boss move and the PARRY-BREAK chain while it exists
+- Colours: red means "unparryable" and nothing else: the only red of the layer is the glow under a blade (no tint, no red ring,
+  crack or particle, no ember orange). Violet only in the glow of a violet threat, a violet boss move and the PARRY-BREAK chain while it exists
   (its burst is gold and bone); teal only for Slow Time; the exact table per sprite is `FX_COLORS` in `tools/validate_palette.py`.
 - A glow leaves the first pixels round the silhouette free, never overlaps another glow or a lamp's pool, and yields to a
   threat beside the pickup: overlapping glows cost contrast (found by the pixel audit).
 - Order: everything lies below the ground telegraphs (depth < 3). Only the pickup, its cues, the peal frame and the cut
   posts lie higher (997); a threat or the hero near a raised pickup is raised above it. Bright pixels drawn in code skip a
   keep-out grid round every threat and telegraph (`KeepOut`).
-- Alpha: only the fog banks (0.5 at most), the edge pulse and the blood-moon tint (0.1); everything else is opaque pixels.
+- Alpha: only the fog banks (0.5 at most) and the edge pulse; everything else is opaque pixels.
 - Edge markers of the phone view (stage U5b, `src/render/markerView.ts`): markers of one colour within 14 px along an edge
   become one (never violet with red or bone; a wall's gap always stands alone), at the most urgent one and as big as it, with
   one pip for two and two pips for more. Over 3 on an edge or 5 in all the least urgent folds into a neighbour of its colour

@@ -212,7 +212,8 @@ The title lives in ONE constant (`TITLE` in `src/config.ts`); it must be trivial
   review sheets to `docs/screenshots/boss_art/`, `tools/check_repro.py` proves a re-run is byte-identical.
 
 - Effects v2 (stage U5, DARK until 0.11.0; docs/ASSETS_SPEC.md "Effects v2"): glows, ground fog, pickups above props, parry /
-  dash / death / boss feedback, cues of the new boss moves, motes and a blood-moon tint. One render constant `FX_V2`
+  dash / death / boss feedback, cues of the new boss moves, motes. No effect is red but the glow under an unparryable
+  threat. One render constant `FX_V2`
   (`src/render/fxV2.ts`: rules and numbers; `fxView.ts`: the layer), dev preview `?fx=2`. All FX code sits behind `FX_BUILD`,
   so a production bundle has none of it. Every effect obeys EFFECTS LOW, REDUCED FLASHES and prefers-reduced-motion
   through `FX_RULES`; none may cover or tint a threat (`tests-e2e/fx_audit.cjs`).

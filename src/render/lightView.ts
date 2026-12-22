@@ -22,7 +22,7 @@ export interface LightHost {
   fx: () => FxView | null | undefined;
 }
 
-/** Above the fog banks and the blood-moon tint of the effects layer (the light stays neutral), below everything that matters. */
+/** Above the fog banks of the effects layer, below everything that matters. */
 const DEPTH = 2.35;
 /** Review sheets and tests: switch single elements off (`window.__ngLight.shafts = false`). */
 export const lightDebug: Record<LightElement, boolean> = { sheen: true, shafts: true, motes: true, lamps: true, hero: true, boss: true };

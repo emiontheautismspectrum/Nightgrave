@@ -65,8 +65,6 @@ async function measure(control: Control): Promise<Seen> {
       note('dash', of(/^fx_ghost/).length);
       const edge = L.find((o) => Math.abs(o.depth - 2.4) < 1e-6 && o.type === 'Graphics' && o.cmds.some((c) => c[0] === 'fillRect'));
       if (edge) note('edge', Math.round(100 * Math.max(...edge.cmds.filter((c) => c[0] === 'fillStyle').map((c) => Number(c[2])))));
-      const moon = L.find((o) => Math.abs(o.depth - 2.3) < 1e-6);
-      if (moon) note('moon', moon.alpha);
       if (L.some((o) => o.type === 'Text' && o.x === 52 && o.scale > 1)) note('score', 1);
       if (st.pickup) note('pickup', of(/^fx_glow_(teal|gold)/).length, of(/^fx_glow_(teal|gold)/)[0]?.frame);
       const s = fx.stats();
