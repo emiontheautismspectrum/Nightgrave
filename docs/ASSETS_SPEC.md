@@ -260,7 +260,7 @@ atlas so that no older frame moves (`ATLAS_FILL`), at most 6% of 512 x 1024 (the
 | `fx_light` | 56x26, 2 (flicker) | earth, dry | pools of light at the lamps |
 | `fx_fog` | 96x16, 2 | fog | ground fog banks |
 | `fx_crack`, `fx_dust` | 14x8x4, 10x6x3 | ground tones | ground details |
-| `fx_ghost_knight`, `fx_ghost_wisp` | 16x16, 2 | hero tones | dash afterimages |
+| `fx_ghost_knight` | 16x16, 2 | moon, bone | the Knight's dash afterimages (the Wisp's dash is the game's own: no layer effect) |
 | `fx_root_tip` | 10x14, 4 | root tones | the Thorn Mother's sink and emerge |
 | `fx_ground_crack` | 36x26, 4 | blood_dark, bg0; the last frame stone_dark | the grasp: 3 stages under a live hand, then a red-free scar |
 

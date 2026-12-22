@@ -48,7 +48,6 @@
  "fx_dust": [10, 6, 3],
  "fx_fog": [96, 16, 2],
  "fx_ghost_knight": [16, 16, 2],
- "fx_ghost_wisp": [16, 16, 2],
  "fx_glow_blood": [28, 28, 2],
  "fx_glow_gold": [28, 28, 3],
  "fx_glow_hero": [36, 36, 2],

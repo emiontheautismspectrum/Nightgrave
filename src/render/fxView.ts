@@ -171,7 +171,8 @@ export class FxView {
         if (m.parry === 'full') this.ring(h.x, h.y - 2, 9, 24, 16, FX_COL.bone);
         break;
       case 'dash_start':
-        this.dash = { x: h.x, y: h.y, at: this.now, end: -1, flip: e.dirX < 0 };
+        // (never for a hero with a burning trail, whatever his skin, nor for the skin of one: that dash is the game's own)
+        if (heroDef(st.heroId).ability.kind !== 'trail' && this.host.hero().ghost) this.dash = { x: h.x, y: h.y, at: this.now, end: -1, flip: e.dirX < 0 };
         break;
       case 'death':
         if (m.death !== 'off') this.dissolve(e.x, e.y, m.death === 'full' ? 34 : 10);
@@ -496,7 +497,7 @@ export class FxView {
       if (m.dash === 'full' ? (this.now - d.at) % 3 === 1 : m.dash === 'quiet' && this.now - d.at === 1) {
         const g = this.ghosts[this.ghostNext++ % this.ghosts.length]!;
         g.at = this.now;
-        g.img.setFrame(GHOSTS[this.host.hero().ghost][0]!);
+        g.img.setFrame(GHOST[0]!);
         g.img.setPosition(Math.round(st.hero.x), Math.round(st.hero.y) + FEET_Y - g.img.height / 2).setFlipX(d.flip);
       }
     }
@@ -662,18 +663,17 @@ export class FxView {
     return false;
   }
 
-  /** Afterimages on the floor along the dash, and (not for a hero with a burning trail) a thinning pale streak. */
+  /** Afterimages on the floor along the dash and a thinning pale streak (`dash` is set only for a hero who has them). */
   private drawDash(st: SimState, m: FxModes): void {
-    const names = GHOSTS[this.host.hero().ghost];
     for (const g of this.ghosts) {
       const age = this.now - g.at;
       const on = m.dash !== 'off' && age < GHOST_TICKS;
       g.img.setVisible(on);
-      if (on) g.img.setFrame(names[age < GHOST_TICKS / 2 ? 0 : 1]!);
+      if (on) g.img.setFrame(GHOST[age < GHOST_TICKS / 2 ? 0 : 1]!);
     }
     const d = this.dash;
     if (d && d.end < 0 && !st.alive) d.end = this.now; // (he died in the dash: the sim's ticks, which end it, have stopped)
-    if (!d || m.dash !== 'full' || heroDef(st.heroId).ability.kind === 'trail') return;
+    if (!d || m.dash !== 'full') return;
     const age = d.end < 0 ? 0 : this.now - d.end;
     if (age >= 10) return void (this.dash = null);
     const h = st.hero;
@@ -784,8 +784,7 @@ const FISSURE = [0, 1, 2, 3].map((i) => frame('fx_ground_crack', i));
 /** The root tips round the Thorn Mother's hem [dx, dy]. */
 const TIPS: readonly (readonly [number, number])[] = [[-32, 0], [-24, 8], [-13, 12], [13, 12], [24, 8], [32, 0]];
 const GHOST_TICKS = 16;
-const ghost = (n: HeroView['ghost']): string[] => [frame(n, 0), frame(n, 1)];
-const GHOSTS: Record<HeroView['ghost'], string[]> = { fx_ghost_knight: ghost('fx_ghost_knight'), fx_ghost_wisp: ghost('fx_ghost_wisp') };
+const GHOST = [0, 1].map((i) => frame('fx_ghost_knight', i));
 const GLOW_VIOLET = [0, 1, 2].map((i) => frame('fx_glow_violet', i));
 const GLOW_RED = [0, 1].map((i) => frame('fx_glow_blood', i));
 const GLOW_TEAL = [0, 1, 2].map((i) => frame('fx_glow_teal', i));

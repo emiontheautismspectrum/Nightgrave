@@ -2504,8 +2504,8 @@
    "frame": {
     "h": 8,
     "w": 13,
-    "x": 159,
-    "y": 91
+    "x": 380,
+    "y": 87
    },
    "rotated": false,
    "sourceSize": {
@@ -2524,7 +2524,7 @@
    "frame": {
     "h": 8,
     "w": 10,
-    "x": 173,
+    "x": 159,
     "y": 91
    },
    "rotated": false,
@@ -2544,8 +2544,8 @@
    "frame": {
     "h": 8,
     "w": 13,
-    "x": 447,
-    "y": 93
+    "x": 394,
+    "y": 87
    },
    "rotated": false,
    "sourceSize": {
@@ -2564,8 +2564,8 @@
    "frame": {
     "h": 7,
     "w": 12,
-    "x": 129,
-    "y": 95
+    "x": 447,
+    "y": 93
    },
    "rotated": false,
    "sourceSize": {
@@ -2584,8 +2584,8 @@
    "frame": {
     "h": 5,
     "w": 7,
-    "x": 151,
-    "y": 95
+    "x": 460,
+    "y": 93
    },
    "rotated": false,
    "sourceSize": {
@@ -2604,8 +2604,8 @@
    "frame": {
     "h": 5,
     "w": 8,
-    "x": 433,
-    "y": 95
+    "x": 469,
+    "y": 92
    },
    "rotated": false,
    "sourceSize": {
@@ -2624,8 +2624,8 @@
    "frame": {
     "h": 5,
     "w": 7,
-    "x": 476,
-    "y": 96
+    "x": 129,
+    "y": 95
    },
    "rotated": false,
    "sourceSize": {
@@ -2717,46 +2717,6 @@
     "w": 13,
     "x": 1,
     "y": 2
-   },
-   "trimmed": true
-  },
-  "fx_ghost_wisp_0": {
-   "frame": {
-    "h": 10,
-    "w": 16,
-    "x": 380,
-    "y": 87
-   },
-   "rotated": false,
-   "sourceSize": {
-    "h": 16,
-    "w": 16
-   },
-   "spriteSourceSize": {
-    "h": 10,
-    "w": 16,
-    "x": 0,
-    "y": 3
-   },
-   "trimmed": true
-  },
-  "fx_ghost_wisp_1": {
-   "frame": {
-    "h": 9,
-    "w": 15,
-    "x": 397,
-    "y": 87
-   },
-   "rotated": false,
-   "sourceSize": {
-    "h": 16,
-    "w": 16
-   },
-   "spriteSourceSize": {
-    "h": 9,
-    "w": 15,
-    "x": 1,
-    "y": 4
    },
    "trimmed": true
   },
@@ -3024,8 +2984,8 @@
    "frame": {
     "h": 7,
     "w": 14,
-    "x": 461,
-    "y": 93
+    "x": 170,
+    "y": 91
    },
    "rotated": false,
    "sourceSize": {
@@ -3144,8 +3104,8 @@
    "frame": {
     "h": 4,
     "w": 8,
-    "x": 484,
-    "y": 96
+    "x": 137,
+    "y": 95
    },
    "rotated": false,
    "sourceSize": {
@@ -3164,8 +3124,8 @@
    "frame": {
     "h": 7,
     "w": 8,
-    "x": 142,
-    "y": 95
+    "x": 408,
+    "y": 87
    },
    "rotated": false,
    "sourceSize": {

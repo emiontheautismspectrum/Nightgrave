@@ -55,7 +55,7 @@ export const FX_RULES = {
   pickupCue: { low: 'off', flashes: 'quiet', motion: 'off' },
   /** Parry shockwave and sparks. Quiet: a few sparks, no ring. */
   parry: { low: 'off', flashes: 'quiet', motion: 'off' },
-  /** Dash afterimages and the Knight's streak. Quiet: one afterimage, no streak. */
+  /** The Knight's dash: afterimages and a streak (never the Wisp's: hers is the game's own). Quiet: one afterimage, no streak. */
   dash: { low: 'off', flashes: 'quiet', motion: 'off' },
   /** The hero's death: embers. Quiet: a few. */
   death: { low: 'off', flashes: 'quiet', motion: 'off' },

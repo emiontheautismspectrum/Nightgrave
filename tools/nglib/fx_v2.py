@@ -129,10 +129,6 @@ def ghost_knight():
     return _ghost(heroes.knight_dash()[0], "moon", "bone")
 
 
-def ghost_wisp():
-    return _ghost(heroes.wisp_dash()[0], "ember", "amber")
-
-
 def root_tip():
     """A root breaking the ground (four heights): earth and dry, a dark outline, a clod at its foot."""
     spine = ((4, 11), (4, 10), (3, 9), (3, 8), (4, 7), (5, 6), (5, 5), (4, 4), (3, 3), (3, 2))
@@ -175,5 +171,5 @@ def ground_crack():
 SPRITES = {
     "fx_glow_violet": glow_violet, "fx_glow_blood": glow_blood, "fx_glow_hero": glow_hero, "fx_glow_teal": glow_teal,
     "fx_glow_gold": glow_gold, "fx_light": light, "fx_fog": fog, "fx_crack": crack, "fx_dust": dust,
-    "fx_ghost_knight": ghost_knight, "fx_ghost_wisp": ghost_wisp, "fx_root_tip": root_tip, "fx_ground_crack": ground_crack,
+    "fx_ghost_knight": ghost_knight, "fx_root_tip": root_tip, "fx_ground_crack": ground_crack,
 }

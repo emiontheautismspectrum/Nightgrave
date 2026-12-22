@@ -33,8 +33,8 @@ export interface HeroView {
   /** The effect sprite left behind at a dash's start, and small dust puffs on sharp turns. */
   dashTrail: string;
   dust: boolean;
-  /** Effects v2 (dark): the afterimage of a dash. */
-  ghost: 'fx_ghost_knight' | 'fx_ghost_wisp';
+  /** Effects v2 (dark): the afterimage of a dash; null = the layer adds nothing to it (the Wisp's flame is enough). */
+  ghost: 'fx_ghost_knight' | null;
   /** Its frames are in the atlas (tests compare it with the manifest). */
   available: boolean;
 }
@@ -48,7 +48,7 @@ export const HERO_VIEWS: Record<SkinId, HeroView> = {
   wisp: {
     size: [16, 16], facings: 'omni', anims: { idle: 'idle', parry: 'pulse', dash: 'dash', death: 'death' },
     shadow: 'hero_shadow', pipsY: -13, labelY: -18, chevronY: -2, menuScale: { row: 2, page: 3 }, hitPause: 0,
-    dashTrail: 'dash_trail', dust: false, ghost: 'fx_ghost_wisp', available: true,
+    dashTrail: 'dash_trail', dust: false, ghost: null, available: true,
   },
   mage: {
     size: [16, 24], facings: 'dir3', anims: { idle: 'idle', run: 'run', parry: 'cast', dash: 'blink', death: 'death' },

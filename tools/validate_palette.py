@@ -91,7 +91,7 @@ FX_COLORS = {
     "fx_glow_violet": {"violet_dark"}, "fx_glow_blood": {"blood_dark"}, "fx_ground_crack": {"blood_dark", "stone_dark", "bg0"},
     "fx_glow_teal": {"teal"}, "fx_glow_gold": {"gold", "amber"}, "fx_glow_hero": {"earth", "dry"},
     "fx_light": {"earth", "dry"}, "fx_fog": {"fog"}, "fx_crack": {"bg0", "stone_dark"}, "fx_dust": {"stone", "moon"},
-    "fx_ghost_knight": {"moon", "bone"}, "fx_ghost_wisp": {"ember", "amber"}, "fx_root_tip": {"bg0", "earth", "dry"},
+    "fx_ghost_knight": {"moon", "bone"}, "fx_root_tip": {"bg0", "earth", "dry"},
 }
 
 
