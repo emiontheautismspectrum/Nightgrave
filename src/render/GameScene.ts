@@ -1033,7 +1033,11 @@ export class GameScene extends Phaser.Scene {
 
   /** A small world-space label that rises a few px and fades within LABEL_MS (render-only). */
   private floatLabel(text: string, x: number, y: number, color: string): void {
-    if (FX_BUILD && this.fx2 && !this.fx2.popup(this.sim.state, this.sim.params, x, y, text.length * 8)) return;
+    if (FX_BUILD && this.fx2) {
+      const at = this.fx2.popup(this.sim.state, this.sim.params, this.labelBounds(), x, y, text.length * 8);
+      if (!at) return;
+      ({ x, y } = at);
+    }
     const t = snap(addText(this, Math.round(x), Math.round(y), text, { color }).setOrigin(0.5).setDepth(D_FOG + 7));
     this.fx.push(t);
     if (FX_BUILD) this.fx2?.watch(t);

@@ -11,6 +11,7 @@ import { RUNES } from '../data/arena';
 import { isDashing } from '../sim/sim';
 import type { SimParams } from '../sim/params';
 import type { SimEvent, SimState } from '../sim/state';
+import type { LabelBounds } from './multFeedback';
 import { ARENA_PROPS, ATLAS, frame, type SpriteName } from './assets';
 import { bossLook, useNewBossArt } from './bossArt';
 import {
@@ -214,16 +215,37 @@ export class FxView {
 
   // ---------------------------------------------------------------- popups
 
-  /** Is there a free place for a popup (its centre, its width)? If not, the HUD score pulses instead. */
-  popup(st: SimState, p: SimParams, x: number, y: number, w: number): boolean {
+  /**
+   * Where a popup may go (its centre): the game's own choice, else above / below / beside the hero, the first place that
+   * touches no threat, no telegraph, no other popup and nothing of the hero's parry zone. No such place: no popup (null),
+   * the HUD score pulses instead.
+   */
+  popup(st: SimState, p: SimParams, b: LabelBounds, x: number, y: number, w: number): { x: number; y: number } | null {
     this.stamp(st, p);
-    if (!this.keep.touches(x - w / 2, y - 4, x + w / 2, y + 4)) return true;
+    const h = st.hero;
+    const R = p.parryRadius + 3;
+    const half = w / 2;
+    for (let i = 0; i < 5; i++) {
+      const cx = Math.round(Math.max(b.minX + half, Math.min(b.maxX - half, i === 0 ? x : i === 3 ? h.x - R - half - 1 : i === 4 ? h.x + R + half + 1 : h.x)));
+      const cy = Math.round(i === 0 ? y : i === 1 ? h.y - R - 5 : i === 2 ? h.y + R + 5 : h.y);
+      if (cy - 4 < b.minY || cy + 4 > b.maxY) continue;
+      // the distance from the hero to the label's box: outside his zone
+      const dx = Math.max(0, Math.abs(cx - h.x) - half);
+      const dy = Math.max(0, Math.abs(cy - h.y) - 4);
+      if (dx * dx + dy * dy < R * R) continue;
+      if (this.keep.touches(cx - half, cy - 4, cx + half, cy + 4) || this.overLabel(cx, cy, half)) continue;
+      return { x: cx, y: cy };
+    }
     if (this.modes.score === 'full') {
       this.scene.tweens.killTweensOf(this.host.score);
       this.host.score.setScale(1);
       this.scene.tweens.add({ targets: this.host.score, scale: 1.25, duration: 90, yoyo: true, onComplete: () => this.host.score.setScale(1) });
     }
-    return false;
+    return null;
+  }
+
+  private overLabel(x: number, y: number, half: number): boolean {
+    return this.labels.some((o) => !!o && o.active && Math.abs(o.x - x) < half + o.width / 2 + 4 && Math.abs(o.y - y) < 14);
   }
 
   watch(o: Label): void {

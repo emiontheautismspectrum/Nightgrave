@@ -100,3 +100,43 @@ describe('pickups', () => {
     expect(raised).toBeGreaterThan(0);
   });
 });
+
+describe('action feedback', () => {
+  it('a popup never touches a threat, the hero or another popup, and the HUD score pulses when there is no place', async () => {
+    let seen = 0;
+    let pulses = 0;
+    const count = { kills: 0 };
+    await play(day('2026-11-02'), 2400, (s) => {
+      const L = s.drawList();
+      const labels = L.filter((o) => o.type === 'Text' && o.depth === 1007);
+      const h = s.sim.state.hero;
+      labels.forEach((o, i) => {
+        seen++;
+        const over = (x: number, y: number, r: number): boolean => Math.abs(o.x - x) < o.width / 2 + r && Math.abs(o.y - y) < 4 + r;
+        for (const pr of s.sim.state.projectiles) expect(over(pr.x, pr.y, pr.radius + 1), `${o.text} over a projectile`).toBe(false);
+        expect(over(h.x, h.y - 4, 7), `${o.text} over the hero`).toBe(false);
+        for (const q of labels.slice(i + 1)) expect(Math.abs(o.x - q.x) >= (o.width + q.width) / 2 || Math.abs(o.y - q.y) >= 8, `${o.text} over ${q.text}`).toBe(true);
+      });
+      if (s.sim.state.events.some((e) => e.type === 'parry_hit')) count.kills++;
+      if (L.some((o) => o.type === 'Text' && o.x === 52 && o.scale > 1)) pulses++;
+    });
+    expect(count.kills).toBeGreaterThan(20);
+    expect(seen).toBeGreaterThan(100);
+    expect(pulses).toBeGreaterThan(0);
+  });
+
+  it('shake and hit-stop keep their old values', async () => {
+    const shakes = async (fx: boolean): Promise<unknown> => (await play(day('2026-11-02', { idle: true, preview: { features: FEATURES, fx } }), 3000)).shakes;
+    expect(await shakes(true)).toEqual(await shakes(false));
+  });
+
+  it('the hero dissolves into embers that go out by themselves after the death', async () => {
+    const run = await startScene(day('2026-11-02', { idle: true }));
+    while (run.scene.sim.state.alive) run.tick();
+    const embers = (): number => run.scene.drawList().filter(isFx).flatMap((o) => o.cmds).filter((c) => c[0] === 'fillRect').length;
+    run.tick();
+    expect(embers()).toBeGreaterThan(10);
+    for (let i = 0; i < 160; i++) run.tick();
+    expect(embers()).toBe(0);
+  });
+});
