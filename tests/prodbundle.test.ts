@@ -36,6 +36,12 @@ describe('production bundle', () => {
       expect(js).not.toMatch(/hitbox/i);
       expect(js).not.toMatch(/preview\?*\.skin|\bskin:/);
       expect(js).not.toMatch(/unknown skin|no idle frames/);
+      // nor are its clustered edge markers (src/render/markerView.ts; property names survive the minifier)
+      const markerView = readFileSync(join(__dirname, '../src/render/markerView.ts'), 'utf8');
+      for (const name of ['perEdge', 'swapTicks']) {
+        expect(markerView).toContain(`${name}:`);
+        expect(js).not.toContain(name);
+      }
       // no source maps anywhere, no source-map comment in any bundle
       const walk = (d: string): string[] => readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(join(d, e.name)) : [join(d, e.name)]));
       const every = walk(out);
