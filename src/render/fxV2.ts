@@ -111,7 +111,7 @@ export const FX = {
   motes: 24,
   /** Glow sprites under projectiles (the pool; further projectiles just have none). */
   glows: 64,
-  /** No second glow within this distance (px, per axis) of one that is drawn. */
+  /** No second glow within this distance (px, per axis) of one that is drawn: two of them then share no pixel. */
   glowGap: 18,
   rings: 12,
   /** Free space kept round every threat by the bright effects (px beyond its sprite). */

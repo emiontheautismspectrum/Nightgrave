@@ -253,8 +253,8 @@ atlas so that no older frame moves (`ATLAS_FILL`), at most 6% of 512 x 1024 (the
 
 | Sprite | Size, frames | Colours | Use |
 | --- | --- | --- | --- |
-| `fx_glow_violet` | 28x28, 3 (small, large, wraith) | violet_dark | under violet projectiles |
-| `fx_glow_blood` | 28x28, 2 (flicker) | blood_dark | under blades |
+| `fx_glow_violet` | 28x28, 3 (small, large, wraith) | violet_dark | under violet projectiles: 12 / 16 / 20 dots within 7.5 / 8.6 / 9.6 px |
+| `fx_glow_blood` | 28x28, 2 (flicker) | blood_dark | under blades: 16 / 12 dots within 8.6 / 8.3 px |
 | `fx_glow_hero` | 36x36, 2 | earth, dry | under the hero |
 | `fx_glow_teal`, `fx_glow_gold` | 28x28, 3 (pulse) | teal / amber, gold | under the pickup |
 | `fx_light` | 56x26, 2 (flicker) | earth, dry | pools of light at the lamps |
@@ -269,8 +269,10 @@ atlas so that no older frame moves (`ATLAS_FILL`), at most 6% of 512 x 1024 (the
   (its burst is gold and bone); teal only for Slow Time; the exact table per sprite is `FX_COLORS` in `tools/validate_palette.py`.
 - The rune stones belong to the rune bursts: no effect draws a ring, a dotted shape or a glow on one (a circle there reads as
   a telegraph). Rings of the layer are centred on the hero, the pickup or the boss.
-- A glow leaves the first pixels round the silhouette free, never overlaps another glow or a lamp's pool, and yields to a
-  threat beside the pickup: overlapping glows cost contrast (found by the pixel audit).
+- A threat's glow is a few dots close round its sprite, the same in all four quarters, at most 2 of 16 pixels in any 4x4 cell
+  (halved in area and density in stage U5c: the first ones overloaded a full screen). It leaves the first pixels round the
+  silhouette free, shares no pixel with another glow (`FX.glowGap`: 18 px on one axis, two reaches), never lies over a lamp's
+  pool, and the pickup's glow yields to a threat beside it: overlapping glows cost contrast (found by the pixel audit).
 - Order: everything lies below the ground telegraphs (depth < 3). Only the pickup, its cues, the peal frame and the cut
   posts lie higher (997); a threat or the hero near a raised pickup is raised above it. Bright pixels drawn in code skip a
   keep-out grid round every threat and telegraph (`KeepOut`).

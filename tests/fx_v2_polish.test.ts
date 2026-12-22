@@ -7,6 +7,7 @@ import { withFeatures } from '../src/data/features';
 import type { HeroId } from '../src/data/heroes';
 import { dailySeed } from '../src/daily';
 import type { ForceAttack } from '../src/sim/boss';
+import { FX } from '../src/render/fxV2';
 import type { SkinId } from '../src/render/heroViews';
 import type { BossKind, SimEvent, SimState } from '../src/sim/state';
 import { fakeBrowser, type FakeObject } from './fake_phaser';
@@ -17,7 +18,7 @@ vi.mock('phaser', async () => ({ default: (await import('./fake_phaser')).Phaser
 beforeAll(() => fakeBrowser());
 
 const flagged = withFeatures('bosses', 'bossOrder', 'bossMotion', 'bossMoves');
-const FRAMES = atlas.frames as unknown as Record<string, { frame: { x: number; y: number; w: number; h: number } }>;
+const FRAMES = atlas.frames as unknown as Record<string, { frame: { x: number; y: number; w: number; h: number }; spriteSourceSize: { x: number; y: number }; sourceSize: { w: number; h: number } }>;
 const sheet = decode('assets/atlas/nightgrave.png');
 
 /** The colours of an atlas frame. */
@@ -181,4 +182,56 @@ describe('3. a rune stone never answers a parry', () => {
           expect(r.near).toBeGreaterThan(5);
           expect(r.stray).toEqual([]);
         });
+});
+
+describe('2. the glow under a flying threat is small and faint', () => {
+  /** [opaque pixels, reach from the centre, the densest 4 x 4 cell] of the glows before stage U5c. */
+  const BEFORE: Record<string, [number, number, number]> = {
+    fx_glow_violet_0: [42, 10.6, 0.25], fx_glow_violet_1: [49, 11.9, 0.25], fx_glow_violet_2: [61, 13.3, 0.25], fx_glow_blood_0: [38, 12.3, 0.19], fx_glow_blood_1: [43, 13.4, 0.19],
+  };
+  const points = (name: string): [number, number][] => {
+    const { frame: { x, y, w, h }, spriteSourceSize: at, sourceSize } = FRAMES[name]!; // (the atlas stores it trimmed)
+    expect(sourceSize, name).toEqual({ w: 28, h: 28 });
+    const out: [number, number][] = [];
+    for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) if (sheet.px[((y + j) * sheet.w + x + i) * 4 + 3]) out.push([at.x + i, at.y + j]);
+    return out;
+  };
+
+  it('at most 55% of the area it had, fewer pixels, half as dense at its peak, and still there', () => {
+    for (const [name, [px, reach, peak]] of Object.entries(BEFORE)) {
+      const p = points(name);
+      expect(p.length, name).toBeGreaterThanOrEqual(8);
+      expect(p.length / px, `${name}: pixels`).toBeLessThanOrEqual(0.55);
+      const r = Math.max(...p.map(([x, y]) => Math.hypot(x - 13.5, y - 13.5)));
+      expect((r / reach) ** 2, `${name}: area`).toBeLessThanOrEqual(0.55);
+      let dense = 0;
+      for (let y = 0; y <= 24; y++) for (let x = 0; x <= 24; x++) dense = Math.max(dense, p.filter(([a, b]) => a >= x && a < x + 4 && b >= y && b < y + 4).length / 16);
+      expect(dense / peak, `${name}: peak`).toBeLessThanOrEqual(0.7);
+    }
+  });
+
+  it('the glows of the hero and the pickup are the old ones', () => {
+    expect(['fx_glow_hero_0', 'fx_glow_hero_1'].map((n) => { const { w, h } = FRAMES[n]!.frame; return [w, h]; })).toEqual([[29, 29], [31, 31]]);
+    expect(['fx_glow_teal_0', 'fx_glow_teal_1', 'fx_glow_teal_2', 'fx_glow_gold_0', 'fx_glow_gold_1', 'fx_glow_gold_2'].map((n) => points(n).length)).toEqual([48, 75, 92, 48, 75, 92]);
+  });
+
+  it('two glows never pile up: at the smallest distance the layer allows they share no pixel, and it keeps that distance', async () => {
+    const sets = Object.keys(BEFORE).map((n) => new Set(points(n).map(([x, y]) => x * 100 + y)));
+    for (const a of sets)
+      for (const b of sets)
+        for (let dx = 0; dx < 28; dx++)
+          for (let dy = -27; dy < 28; dy++) {
+            if (dx < FX.glowGap && Math.abs(dy) < FX.glowGap) continue;
+            for (const q of a) if (b.has(q - dx * 100 - dy) && (q % 100) - dy >= 0 && (q % 100) - dy < 28) expect.fail(`two glows ${dx},${dy} apart share a pixel`);
+          }
+    const run = await startScene({ seed: dailySeed('2026-11-05'), hero: 'knight', startWave: 8, preview: { features: withFeatures(), fx: true } });
+    let most = 0;
+    for (let i = 0; i < 900 && run.scene.sim.state.alive; i++) {
+      run.tick();
+      const g = layer(run.scene).filter((o) => /^fx_glow_(violet|blood)/.test(o.frame));
+      most = Math.max(most, g.length);
+      g.forEach((a, k) => g.slice(k + 1).forEach((b) => expect(Math.abs(a.x - b.x) >= FX.glowGap || Math.abs(a.y - b.y) >= FX.glowGap).toBe(true)));
+    }
+    expect(most).toBeGreaterThan(8);
+  });
 });
