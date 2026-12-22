@@ -103,7 +103,7 @@ export interface RunConfig {
    * no replay, is never saved, never submitted, never a best, and shows a PREVIEW tag. `skin`: the look of another
    * skin over the same sim hero; `hitbox`: the true hurtbox is drawn (both render-only).
    */
-  preview?: { features: Features; firstBoss?: BossKind; forceAttack?: ForceAttack; fx?: boolean; light?: boolean; skin?: SkinId; hitbox?: boolean };
+  preview?: { features: Features; firstBoss?: BossKind; forceAttack?: ForceAttack; fx?: boolean; light?: boolean; relief?: boolean; skin?: SkinId; hitbox?: boolean };
   isTouch: () => boolean;
   /** Quit to the title screen. */
   quit: (scene: Phaser.Scene) => void;
@@ -347,6 +347,8 @@ export class GameScene extends Phaser.Scene {
         heroParts: [this.hero, this.pulse, this.heroFx, this.chevron],
         score: this.hudScore,
         hero: () => this.view,
+        forest: this.parallax,
+        props: this.props,
         // the edge of the screen: the arena, cut by the zoomed camera window
         view: () => {
           const [x0, y0, x1, y1] = ARENA_RECT;
@@ -1030,6 +1032,8 @@ export class GameScene extends Phaser.Scene {
     const h = this.sim.state.hero;
     this.bossView.onEvent(e, this.sim.state);
     if (FX_BUILD) this.fx2?.onEvent(e, this.sim.state);
+    // ?relief=1 (a preview run only, never recorded or sent): the boss has two attacks left, so its end is soon to be seen
+    if (FX_BUILD && this.cfg.preview?.relief && e.type === 'boss_intro' && this.sim.state.boss) this.sim.state.boss.remaining = 2;
     switch (e.type) {
       case 'parry_start': {
         // Knight: the pulse flash IS the shield arc (drawKnightArc: brighter and thicker while active, centred on the hero,

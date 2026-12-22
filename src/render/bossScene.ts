@@ -25,8 +25,8 @@ export const SCENE = {
   hold: 0.55,
   /** Alpha of the mist at the edges, of the Lich's cold mist, of the lamp's flare, and the lift of the two outer rows of fog, at their peak. */
   mist: 0.5,
-  cold: 0.4,
-  flare: 0.8,
+  cold: 0.26,
+  flare: 0.6,
   fogLift: 1.4,
   /** Sway of the far tree lines (px) and its period (ticks). */
   swayPx: 2,
@@ -310,11 +310,13 @@ export const rippleX = (i: number, u: number): number => RIPPLES[i]![0] * (RIPPL
  * The Lich: banks of cold mist where he rose, and pale wisps [x, tick of the dread], both beside and before him: [x, y]
  * from his spot, y toward the middle of the clearing (he rises at its edge).
  */
-export const COLD_MIST: readonly (readonly [number, number])[] = [[-50, 18], [48, 22], [-2, 40]];
+export const COLD_MIST: readonly (readonly [number, number])[] = [[-50, 18], [50, 21], [-2, 40]];
 export const WISPS: readonly (readonly [number, number, number])[] = [[-38, 40, 8], [36, 44, 18], [-62, 34, 30], [60, 36, 40]];
-/** The place of an offset from the spot (x0, y0): mirrored toward the middle, and always inside the arena. */
-export const coldX = (x0: number, dx: number): number => Math.round(Math.max(84, Math.min(396, x0 + dx)));
-export const coldY = (y0: number, dy: number): number => Math.round(Math.max(48, Math.min(222, y0 + (y0 > 135 ? -dy + 24 : dy))));
+/** The banks of EDGE_MIST that stay away while the Lich is here: his own mist may lie there (mist over mist would be too bright). */
+export const MIST_OF_LICH: readonly number[] = [3, 4];
+/** The place of an offset from the spot (x0, y0): mirrored toward the middle, and the whole group inside the arena. */
+export const coldX = (x0: number, dx: number): number => Math.round(Math.max(130, Math.min(350, x0)) + dx);
+export const coldY = (y0: number, dy: number): number => Math.round(y0 > 135 ? y0 - 8 - dy : y0 + dy);
 export const WISP_TICKS = 46;
 export const WISP_RISE = 34;
 /** The Lich King has two of the wisps; the other two are motes of his own flame (teal). */
