@@ -297,24 +297,22 @@ def _glint(a, view, k, dx=0, dy=0):
 # ---------------------------------------------------------------- one frame of each view, without the last outline
 
 def _side(by=0, lean=0, head=(0, 0), near=(0, 0), legs=((8, 7, 0), (11, 13, 0)), plume=None, cloak=None, glint=-1,
-          arm=(0, 0), sword=(0, 0), edge=(0, 0), shield=None, hide=()):
+          arm=(0, 0), sword=(0, 0), edge=(0, 0), shield=None):
     """by, lean: the upper body sinks, leans forward; head, near, arm, sword, edge: extra moves of the helm, the pauldron, the
-    sword arm, the sword and the far shield; legs: (hip, foot, lift) near and far; shield: (x, y) = it is raised in front."""
+    sword arm, the sword and the far shield (None: he has lost it); legs: (hip, foot, lift) near and far; shield: (x, y) = it is raised in front."""
     a = C.new(W, H)
     _stamp(a, _cloak("side", dx=lean, dy=by, **(cloak or {})))
-    if shield is None and "edge" not in hide:
+    if shield is None and edge is not None:
         _stamp(a, _part(SHIELD_EDGE, lean + edge[0], by + edge[1]))
     _stamp(a, _leg_side(*legs[1], TONES["far"], top=15 + by))
     _stamp(a, _leg_side(*legs[0], TONES["near"], top=15 + by))
     _stamp(a, _part(TORSO["side"], lean, by))
     hx, hy = lean + head[0], by + head[1]
-    if "plume" not in hide:
-        _stamp(a, _plume("side", dx=hx, dy=hy, **(plume or {})))
+    _stamp(a, _plume("side", dx=hx, dy=hy, **(plume or {})))
     helm = _glint(_part(HELM["side"], hx, hy), "side", glint, hx, hy)
     _stamp(a, helm)
     ax, ay = lean + arm[0], by + arm[1]
-    if "sword" not in hide:
-        _stamp(a, _part(SWORD["side"], ax + sword[0], ay + sword[1]))
+    _stamp(a, _part(SWORD["side"], ax + sword[0], ay + sword[1]))
     _stamp(a, _part(ARM["side"], ax, ay))
     _stamp(a, _part(PAULDRON["side"], lean + near[0], by + near[1]))
     if shield is not None:
@@ -323,7 +321,7 @@ def _side(by=0, lean=0, head=(0, 0), near=(0, 0), legs=((8, 7, 0), (11, 13, 0)),
 
 
 def _front(by=0, head=(0, 0), left=(0, 0), right=(0, 0), legs=((7, 0), (13, 0)), plume=None, cloak=None, glint=-1,
-           arm=(0, 0), sword=(0, 0), shield=(14, 11), tabard=0, hide=()):
+           arm=(0, 0), sword=(0, 0), shield=(14, 11), tabard=0):
     a = C.new(W, H)
     _stamp(a, _cloak("front", dy=by, **(cloak or {})))
     _stamp(a, _leg_front(*legs[0], TONES["right"], 1, top=15 + by))
@@ -343,7 +341,7 @@ def _front(by=0, head=(0, 0), left=(0, 0), right=(0, 0), legs=((7, 0), (13, 0)),
 
 
 def _back(by=0, head=(0, 0), left=(0, 0), right=(0, 0), legs=((7, 0), (13, 0)), plume=None, cloak=None, arm=(0, 0),
-          sword=(0, 0), shield=(1, 10), glint=-1, hide=()):
+          sword=(0, 0), shield=(1, 10), glint=-1):  # glint: for the other views only
     a = C.new(W, H)
     _stamp(a, _part((shield[0], shield[1] + by, SHIELD_IN)))
     _stamp(a, _leg_front(*legs[0], TONES["right"], 1, top=15 + by))
@@ -455,7 +453,7 @@ def _parry_side(k):
 
 def _parry_front(k):
     x, y = ((12, 12), (8, 8), (8, 9), (11, 10))[k]
-    a = _front(by=(1, 0, 1, 1)[k], head=(0, (1, -1, -1, 0)[k]), left=(0, (0, 0, 0, 0)[k]), right=((-1, 0), (-2, 1), (-2, 0), (-1, 0))[k],
+    a = _front(by=(1, 0, 1, 1)[k], head=(0, (1, -1, -1, 0)[k]), right=((-1, 0), (-2, 1), (-2, 0), (-1, 0))[k],
                legs=(((7, 0), (13, 0)) if k in (0, 3) else ((6, 0), (14, 0))), arm=((0, 0), (-1, -1), (-1, 0), (0, 0))[k], shield=(24, 0), glint=(-1, 1, 2, -1)[k],
                plume={"phase": (0.5, 3.5, 4.5, 5.5)[k], "amp": 1.6}, cloak={"phase": (3.5, 0.6, 1.4, 2.6)[k], "amp": 1.2, "fly": (0, 3, 2, 0)[k]})
     s = _part((x, y, SHIELD))
@@ -661,13 +659,13 @@ def _dash_back(k):
     legs = (((7, 0), (13, 2)), ((6, 3), (14, 0)), ((6, 0), (14, 0)))[k]
     _stamp(a, _leg_front(*legs[0], TONES["right"], 1, top=15 + by))
     _stamp(a, _leg_front(*legs[1], TONES["right"], 0, top=15 + by))
-    _stamp(a, _part(SWORD["r"], (0, 0, 0)[k], by + (0, -2, 0)[k]))
+    _stamp(a, _part(SWORD["r"], 0, by + (0, -2, 0)[k]))
     _stamp(a, _part(ARM["r"], 0, by + (0, -2, 0)[k]))
     _stamp(a, _part(CLOAK_TAIL[k], 0, by))
     _stamp(a, _part(TORSO["back"], 0, by))
-    _stamp(a, _part(PAULDRON["l"], (0, 1, 0)[k], by + (0, 0, 0)[k]))
+    _stamp(a, _part(PAULDRON["l"], (0, 1, 0)[k], by))
     _stamp(a, _part(PAULDRON["r"], (0, -1, 0)[k], by))
-    _stamp(a, _part(HELM["back"], 0, by + (1, 1, 1)[k]))
+    _stamp(a, _part(HELM["back"], 0, by + 1))
     C.paste(a, _plume("back", table=PLUME_BACK[k], dy=by + (0, 1, 1)[k], amp=0), 0, 0)  # over the helm, not cut out of it
     return a
 
@@ -749,7 +747,7 @@ def _dying(k):
     a = C.new(W, H)
     if k == 1:
         _stamp(a, _part((0, 10, SHIELD)))  # flung back; it lies there to the end
-        C.paste(a, _side(by=1, lean=-1, head=(-1, 0), near=(0, 1), legs=((8, 5, 0), (11, 13, 0)), arm=(1, -1), hide=("edge",),
+        C.paste(a, _side(by=1, lean=-1, head=(-1, 0), near=(0, 1), legs=((8, 5, 0), (11, 13, 0)), arm=(1, -1), edge=None,
                          plume={"phase": 2.6, "amp": 2.2}, cloak={"phase": 1.0, "amp": 1.0}), 0, 0)
         return a
     by = (4, 6)[k - 2]

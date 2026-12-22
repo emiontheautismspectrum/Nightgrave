@@ -97,7 +97,7 @@ describe('the frames of the Knight', () => {
   });
 
   it('the shield is on his LEFT arm, the sword in his RIGHT hand: mirrored between front and back', () => {
-    const edge = (f: string[][], x0: number, x1: number): number => f.slice(14, 21).flatMap((r) => r.slice(x0, x1)).filter((c) => c === BONE).length;
+    const edge = (f: string[][], x0: number, x1: number, y0 = 12): number => f.slice(y0, 21).flatMap((r) => r.slice(x0, x1)).filter((c) => c === BONE).length;
     for (const a of ['idle', 'run'] as const)
       for (let i = 0; i < POSES[a]; i++) {
         const [front, back] = [pixels(`knight_${a}_dn_${i}`), pixels(`knight_${a}_up_${i}`)];
@@ -105,7 +105,8 @@ describe('the frames of the Knight', () => {
         // the front of the shield (a gold rim and crest) on the right, its rim alone on the left from behind
         expect(gold(front, 14, 22), `front ${a} ${i}`).toBeGreaterThan(8);
         expect(gold(back, 0, 6), `back ${a} ${i}`).toBeGreaterThanOrEqual(4);
-        expect(edge(back, 0, 5), `back ${a} ${i}: no plate in front of the shield`).toBeLessThanOrEqual(2);
+        // (from row 15: above it the great pauldron reaches over the rim)
+        expect(edge(back, 0, 5, 15), `back ${a} ${i}: no plate in front of the shield`).toBeLessThanOrEqual(2);
         // the blade (bone) at the other edge
         expect(edge(front, 2, 5), `front ${a} ${i}`).toBeGreaterThanOrEqual(5);
         expect(edge(back, 18, 21), `back ${a} ${i}`).toBeGreaterThanOrEqual(5);

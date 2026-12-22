@@ -5,8 +5,6 @@ import numpy as np
 
 from . import canvas as C
 
-LEGEND = {"G": "gold", "A": "amber", "E": "ember", "B": "bone", "S": "stone", "D": "stone_dark", "F": "fog",
-          "K": "bg0"}
 HERO_OUTLINE = "bg0"  # darkest shade: the hero silhouette must cut cleanly out of the stone platform
 
 
