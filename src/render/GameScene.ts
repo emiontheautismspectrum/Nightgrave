@@ -906,12 +906,13 @@ export class GameScene extends Phaser.Scene {
   private faceHero(press = false): void {
     const st = this.sim.state;
     const h = st.hero;
-    const moved = Math.abs(h.x - this.facePos.x) + Math.abs(h.y - this.facePos.y) > MOVED_PX;
+    const step = { x: h.x - this.facePos.x, y: h.y - this.facePos.y }; // (not dirX / dirY: stale in a dash's last tick)
+    const moved = Math.abs(step.x) + Math.abs(step.y) > MOVED_PX;
     if (!press) this.facePos = { x: h.x, y: h.y };
     const aim = { x: h.aimX, y: h.aimY };
     if (press) this.face = pickFacing(this.face, aim, aim, 'parry');
     else if (isDashing(st, this.sim.params)) this.face = pickFacing(this.face, { x: h.dashDirX, y: h.dashDirY }, aim, 'dash');
-    else if (!this.parrying()) this.face = pickFacing(this.face, { x: h.dirX, y: h.dirY }, aim, moved ? 'move' : 'idle');
+    else if (!this.parrying()) this.face = pickFacing(this.face, step, aim, moved ? 'move' : 'idle');
   }
 
   /** The parry pose is still being shown (it outlasts the pulse a little). */

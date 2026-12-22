@@ -105,7 +105,14 @@ it('a dash looks along the dash; a death is the side view', async () => {
   m.tick(100, 0, 3);
   const o = m.tick(0, -100, 1, DASH);
   expect(o.frame).toBe('mage_blink_up_0');
-  expect(key(m.tick(100, 0, 4))).toBe('mage_blink_up'); // (a dash cannot be steered)
+  for (let i = 0; i < 10; i++) expect(key(m.tick(100, 0))).toBe('mage_blink_up'); // (a dash cannot be steered)
+  const seen = new Set<string>();
+  const n = await mage();
+  n.tick(100, 0, 3);
+  n.tick(0, -100, 1, DASH);
+  for (let i = 0; i < 20; i++) seen.add(key(n.tick(0, -100)));
+  expect(seen).toContain('mage_run_up');
+  expect([...seen].filter((k) => !k.endsWith('_up'))).toEqual([]); // not one frame of the side view from before the dash
   (m.scene as unknown as { onDeath(): void }).onDeath();
   expect(o.frame).toBe('mage_death_0');
 });
