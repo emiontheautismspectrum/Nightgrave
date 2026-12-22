@@ -69,7 +69,7 @@ opaque pixels:
 |---|---|---|
 | knight | 0.049 (measured 0.039) | 0.22 |
 | wisp | 0.737 (measured 0.727) | unchanged |
-| mage | 0.12 (measured 0.065 on the living rows) | 0.12 |
+| mage | 0.12 (measured 0.071 on the living rows) | 0.12 |
 | monk | 0.06 (no frames yet) | 0.06 |
 
 One exception from before the rule: `knight_death` has 8 px of `blood_dark` (`HERO_LEGACY`). The new Knight removes the row.

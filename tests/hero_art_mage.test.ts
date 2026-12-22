@@ -124,6 +124,34 @@ describe('Mage art: the drawing', () => {
     for (let i = 0; i < 6; i++) expect(new Set(VIEWS.map((v) => top(`mage_idle${v}_${i}`))).size, `idle ${i}`).toBe(1);
   });
 
+  /** The RGB of pixel (x, y) as a hex string, or null where the frame is transparent. */
+  const at = (k: string, x: number, y: number): string | null => {
+    const px = pixels(k);
+    const i = (y * FRAMES[k]!.frame.w + x) * 4;
+    return px[i + 3] === 255 ? Buffer.from(px.subarray(i, i + 3)).toString('hex') : null;
+  };
+  const OUTLINE = '0b0d12'; // bg0
+  const WARM = ['ffb347', 'ff7a2f', 'ffd86b']; // amber, ember, gold
+
+  it('keeps off the canvas edge: there is only outline or light there, so no standing pose loses its outline', () => {
+    for (const a of ['idle', 'run', 'cast'])
+      for (const v of VIEWS)
+        for (const k of framesOf(`mage_${a}${v}`))
+          for (let y = 0; y < 24; y++)
+            for (let x = 0; x < 16; x++)
+              if (x === 0 || x === 15 || y === 0 || y === 23) expect([null, OUTLINE, ...WARM], `${k} (${x}, ${y})`).toContain(at(k, x, y));
+  });
+
+  it('the chest rune shows in every pose seen from the side or the front', () => {
+    for (const a of ['idle', 'run', 'cast'])
+      for (const v of ['', '_dn'])
+        for (const k of framesOf(`mage_${a}${v}`)) {
+          let warm = 0;
+          for (let y = 11; y <= 13; y++) for (let x = 6; x <= 11; x++) if (WARM.includes(at(k, x, y) ?? '')) warm++;
+          expect(warm, k).toBeGreaterThan(0);
+        }
+  });
+
   it('no frame is a copy of its neighbour (the loops also across the wrap), and no two views are the same picture', () => {
     for (const n of Object.keys(MAGE)) {
       const fr = framesOf(n).map((k) => Buffer.from(pixels(k)));
@@ -135,7 +163,7 @@ describe('Mage art: the drawing', () => {
         const [side, front, back] = VIEWS.map((v) => Buffer.from(pixels(`mage_${a}${v}_${i}`)));
         const mirrored = Buffer.from(side!);
         for (let y = 0; y < 24; y++) for (let x = 0; x < 16; x++) side!.copy(mirrored, (y * 16 + x) * 4, (y * 16 + 15 - x) * 4, (y * 16 + 16 - x) * 4);
-        expect(front!.equals(side!) || back!.equals(side!) || front!.equals(back!) || front!.equals(mirrored), `${a} ${i}`).toBe(false);
+        expect(front!.equals(side!) || back!.equals(side!) || front!.equals(back!) || front!.equals(mirrored) || back!.equals(mirrored), `${a} ${i}`).toBe(false);
       }
   });
 });

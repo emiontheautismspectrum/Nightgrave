@@ -122,7 +122,7 @@ HAIR = {
 TORSO = {
     SIDE: [
         "........DB......",
-        "........SDDB....",
+        "........SDAB....",
         "........SDAD....",
         "........BB......",
     ],
@@ -211,8 +211,8 @@ RAISE = {
         "...........SSB..",
         "..........SSD...",
         ".........SSD....",
-        "........SSBB....",
-        "..........B.....",
+        "........SB......",
+        "........B.......",
     ],
     FRONT: [
         "..BB............",
@@ -271,7 +271,7 @@ FLING = {
 # ---------------------------------------------------------------- the staff
 
 STAFF_X = {SIDE: 13, FRONT: 2, BACK: 13}
-ORB_LEFT = {SIDE: 12, FRONT: 1, BACK: 13}  # the 2 x 2 orb
+ORB_LEFT = {SIDE: 12, FRONT: 1, BACK: 12}  # the 2 x 2 orb
 # where the one glow pixel sits, round the orb (dx, dy from its top-left): it walks with the glint
 GLOW = ((0, -1), (2, 0), (1, -1), (2, 1))
 
@@ -298,7 +298,7 @@ def staff(view, top=9, foot=22, lean=0, glint=0, flare=False, dim=False):
     if flare:
         for dx, dy in ((0, 0), (1, 0), (0, 1), (1, 1)):
             C.put(a, ox + dx, top + dy, "gold")
-        for dx, dy in ((-1, -1), (2, -1)):
+        for dx, dy in ((0, -1), (2, -1)):
             C.put(a, ox + dx, top + dy, "amber")
     return a
 
@@ -318,6 +318,14 @@ def rows(a, spec_):
     return L.shift_rows(a, offsets(spec_))
 
 
+def finish(a):
+    """Outline a figure. Its fill keeps 1 px off the canvas edge (a swung cuff or brim end is trimmed there), so the
+    outline closes on every side."""
+    a = a.copy()
+    a[0, :] = a[-1, :] = a[:, 0] = a[:, -1] = C.T
+    return C.outline(a, color=OUTLINE)
+
+
 def stack(parts):
     """[(layer, dx, dy)] composed back to front, outlined."""
     a = C.new(W, H)
@@ -325,7 +333,7 @@ def stack(parts):
         if layer is None:
             continue
         C.paste(a, layer, dx, dy)
-    return C.outline(a, color=OUTLINE)
+    return finish(a)
 
 
 def figure(view, bob=0, lean=0, tip=0, hair=0.0, amp=1.0, stream=0, hem=0.0, hem_amp=1.0, train=0, flare=0, cuff=0,
@@ -338,6 +346,9 @@ def figure(view, bob=0, lean=0, tip=0, hair=0.0, amp=1.0, stream=0, hem=0.0, hem
     if stream:
         hair_dx = [d - (stream if y >= 13 else (stream + 1) // 2 if y >= 10 else 0) for y, d in enumerate(hair_dx)]
     locks = L.shift_rows(art(HAIR[view], 7), hair_dx)
+    if view == SIDE:
+        for y in range(7, 10):
+            C.put(locks, 8, y, "stone")
 
     skirt = art(SKIRT[view], 14)
     wave = L.sway(H, 17, 22, hem_amp, 7.0, hem)
@@ -425,17 +436,18 @@ def run(view):
 def rune(a, view, stage):
     """The amber rune at the staff's foot (drawn over the outline: it is light on the ground)."""
     x = STAFF_X[view]
+    put = lambda dx, dy, col: C.put(a, max(0, min(W - 1, x + dx)), 22 + dy, col)  # noqa: E731
     if stage == 1:
         for dx, dy, col in ((0, 0, "gold"), (-1, 0, "gold"), (1, 0, "gold"), (0, -1, "amber"), (-2, -1, "amber"),
                             (2, -1, "amber"), (-2, 1, "ember"), (2, 1, "ember")):
-            C.put(a, x + dx, 22 + dy, col)
+            put(dx, dy, col)
     elif stage == 2:
         for dx, dy, col in ((-3, 0, "amber"), (-2, -2, "amber"), (0, -3, "gold"), (2, -2, "amber"), (2, 0, "amber"),
                             (-1, 1, "amber"), (1, 1, "amber"), (0, 0, "gold"), (-4, 1, "ember"), (-1, -1, "ember")):
-            C.put(a, x + dx, 22 + dy, col)
+            put(dx, dy, col)
     elif stage == 3:
         for dx, dy in ((-3, -1), (2, -2), (-1, 1), (1, 1), (-4, 0)):
-            C.put(a, x + dx, 22 + dy, "ember")
+            put(dx, dy, "ember")
     return a
 
 
@@ -601,7 +613,7 @@ def death():
     face = art(FACE[SIDE], 7)
     # 0: the blow: thrown back, hair whipping forward, the hat jolted off her head, the rune flares
     f0 = figure(SIDE, lean=-1, bob=0, tip=1, hair=0.6, amp=2.0, hem=2.0, flare=1, cuff=1, glint=0, orb_flare=True)
-    f0 = [(layer, dx, dy - 1 if i == 4 else dy) for i, (layer, dx, dy) in enumerate(f0)]  # part 4 = the hat
+    f0 = [(layer, dx - 1 if i == 4 else dx, dy) for i, (layer, dx, dy) in enumerate(f0)]  # part 4 = the hat
     d0 = stack(f0)
     C.put(d0, 9, 12, "gold")
     C.put(d0, 10, 11, "gold")
@@ -624,7 +636,7 @@ def death():
     C.paste(a, face, 1, 6)
     fallen_staff(a, 12, 22, 14, 12)
     orb(a, 13, 10)
-    d3 = C.outline(a, color=OUTLINE)
+    d3 = finish(a)
 
     # 4: the body gives way, silver hair spread over the gown
     a = C.new(W, H)
@@ -639,7 +651,7 @@ def death():
     C.paste(a, art(HAT_TILT, 11), -1, 0)
     fallen_staff(a, 9, 22, 14, 17)
     orb(a, 13, 15)
-    d4 = _motes(C.outline(a, color=OUTLINE), ((12, 12, "amber"), (5, 8, "ember")))
+    d4 = _motes(finish(a), ((12, 12, "amber"), (5, 8, "ember")))
 
     # 5: an empty gown; the hat has landed on it, the staff lies flat
     a = C.new(W, H)
@@ -648,7 +660,7 @@ def death():
     C.paste(a, art(HAT_DOWN, 15), 1, 0)
     fallen_staff(a, 8, 22, 13, 21)
     orb(a, 13, 20)
-    d5 = _motes(C.outline(a, color=OUTLINE), ((11, 15, "amber"), (13, 11, "gold"), (7, 12, "amber"), (3, 9, "ember")))
+    d5 = _motes(finish(a), ((11, 15, "amber"), (13, 11, "gold"), (7, 12, "amber"), (3, 9, "ember")))
 
     # 6: the gown sinks away into motes
     a = C.new(W, H)
@@ -657,7 +669,7 @@ def death():
     C.paste(a, art(HAT_DOWN, 17), 1, 0)
     fallen_staff(a, 9, 22, 13, 22)
     orb(a, 13, 21)
-    d6 = _motes(C.outline(a, color=OUTLINE), ((11, 12, "amber"), (13, 7, "ember"), (7, 9, "gold"), (3, 5, "amber"),
+    d6 = _motes(finish(a), ((11, 12, "amber"), (13, 7, "ember"), (7, 9, "gold"), (3, 5, "amber"),
                                               (9, 15, "amber"), (5, 13, "ember")))
 
     # 7: what is left (held on screen): the hat, the hem's trim, the dimmed staff; the last motes high up
@@ -667,7 +679,7 @@ def death():
     C.paste(a, art(HAT_DOWN, 18), 0, 0)
     fallen_staff(a, 9, 22, 13, 22)
     orb(a, 13, 21, hot=False)
-    d7 = _motes(C.outline(a, color=OUTLINE), ((11, 8, "ember"), (13, 3, "amber"), (7, 4, "amber"), (3, 1, "ember"),
+    d7 = _motes(finish(a), ((11, 8, "ember"), (13, 3, "amber"), (7, 4, "amber"), (3, 1, "ember"),
                                               (10, 12, "amber"), (5, 10, "ember")))
     return [d0, d1, d2, d3, d4, d5, d6, d7]
 
