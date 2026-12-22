@@ -2,6 +2,7 @@
  * Stage H0: the hero view table (src/render/heroViews.ts, pure): any even size, three facings, one feet line. The two
  * existing heroes must land on exactly the pixels they always did.
  */
+import { readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
 import manifest from '../assets/atlas/manifest.json';
 import atlas from '../assets/atlas/nightgrave.json';
@@ -254,6 +255,15 @@ describe('dev preview: ?skin= and ?hitbox=1', () => {
 });
 
 describe('nothing else moved', () => {
+  it('the playback of the two heroes (the fake Phaser of the look fixture shows no frame numbers)', () => {
+    const src = readFileSync('src/render/assets.ts', 'utf8');
+    const rows = [...src.matchAll(/^ {2}((?:knight|wisp)_(?:idle|run|parry|pulse|dash|death)): \{ fps: (\d+), loop: (true|false) \}/gm)].map((m) => `${m[1]} ${m[2]} ${m[3]}`);
+    expect(rows).toEqual([
+      'knight_idle 4 true', 'knight_run 12 true', 'knight_parry 20 false', 'knight_dash 10 true', 'knight_death 10 false',
+      'wisp_idle 6 true', 'wisp_pulse 20 false', 'wisp_dash 10 true', 'wisp_death 10 false',
+    ]);
+  });
+
   it('the atlas still holds every frame it had before the stage, in the same size', () => {
     const old = OLD as unknown as Record<string, [number, number, number]>;
     expect(Object.keys(old).length).toBeGreaterThan(150);

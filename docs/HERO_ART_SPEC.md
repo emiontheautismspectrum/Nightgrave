@@ -50,7 +50,7 @@ not easier to hit, so the art must not promise a bigger body than it needs.
 - **The light comes from the top-left in every view** (the moon). The mirrored side view is lit from the wrong side: keep
   the rim light soft enough that it does not show.
 - What the game shows (`pickFacing`, render-only): moving = the movement; standing = the last view; a parry = the aim at the
-  press, held for the whole pose; a dash = its direction. The larger axis wins, and another axis needs 1.25x to take over,
+  press, held while the pose is shown; a dash = its direction. The larger axis wins, and another axis needs 1.25x to take over,
   so a diagonal never flickers. The Knight's shield is on the side of the aim: in the parry's front view it is towards the
   player, in the back view beyond the body.
 
@@ -111,9 +111,19 @@ the bottom of the box. Heights on the screen, in game px:
    in `ANIM` (`src/render/assets.ts`) uses the defaults of `heroViews.ts`; add side rows there only to change the rate.
 5. `npm run assets`, then `npm test`. `tests/fixtures/atlas_frames.json` (every frame of before stage H0) and
    `tests/fixtures/look_production.json` protect the production look: they change only in the stage that is meant to replace
-   the 16x16 Knight.
-6. Not covered by the table: the chain coils of the dark Toller (`chain_wrap_*`, 16x16, 4 px above the sim position) and the
-   afterimages of the dark effects (`fx_ghost_*`, 16x16). They need a look when a taller hero ships.
+   the 16x16 Knight. That stage also updates, in `tests/hero_views.test.ts`, "the Knight and the Wisp keep the numbers the game
+   had before the table" and "with the atlas of today", and the size of `fx_ghost_knight` in `spec.py` (the afterimage of the
+   dark effects is cut from his dash frame).
+6. Not covered by the table: the chain coils of the dark Toller (`chain_wrap_*`, 16x16, 4 px above the sim position). The Mage
+   and the Monk borrow the Knight's afterimage and the plain dash trail until they get their own.
+
+## Known limits of the animation (older than this contract, kept as they were)
+
+- **Above 60 Hz the run hardly shows.** `moving()` in `GameScene.ts` asks "did he move since the last frame?"; on a 90 / 120 /
+  144 Hz display some frames have no sim tick, so the pose falls back to idle and the run starts again from frame 0. Fix it
+  before an 8-frame run is drawn: it changes the live look, so it is a decision of its own.
+- **A late parry hit cuts the pose.** The hit pause stops the animation, and once the 0.10 s pulse is over a stopped parry
+  gives way to run / idle. On a hit 3 or more ticks after the press the later parry frames are not shown.
 
 A skin becomes a HERO (selectable, with rules) only through CLAUDE.md "Adding a hero": that is a rules change.
 

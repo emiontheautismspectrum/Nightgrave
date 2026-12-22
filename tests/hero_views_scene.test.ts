@@ -6,7 +6,6 @@ import { beforeEach, expect, it, vi } from 'vitest';
 import type { FakeObject } from './fake_phaser';
 import { withFeatures } from '../src/data/features';
 import { TUNING } from '../src/data/tuning';
-import { HERO_VIEWS } from '../src/render/heroViews';
 import { fakeBrowser } from './fake_phaser';
 import { startScene, type Scene } from './look_tools';
 
@@ -152,5 +151,23 @@ it('a preview skin is a dev run: no replay, nothing saved', async () => {
   scene.onDeath();
   expect(scene.lastReplay).toBeNull();
   expect(JSON.stringify((await import('../src/storage')).save())).toBe(before);
-  expect(HERO_VIEWS.mage.available).toBe(false);
+});
+
+it('production: a pose is started when it begins and never again (as many plays as poses)', async () => {
+  for (const [hero, poses] of [['knight', 5], ['wisp', 4]] as const) {
+    const run = await startScene({ seed: 77, hero });
+    const o = (run.scene as unknown as Inner).hero;
+    const plays: string[] = [];
+    const play = o.play.bind(o);
+    o.play = (k) => (plays.push(typeof k === 'string' ? k : `${k.key} (turned)`), play(k));
+    let presses = 0;
+    for (let i = 0; i < 1500 && run.scene.sim.state.alive; i++) presses += run.tick().events.filter((e) => e.type === 'parry_start' || e.type === 'dash_start').length;
+    expect(plays.length).toBeGreaterThan(presses);
+    expect(new Set(plays).size).toBeLessThanOrEqual(poses);
+    plays.forEach((k, i) => {
+      if (/_(idle|run)$/.test(k)) expect(k, `play ${i}`).not.toBe(plays[i - 1]); // a loop never starts over
+      expect(k).not.toContain('turned');
+    });
+    expect(plays.filter((k) => /_(parry|pulse|dash)$/.test(k)).length).toBeLessThanOrEqual(presses * 2); // (a dash goes on after a parry in it)
+  }
 });

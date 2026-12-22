@@ -491,7 +491,8 @@ export class FxView {
       if (m.dash === 'full' ? (this.now - d.at) % 3 === 1 : m.dash === 'quiet' && this.now - d.at === 1) {
         const g = this.ghosts[this.ghostNext++ % this.ghosts.length]!;
         g.at = this.now;
-        g.img.setPosition(Math.round(st.hero.x), Math.round(st.hero.y) - 4).setFlipX(d.flip);
+        g.img.setFrame(GHOSTS[this.host.hero().ghost][0]!);
+        g.img.setPosition(Math.round(st.hero.x), Math.round(st.hero.y) + FEET_Y - g.img.height / 2).setFlipX(d.flip);
       }
     }
     const up = st.boss && st.boss.deathTick < 0 ? 1 : -1;

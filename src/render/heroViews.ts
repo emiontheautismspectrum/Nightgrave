@@ -28,7 +28,7 @@ export interface HeroView {
   chevronY: number;
   /** Integer scales in the hero menu: the 32 px box of a phone row and the 48 px box of the desktop page. */
   menuScale: { readonly row: number; readonly page: number };
-  /** The parry pose holds this long (ms) on a successful parry; 0 = no hold. */
+  /** The parry pose stops for this long (ms) on a successful parry, at most until the pulse ends; 0 = it does not. */
   hitPause: number;
   /** The effect sprite left behind at a dash's start, and small dust puffs on sharp turns. */
   dashTrail: string;

@@ -145,8 +145,11 @@ def build():
 
 
 def files_on_disk(base=OUT):
-    """The files this tool owns: its three names in the folder of a skin."""
-    return [f"hero_{s}/{n}" for s in spec.HERO_SKINS for n in FILES if os.path.exists(os.path.join(base, f"hero_{s}", n))]
+    """Everything in a folder that holds one of this tool's files, whatever the skin: a left-over folder is found too. (The
+    screenshots of the game live in other folders, like hero_views/.)"""
+    folders = [d for d in sorted(os.listdir(base)) if d.startswith("hero_") and os.path.isdir(os.path.join(base, d))]
+    own = [d for d in folders if d[5:] in spec.HERO_SKINS or any(os.path.exists(os.path.join(base, d, n)) for n in FILES)]
+    return [f"{d}/{n}" for d in own for n in sorted(os.listdir(os.path.join(base, d)))]
 
 
 def main():
