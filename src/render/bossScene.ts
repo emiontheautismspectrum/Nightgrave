@@ -41,6 +41,12 @@ export const SCENE = {
   pushPx: 7,
   pushSpeed: 2.2,
   pushTicks: 46,
+  /** The most a lamp changes per tick with reduced flashes or motion. */
+  slow: 0.025,
+  /** An eye or a ripple that makes room for a threat: it fades out this fast, stays away this long and fades in again (ticks). */
+  yieldOut: 8,
+  yieldRest: 30,
+  yieldIn: 30,
 } as const;
 
 const clamp01 = (v: number): number => (v < 0 ? 0 : v > 1 ? 1 : v);
@@ -84,7 +90,8 @@ export function lampTurn(phase: 'dread' | 'relief', k: number, i: number, n: num
 export const lampOrder = (at: readonly { readonly x: number; readonly y: number }[]): number[] => at.map((_, i) => i).sort((a, b) => at[a]!.x - at[b]!.x || at[a]!.y - at[b]!.y);
 
 const LAMPS_MAX = 8;
-const STROKES = 4;
+/** A stroke needs up to 230 ticks to pass the farthest bank of fog, and a peal strikes every 30. */
+const STROKES = 10;
 
 /**
  * The scene of one run. `step` once per sim tick (and per tick of the layer's clock after a death: the sim stands still
@@ -110,9 +117,10 @@ export class BossScene {
   sign = 0;
   /** Progress through the current echo of the signature, or -1. */
   echo = -1;
-  /** The layer's clock, and the last bell strokes on it. */
+  /** The layer's clock, and the last bell strokes on it (when, and where the bell was). */
   now = 0;
   private readonly strokes = new Float64Array(STROKES).fill(-1e6);
+  private readonly strokeX = new Float64Array(STROKES);
   private strokeNext = 0;
   /** Which birds are away, and when they left (the layer's clock). */
   readonly away = new Uint8Array(4);
@@ -120,12 +128,15 @@ export class BossScene {
   private readonly from = { lamps: new Float32Array(LAMPS_MAX), gloom: 0, stir: 0, sign: 0 };
   private readonly at = { phase: 'none' as ScenePhase, k: 0 };
   private start = -1;
+  /** The levels run from `from` at progress `k0` of the phase (0, or where a control was switched) to its end. */
+  private k0 = 0;
+  private still = false;
 
   constructor(readonly lampCount: number) {}
 
   reset(): void {
     this.phase = 'none';
-    this.k = this.age = this.gloom = this.stir = this.sign = this.now = 0;
+    this.k = this.age = this.gloom = this.stir = this.sign = this.now = this.k0 = 0;
     this.echo = this.start = -1;
     this.lamps.fill(1);
     this.strokes.fill(-1e6);
@@ -141,7 +152,26 @@ export class BossScene {
 
   /** A bell stroke at the boss: the fog will move away from it once. */
   stroke(): void {
-    this.strokes[this.strokeNext++ % STROKES] = this.now;
+    const i = this.strokeNext++ % STROKES;
+    this.strokes[i] = this.now;
+    this.strokeX[i] = this.x;
+  }
+
+  /** The levels go on from where they are now. */
+  private rebase(k: number): void {
+    const F = this.from;
+    F.lamps.set(this.lamps);
+    F.gloom = this.gloom;
+    F.stir = this.stir;
+    F.sign = this.sign;
+    this.k0 = Math.min(k, 0.999);
+  }
+
+  /** The layer is switched off (EFFECTS LOW): nothing is lit or dimmed, so that it comes up from there when it is back. */
+  blank(): void {
+    this.lamps.fill(1);
+    this.gloom = this.stir = this.sign = 0;
+    this.rebase(this.k);
   }
 
   step(st: SimState, p: SimParams, still: boolean): void {
@@ -155,10 +185,7 @@ export class BossScene {
     if (at.phase !== this.phase || (b && b.start !== this.start && at.phase !== 'none')) {
       this.phase = at.phase;
       this.age = 0;
-      F.lamps.set(this.lamps);
-      F.gloom = this.gloom;
-      F.stir = this.stir;
-      F.sign = this.sign;
+      this.rebase(0);
       if (b) this.start = b.start;
       if (b && at.phase !== 'relief') {
         if (b.kind !== this.kind) F.sign = this.sign = 0; // (another boss's signature does not grow on from the last one's)
@@ -167,17 +194,20 @@ export class BossScene {
         this.y0 = b.y;
       }
     }
+    if (still !== this.still) this.rebase(at.k);
+    this.still = still;
     if (b) {
       this.x = b.x;
       this.y = b.y;
     }
-    const k = (this.k = at.k);
+    this.k = at.k;
+    const k = this.kk;
     this.echo = -1;
     this.flock();
     const out = 1 / SCENE.outTicks;
     switch (this.phase) {
       case 'dread': {
-        for (let i = 0; i < n; i++) this.lamps[i] = F.lamps[i]! + (SCENE.lampLow - F.lamps[i]!) * lampTurn('dread', k, i, n, still);
+        for (let i = 0; i < n; i++) this.lampTo(i, F.lamps[i]! + (SCENE.lampLow - F.lamps[i]!) * lampTurn('dread', k, i, n, still), still);
         this.gloom = F.gloom + (1 - F.gloom) * ease(k / 0.95);
         this.stir = k < 0.6 ? F.stir + (1 - F.stir) * ease(k / 0.6) : 1 + (SCENE.hold - 1) * ease((k - 0.6) / 0.36);
         this.sign = F.sign + (1 - F.sign) * ease(k / 0.8);
@@ -193,7 +223,7 @@ export class BossScene {
         this.sign = Math.min(1, this.sign + out);
         break;
       case 'relief':
-        for (let i = 0; i < n; i++) this.lamps[i] = F.lamps[i]! + (1 - F.lamps[i]!) * lampTurn('relief', k, i, n, still);
+        for (let i = 0; i < n; i++) this.lampTo(i, F.lamps[i]! + (1 - F.lamps[i]!) * lampTurn('relief', k, i, n, still), still);
         this.gloom = F.gloom * (1 - ease(k / 0.96));
         this.stir = F.stir * (1 - ease(k / 0.9));
         this.sign = F.sign * (1 - ease((k - 0.12) / 0.7));
@@ -207,10 +237,21 @@ export class BossScene {
     }
   }
 
+  /** Progress from `k0` to the end of the phase. */
+  private get kk(): number {
+    return this.k0 > 0 ? clamp01((this.k - this.k0) / (1 - this.k0)) : this.k;
+  }
+
+  private lampTo(i: number, v: number, still: boolean): void {
+    const l = this.lamps[i]!;
+    this.lamps[i] = still ? Math.max(l - SCENE.slow, Math.min(l + SCENE.slow, v)) : v;
+  }
+
   private flock(): void {
+    // (a run that ended: they stay away until the rest has faded)
+    if (this.phase === 'none') return void (this.active || this.away.fill(0));
     for (let i = 0; i < BIRDS.length; i++) {
-      if (this.phase === 'none') this.away[i] = 0;
-      else if (this.phase === 'relief') {
+      if (this.phase === 'relief') {
         if (this.age >= BIRD_HOME + i * 8) this.away[i] = 0;
       } else if (!this.away[i] && this.age >= BIRDS[i]![4]) {
         this.away[i] = 1;
@@ -231,15 +272,17 @@ export class BossScene {
 
   /** The flare of lamp `i` while it returns (0..1; 0 outside the relief, and for a lamp that was never out). */
   flare(i: number): number {
-    return this.phase === 'relief' ? bump(lampTurn('relief', this.k, i, this.lampCount, false)) * clamp01(2 * (1 - this.from.lamps[i]!)) : 0;
+    return this.phase === 'relief' ? bump(lampTurn('relief', this.kk, i, this.lampCount, false)) * clamp01(2 * (1 - this.from.lamps[i]!)) : 0;
   }
 
   /** How far the fog at `x` is pushed aside by the bell strokes (px, away from the bell; each stroke passes once). */
   push(x: number): number {
-    const d = Math.abs(x - this.x);
     let s = 0;
-    for (let i = 0; i < STROKES; i++) s += bump((this.now - this.strokes[i]! - d / SCENE.pushSpeed) / SCENE.pushTicks);
-    return Math.sign(x - this.x) * SCENE.pushPx * Math.min(1, s);
+    for (let i = 0; i < STROKES; i++) {
+      const d = x - this.strokeX[i]!; // (the bell may move on: the swell does not)
+      s += bump((this.now - this.strokes[i]! - Math.abs(d) / SCENE.pushSpeed) / SCENE.pushTicks) * Math.max(-1, Math.min(1, d / 20));
+    }
+    return SCENE.pushPx * Math.max(-1, Math.min(1, s));
   }
 
   /** The sideways shift of a far tree line (whole px; the two lines are out of phase). */

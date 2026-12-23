@@ -1035,7 +1035,8 @@ export class GameScene extends Phaser.Scene {
     this.bossView.onEvent(e, this.sim.state);
     if (FX_BUILD) this.fx2?.onEvent(e, this.sim.state);
     // ?relief=1 (a preview run only, never recorded or sent): the boss has two attacks left, so its end is soon to be seen
-    if (FX_BUILD && this.cfg.preview?.relief && e.type === 'boss_intro' && this.sim.state.boss) this.sim.state.boss.remaining = 2;
+    // (not FX_BUILD: that is true in production once FX_V2 is)
+    if ((import.meta.env.DEV || import.meta.env.VITE_SMOKE === '1') && this.cfg.preview?.relief && e.type === 'boss_intro' && this.sim.state.boss) this.sim.state.boss.remaining = 2;
     switch (e.type) {
       case 'parry_start': {
         // Knight: the pulse flash IS the shield arc (drawKnightArc: brighter and thicker while active, centred on the hero,

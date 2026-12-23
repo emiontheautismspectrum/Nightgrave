@@ -7,6 +7,7 @@ import type { HeroId } from '../src/data/heroes';
 import { dailySeed } from '../src/daily';
 import type { BossSceneView } from '../src/render/bossSceneView';
 import { SCENE } from '../src/render/bossScene';
+import { save } from '../src/storage';
 import { fxModes, KeepOut, stampThreats, FX_COL } from '../src/render/fxV2';
 import { bossLook, useNewBossArt } from '../src/render/bossArt';
 import type { BossKind } from '../src/sim/state';
@@ -90,6 +91,9 @@ describe('a whole fight', () => {
         for (const o of L) {
           if (o.depth < 3) continue;
           expect(o.frame, `${o.frame} at depth ${o.depth}`).toMatch(/^fx_(bird|eyes|lamp_flame)|^cabin/);
+          const hw = 8 + o.width / 2; // (the hero's 16 x 16 picture)
+          const h = st.hero;
+          if (!o.frame.startsWith('fx_eyes')) expect(Math.abs(o.x - h.x) < hw && Math.abs(o.y - h.y) < hw - 1, `${o.frame} on the hero, tick ${st.tick}`).toBe(false);
           expect(keep.touches(o.x - o.width / 2, o.y - o.height / 2, o.x + o.width / 2, o.y + o.height / 2), `${o.frame} on a threat, tick ${st.tick}`).toBe(false);
         }
         if (s.phase === 'none' && phases.length > 1) {
@@ -228,7 +232,8 @@ describe('the settings', () => {
           }
           // the change of brightness per tick: of the lamps and of everything that fades
           inner(run.scene).lights.forEach((o, n) => now.set(-1 - n, o.visible ? o.alpha : 1));
-          if (last.size) for (const [k, a] of now) if (last.has(k)) step = Math.max(step, Math.abs(a - last.get(k)!));
+          // (a picture that is not there counts as 0: nothing may pop in; one that makes room for a threat may go at once)
+          if (st.tick > 1) for (const [k, a] of now) step = Math.max(step, a - (last.get(k) ?? 0), k < 0 ? Math.abs(a - (last.get(k) ?? a)) : 0);
           last = now;
           for (const { sprite, k } of forest(run.scene)) sway = Math.max(sway, Math.abs(sprite.tilePositionX - Math.round((st.hero.x - run.scene.sim.params.cx) * k)));
         }
@@ -252,4 +257,84 @@ describe('the settings', () => {
         for (const [k, v] of seen) if (k !== 'fx_mist') expect(v.size, `${k} stands still`).toBeLessThanOrEqual(k === 'fx_eyes' ? 8 : 4);
         expect(new Set([...(seen.get('fx_mist') ?? [])]).size).toBeLessThanOrEqual(11);
       }, 60000);
+
+  it('a control switched in the middle never makes a lamp, the dusk or the signature jump', async () => {
+    for (const at of ['dread', 'fight', 'relief'] as const)
+      for (const change of [{ reducedFlashes: true }, { effects: 'low' }] as const) {
+        const run = await startScene({ ...FIGHTS[2]![1], settings: { effects: 'high', reducedFlashes: false } });
+        const S = save().settings;
+        const back = { effects: S.effects, reducedFlashes: S.reducedFlashes };
+        const s = inner(run.scene).boss.scene;
+        for (let i = 0; i < 1500 && !(s.phase === at && s.age > 45); i++) run.tick();
+        expect(s.phase).toBe(at);
+        const now = (): number[] => [...s.lamps.slice(0, s.lampCount), s.gloom, s.sign];
+        const jump = (a: number[]): number => Math.max(...now().map((v, i) => Math.abs(v - a[i]!)));
+        let was = now();
+        let most = 0;
+        Object.assign(S, change);
+        run.tick();
+        if (change.effects) expect(mine(run.scene)).toEqual([]); // off at once
+        else most = jump(was);
+        for (let i = 0; i < 12; i++) run.tick();
+        Object.assign(S, back);
+        for (let i = 0; i < 20; i++) {
+          was = now();
+          run.tick();
+          most = Math.max(most, jump(was));
+        }
+        expect(most, `${at}, ${JSON.stringify(change)}`).toBeLessThan(0.13);
+        for (let i = 0; i < 1500 && s.phase !== 'none'; i++) run.tick();
+        for (let i = 0; i < 60; i++) run.tick();
+        for (const o of inner(run.scene).lights) expect(o.alpha).toBe(1);
+      }
+  }, 60000);
+
+  it('the eyes make room for a threat without blinking', async () => {
+    for (const reducedFlashes of [false, true]) {
+      const run = await startScene({ ...fight('eye', '2026-11-03'), preview: { features: flagged, firstBoss: 'eye', fx: true }, settings: { reducedFlashes } });
+      const E = inner(run.scene).boss['eyes'];
+      const gone = new Map<number, number>();
+      let hidden = 0;
+      for (let i = 0; i < 1400 && run.scene.sim.state.alive; i++) {
+        run.tick();
+        if (inner(run.scene).boss.scene.phase !== 'fight') continue;
+        E.forEach((o, n) => {
+          if (!o.visible && !gone.has(n)) gone.set(n, (hidden++, i));
+          if (o.visible && gone.has(n)) {
+            expect(i - gone.get(n)!, 'it stays away for a while').toBeGreaterThanOrEqual(25);
+            expect(o.alpha, 'and comes back slowly').toBeLessThan(0.1);
+            gone.delete(n);
+          }
+        });
+      }
+      expect(hidden).toBeGreaterThan(3);
+    }
+  }, 60000);
 });
+
+it('the flame of a lamp and the dark window never cover the hero', async () => {
+  const run = await startScene({ ...FIGHTS[2]![1], idle: true });
+  const B = inner(run.scene).boss;
+  const st = run.scene.sim.state;
+  const phase = (): string => B.scene.phase;
+  while (phase() !== 'fight') run.tick();
+  Object.assign(st.hero, { x: 60, y: 228 }); // behind the cabin's window
+  for (let i = 0; i < 20; i++) {
+    st.projectiles.length = 0;
+    run.tick();
+  }
+  expect(B['pane']!.visible).toBe(false);
+  let near = 0;
+  for (let i = 0; i < 1500 && phase() !== 'none'; i++) {
+    st.projectiles.length = 0;
+    Object.assign(st.hero, { x: 384, y: 153 }); // behind the bent lamp at the well
+    run.tick();
+    B.scene.lamps.slice(0, B.scene.lampCount).forEach((_, i) => {
+      const o = B['flames'][i]!;
+      if (Math.abs(o.x - 384) > 12 || Math.abs(o.y - 150) > 14) return;
+      near++;
+      expect(o.visible).toBe(false);
+    });
+  }
+  expect(near).toBeGreaterThan(20);
+}, 60000);

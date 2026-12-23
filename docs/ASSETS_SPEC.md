@@ -306,7 +306,8 @@ atlas so that no older frame moves (`ATLAS_FILL`), at most 6% of 512 x 1024 (the
   through the fog and push it; the Lich brings cold mist and at most four pale wisps, the Lich King two wisps and two teal flame motes; the
   Eye opens pairs of pale eyes in the tree line, which close in the relief. No red, no violet; teal for the King only.
 - Light carries mood, never information: nothing of the scene knows of a wind-up. A picture above the floor (crows, eyes, flames)
-  is left out where a threat, a telegraph or the hero is.
+  is left out where a threat, a telegraph or the hero is; eyes and ripples fade as a threat comes near and return slowly (they never blink).
+  A control switched in the middle of a scene goes on from the levels of that moment.
 - `lamps`, `clearing`, `signature` in `FX_RULES`: EFFECTS LOW = off; reduced flashes or motion = slow fades and a still picture (no
   crows, flares, wisps, sway). Checks: `tools/check_readability.py` ("boss scene": the worst moment of each effect),
   `tests/boss_scene.test.ts` (phases, places), `tests/boss_scene_view.test.ts` (whole fights, colours, all settings). Sheets:

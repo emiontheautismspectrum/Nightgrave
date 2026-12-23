@@ -325,6 +325,22 @@ describe('the signatures', () => {
     expect(seen.at(-1)).toBe(0);
   });
 
+  it('a peal of strokes from a bell that moves never makes the fog jump', () => {
+    const { scene, run, arrive, st } = world('toller');
+    arrive();
+    run(INTRO + 10);
+    const at = [20, 100, 180, 236, 300, 380, 460];
+    let was = at.map((x) => scene.push(x));
+    let i = 0;
+    run(900, false, () => {
+      if (++i % 30 === 0) scene.stroke();
+      if (i % 170 === 0) st.boss!.x = st.boss!.x > 240 ? 110 : 370; // he changes his place
+      const now = at.map((x) => scene.push(x));
+      now.forEach((v, n) => expect(Math.abs(v - was[n]!), `at ${at[n]}, tick ${i}`).toBeLessThan(1.6));
+      was = now;
+    });
+  });
+
   it('the eyes keep clear of the hollows, of the ambient (violet) eyes and of the HUD icons', () => {
     for (const [x, y] of B.EYES) {
       expect(x < 48 - 5 || x > 432 + 5, `${x} is outside the arena`).toBe(true);

@@ -237,6 +237,8 @@ def boss_scene(floor, props, put, rgb, al, fog_mask, fog_rgb):
     - cold: the Lich's cold mist everywhere, on the dusk (it is never stronger than the dusk), without and with
       a bank of fog (it never meets the denser rows, the edge mist or itself: tests/boss_scene.test.ts);
     - flare 1-3: the relief, no dusk, every lamp at the middle, at two thirds and at 80% of its return, with its flare then.
+    - dread .6: that moment of the intro as it is: fog and mist at their peak, the dusk only two thirds down;
+    - relief .3 / .5 / .7: those moments of the relief as they are: each lamp, flare, the dusk, fog and mist at its own level.
     Ripples, wisps, eyes, birds and flames are never drawn next to a threat, a telegraph or the hero (bossSceneView.ts)."""
     src = open(os.path.join(ROOT, "src", "render", "bossScene.ts"), encoding="utf-8").read()
     body = ts(r"export const SCENE = \{(.*?)\n\} as const;", src, "SCENE", re.S)
@@ -271,14 +273,34 @@ def boss_scene(floor, props, put, rgb, al, fog_mask, fog_rgb):
             stamp(img, spr("fx_lamp_flare", 0, 56), x, y, flare)
         return img
 
+    def smooth(v):
+        v = min(1.0, max(0.0, v))
+        return v * v * (3 - 2 * v)
+
+    def relief(k):
+        at = sorted(lamp_places(props))
+        each = 0.9 / len(at)
+        stir, gloom = val("hold") * (1 - smooth(k / 0.9)), 1 - smooth(k / 0.96)
+        turns = [smooth((k - 0.06 - each * i) / each) for i in range(len(at))]
+        img = floor * (1 - val("dusk") * gloom)
+        for (x, y), v in zip(at, turns):
+            stamp(img, spr("fx_light", 1, 56), x, y, val("lampLow") + (1 - val("lampLow")) * v)
+        for name, a in (("fog", bank_a * (1 + (val("fogLift") - 1) * stir)), ("mist", val("mist") * stir)):
+            img = img * (1 - a) + col(name) * a
+        for (x, y), v in zip(at, turns):
+            stamp(img, spr("fx_lamp_flare", 0, 56), x, y, val("flare") * math.sin(math.pi * v))
+        return img
+
     thick = min(1.0, bank_a * val("fogLift"))
     cases = {
         "fight": scene(val("dusk"), val("lampLow"), thick, val("mist"), vine=True),
+        "dread .6": scene(val("dusk") * smooth(0.6 / 0.95), val("lampLow"), thick, val("mist"), vine=True),
         "dusk": scene(val("dusk"), val("lampLow"), vine=True),
         "vines": scene(vine=True),
         "cold": scene(val("dusk"), val("lampLow"), cold=1),
         "cold in fog": scene(val("dusk"), val("lampLow"), bank_a, cold=1),
         **{f"flare {i + 1}": scene(lamp=val("lampLow") + (1 - val("lampLow")) * v, flare=val("flare") * math.sin(math.pi * v)) for i, v in enumerate((0.5, 0.67, 0.8))},
+        **{f"relief {k}": relief(k) for k in (0.3, 0.5, 0.7)},
     }
     fa = al.get("fog_overlay", 1.0)
     man = json.load(open(os.path.join(ASSETS, "atlas", "manifest.json")))["sprites"]

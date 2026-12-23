@@ -67,6 +67,11 @@ export class BossSceneView {
   /** Has the scene moved the forest / hidden anything that it has to put back? */
   private bent = false;
   private shown = false;
+  /** How far each pair of eyes and each ripple is there (0..1: they make room for a threat), and its rest before it comes back. */
+  private readonly there = new Float32Array(EYES.length + RIPPLES.length).fill(1);
+  private readonly rest = new Float32Array(EYES.length + RIPPLES.length);
+  private last = 0;
+  private dt = 0;
 
   constructor(scene: Phaser.Scene, private readonly host: SceneHost, lights: readonly Img[]) {
     const img = (name: SpriteName, f: number, depth: number, x = 0, y = 0): Img => scene.add.image(x, y, ATLAS, frame(name, f)).setDepth(depth).setVisible(false);
@@ -100,6 +105,8 @@ export class BossSceneView {
 
   reset(): void {
     this.scene.reset();
+    this.there.fill(1);
+    this.rest.fill(0);
     this.clear();
   }
 
@@ -124,6 +131,7 @@ export class BossSceneView {
   /** Once per tick of the layer's clock. */
   step(st: SimState, p: SimParams, m: FxModes): void {
     this.scene.step(st, p, m.lamps !== 'full');
+    if (m.lamps === 'off' && m.clearing === 'off' && m.signature === 'off') this.scene.blank();
   }
 
   /** How bright lamp `i` is (1 = as always). */
@@ -144,10 +152,12 @@ export class BossSceneView {
   draw(st: SimState, p: SimParams, m: FxModes, now: number): void {
     const s = this.scene;
     const on = s.active;
+    this.dt = Math.max(0, now - this.last);
+    this.last = now;
     this.forest(st, p, m, on);
     if (!on || (m.lamps === 'off' && m.clearing === 'off' && m.signature === 'off')) return this.clear();
     this.shown = true;
-    this.drawLamps(m);
+    this.drawLamps(st, m);
     this.drawClearing(st, m, now);
     const sig = m.signature;
     this.drawVines(sig !== 'off' && s.kind === 'thorn', sig === 'full');
@@ -166,19 +176,21 @@ export class BossSceneView {
     for (let i = 0; i < this.host.floor.length; i++) this.host.floor[i]!.setTint(c);
   }
 
-  private drawLamps(m: FxModes): void {
+  private drawLamps(st: SimState, m: FxModes): void {
     const s = this.scene;
     const on = m.lamps !== 'off';
     this.dusk(on ? s.gloom : 0);
     if (this.pane) {
       const dark = 1 - this.lamp(this.paneLamp, m);
-      this.pane.setVisible(dark > 0).setAlpha(dark * (this.paneProp?.alpha ?? 1));
+      // (the window fades when somebody is behind it: the pane is gone by then)
+      const a = dark * Math.max(0, 2 * (this.paneProp?.alpha ?? 1) - 1);
+      this.pane.setVisible(a > 0).setAlpha(a);
     }
     for (let i = 0; i < this.flares.length; i++) {
       const f = m.lamps === 'full' ? s.flare(this.turn[i]!) : 0;
       this.flares[i]!.setVisible(f > 0.02).setAlpha(SCENE.flare * f);
       const o = this.flames[i]!;
-      o.setVisible(f > 0.15 && this.host.free(o.x - 3, o.y - 3, o.x + 3, o.y + 3)).setFrame(FLAME[f > 0.5 ? 0 : 1]!);
+      o.setVisible(f > 0.15 && this.host.free(o.x - 3, o.y - 3, o.x + 3, o.y + 3, st.hero)).setFrame(FLAME[f > 0.5 ? 0 : 1]!);
     }
   }
 
@@ -241,12 +253,29 @@ export class BossSceneView {
     }
   }
 
+  /**
+   * How far picture `i` is there. It starts to fade when a threat comes near and returns slowly, some time after: it never
+   * blinks. One that a threat reaches all the same (a telegraph may begin on it) is gone at once: the threat goes first.
+   */
+  private yields(i: number, x: number, y: number, rx: number, ry: number, hero?: { x: number; y: number }): number {
+    const near = 16;
+    const free = this.host.free;
+    let v = this.there[i]!;
+    if (!free(x - rx - near, y - ry - near, x + rx + near, y + ry + near, hero)) {
+      v = free(x - rx, y - ry, x + rx, y + ry, hero) ? Math.max(0, v - this.dt / SCENE.yieldOut) : 0;
+      this.rest[i] = SCENE.yieldRest;
+    } else if (this.rest[i]! > 0) this.rest[i] = this.rest[i]! - this.dt;
+    else v = Math.min(1, v + this.dt / SCENE.yieldIn);
+    return (this.there[i] = v);
+  }
+
   private drawEyes(on: boolean, full: boolean): void {
     for (let i = 0; i < this.eyes.length; i++) {
       const o = this.eyes[i]!;
       const f = !on ? -1 : full ? eyeFrame(this.scene, i) : this.scene.sign > 0 ? 2 : -1;
-      o.setVisible(f >= 0 && this.host.free(o.x - 6, o.y - 2, o.x + 6, o.y + 2));
-      if (f >= 0) o.setFrame(EYE[f]!).setAlpha(full ? 1 : this.scene.sign);
+      const a = f < 0 ? 0 : this.yields(i, o.x, o.y, 6, 2) * (full ? 1 : this.scene.sign);
+      o.setVisible(a > 0);
+      if (a > 0) o.setFrame(EYE[f]!).setAlpha(a);
     }
   }
 
@@ -262,7 +291,8 @@ export class BossSceneView {
       }
       const x = Math.round((full && s.phase !== 'dread' ? s.x : s.x0) + rippleX(i, u));
       const y = Math.round((full && s.phase !== 'dread' ? s.y : s.y0) + RIPPLES[i]![1]);
-      o.setPosition(x, y).setFrame(RIPPLE[Math.min(2, Math.floor(u * 3))]!).setAlpha(full ? Math.min(1, 6 * u, 2.4 * (1 - u)) : 0.7 * s.sign).setVisible(this.host.free(x - 23, y - 3, x + 23, y + 3, st.hero));
+      const a = this.yields(EYES.length + i, x, y, 23, 3, st.hero) * (full ? Math.min(1, 6 * u, 2.4 * (1 - u)) : 0.7 * s.sign);
+      o.setPosition(x, y).setFrame(RIPPLE[Math.min(2, Math.floor(u * 3))]!).setAlpha(a).setVisible(a > 0);
     }
   }
 
