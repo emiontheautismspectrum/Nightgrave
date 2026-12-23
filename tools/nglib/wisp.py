@@ -24,7 +24,7 @@ CROWN_W = 12
 FRONT = [".....m......",  # five uneven spikes, the middle one the tallest, each lit on its left edge
          ".....sK.....",
          "..m..sK..m..",
-         "m.sK.s2K.sK.",
+         "m.sK.s2K.mK.",
          "sKsK1s2K1sKs",
          "s33K332K333K",
          ".K23K1K32K1."]
@@ -35,7 +35,7 @@ BACK = ["............",  # the far wall, seen through the notches
         ".1..2..2..1.",
         "............",
         "............"]
-GLOW = "..AAAGGAAA.."
+GLOW = "..AAAGGAAA.."  # the light of the flame on the lower rim
 
 
 def _crown(a, rows, dx=0, dy=0, tilt=None, tint=None):
@@ -50,19 +50,19 @@ def _crown(a, rows, dx=0, dy=0, tilt=None, tint=None):
 # ---------------------------------------------------------------- the flame
 
 HEAD = 14  # the first row of the body; the tip is above it
-BODY = ["........EAAE........",
-        ".......EAGAAE.......",
-        ".....EEAGGGAAEE.....",
+BODY = [".......EAGAAE.......",  # a cone that narrows up to the ring: straight sides there read as the neck of a flask
+        "......EAGGGAAE......",
+        ".....EAGGGGGAAE.....",
         "....EAAGGGGGGAAE....",
         "....EAGKGGGKGGAE....",
         "....EAGKGGGKGGAE....",
         "....EAAGGGGGGAAE....",
         ".....EAAGGGAAEE.....",
         "......AAE..AAE......"]
-CORE = {15: (9, 1), 16: (8, 3), 17: (7, 6)}  # row: (first column, width) of the gold, which licks from side to side
+CORE = {15: (8, 3), 16: (7, 5), 17: (7, 6)}  # row: (first column, width) of the gold, which licks from side to side
 LOBES = {"l": [{16: (4, "E")}, {16: (4, "E"), 15: (5, "E")}, {16: (4, "EA"), 15: (4, "EE"), 14: (5, "E")}, {16: (4, "EA"), 15: (4, "E"), 14: (4, "E")}],
          "r": [{16: (15, "E")}, {16: (15, "E"), 15: (14, "E")}, {16: (14, "AE"), 15: (14, "EE"), 14: (14, "E")}, {16: (14, "AE"), 15: (15, "E"), 14: (15, "E")}]}
-TIP = {1: "E", 2: "AE", 3: "AE", 4: "AAE", 5: "AAE"}  # rows of the tip; below: "EAAE"
+TIP = {1: "E", 2: "AE", 3: "AE", 4: "AAE", 5: "AAE"}  # rows of the tip; below: "EAE", at the head "EAAE"
 
 
 def _tip(a, phase, top=1):
@@ -70,7 +70,7 @@ def _tip(a, phase, top=1):
     for y in range(top, HEAD):
         r = y - top + 1
         free = max(0.0, (9 - r) / 8)
-        s = TIP.get(r, "EAAE")
+        s = "EAAE" if y == HEAD - 1 else TIP.get(r, "EAE")
         x = int(math.floor(10 + 0.8 * free ** 1.5 + free * math.sin(phase + y * 0.45) - len(s) / 2 + 0.5))
         for k, ch in enumerate(s):
             C.put(a, x + k, y, LEG[ch])
@@ -117,7 +117,12 @@ def _wear(flame, dx=0, dy=0, tilt=None, tint=None, glow=GLOW):
     out = _crown(C.new(W, H), BACK, dx, dy, tilt, tint)
     C.paste(out, a, 0, 0)
     _crown(out, FRONT, dx, dy, tilt, tint)
-    return _crown(out, [glow], dx, dy + 7, tilt)
+    _crown(out, [glow], dx, dy + 7, tilt)
+    for k, ch in enumerate(glow):  # the ring's own edge where it crosses the flame: without it ring and flame are one flask
+        x, y = CROWN_X + dx + k, CROWN_Y + dy + 8 + tilt[k]
+        if ch != "." and 0 <= x < W and out[y, x] != C.T:
+            C.put(out, x, y, "bg0")
+    return out
 
 
 def _light(a, pts):
@@ -133,7 +138,7 @@ def _light(a, pts):
 
 # the corona: each flare runs outward from a spike: (its near, middle and far pixel, the frame it is born)
 FLARES = [([(2, 7), (1, 6), (0, 5)], 0), ([(14, 5), (15, 4), (16, 3)], 1), ([(5, 5), (4, 4), (3, 3)], 3),
-          ([(17, 7), (18, 6), (19, 5)], 4), ([(6, 3), (6, 2), (5, 1)], 6), ([(14, 3), (15, 2), (15, 1)], 7)]
+          ([(17, 7), (18, 6), (19, 5)], 4), ([(6, 3), (6, 2), (5, 1)], 6), ([(14, 4), (15, 4), (15, 3)], 7)]
 
 
 def _corona(i, dy=0):
@@ -154,11 +159,12 @@ def _corona(i, dy=0):
 
 
 def idle():
-    """The flame sways, its lobes lick up in turn; the crown follows one frame late: its left side first, then its right."""
+    """The flame sways, its lobes lick up in turn. The crown answers one frame after the flame leans: its left side rises, a
+    frame later its right one; it sinks back the same way."""
     frames = []
     for i in range(8):
         left, right = (0, 0, -1, -1, -1, -1, 0, 0)[i], (0, 0, 0, -1, -1, -1, -1, 0)[i]
-        f = _flame(i / 8 * 2 * math.pi, ((1, 2, 3, 2, 1, 1, 0, 0)[i], (1, 0, 0, 1, 1, 2, 3, 2)[i]), (0, 1, 1, 1, 0, -1, -1, -1)[i])
+        f = _flame(i / 8 * 2 * math.pi, ((2, 2, 3, 3, 2, 1, 1, 1)[i], (2, 1, 1, 1, 2, 2, 3, 3)[i]), (0, 1, 1, 1, 0, -1, -1, -1)[i])
         a = _wear(f, tilt=[left] * 6 + [right] * 6)
         frames.append(_light(a, _corona(i, left)))
     return frames
@@ -166,8 +172,8 @@ def idle():
 
 # ---------------------------------------------------------------- pulse (his parry) and dash
 
-# the burst: six rays (start, direction), from the middle of the crown
-RAYS = [((-6, -1), (-1, -0.35)), ((-4, -3), (-0.8, -0.8)), ((-1, -4), (-0.4, -1)), ((3, -4), (0.4, -1)), ((5, -3), (0.8, -0.8)), ((7, -1), (1, -0.35))]
+# the burst: three rays to the left (first pixel, direction) and their mirror images: it leaves the middle of the crown
+RAYS = [((4, 7), (-1, -0.35)), ((6, 5), (-0.8, -0.8)), ((8, 4), (-0.4, -1))]
 WIDE = BODY[:3] + ["...EAAGGGGGGGAAE....", "...EAGGKGGGKGGAAE...", "...EAGGKGGGKGGAAE...", "....EAAGGGGGGAAE....", "....EEAAGGGAAEE.....",
                    "......AAE..AAE......"]
 
@@ -176,14 +182,15 @@ def _rays(k0, k1, cols, dy=0):
     pts = {}
     for (x, y), (vx, vy) in RAYS:
         for k in range(k0, k1):
-            pts.setdefault(cols[k - k0], []).append((int(math.floor(9.5 + x + vx * k + 0.5)), int(math.floor(8 + dy + y + vy * k + 0.5))))
+            px, py = int(math.floor(x + vx * k + 0.5)), int(math.floor(y + dy + vy * k + 0.5))
+            pts.setdefault(cols[k - k0], []).extend([(px, py), (W - 1 - px, py)])
     return pts
 
 
 def pulse():
     """The crown flares: it jumps, its spikes flash gold, a thin burst of rays leaves it; then it cools and sinks back."""
     tints = ({"m": "G", "s": "A", "3": "E"}, {"m": "G", "s": "G", "2": "A", "3": "A"}, {"m": "G", "s": "A"}, {"m": "E", "s": "s"})
-    spec = ((-1, (2, 2), BODY, 0, 1), (-2, (3, 3), WIDE, 0, 0), (-1, (2, 3), WIDE, 0, 1), (0, (1, 1), BODY, -1, 1))
+    spec = ((-1, (2, 3), BODY, 0, 1), (-2, (3, 3), WIDE, 0, 1), (-1, (2, 3), WIDE, 0, 1), (0, (1, 2), BODY, -1, 1))
     rays = ((0, 1, ("gold",)), (1, 3, ("gold", "amber")), (3, 5, ("amber", "ember")), (5, 6, ("ember",)))
     frames = []
     for i, (dy, lobes, body, core, top) in enumerate(spec):
@@ -202,12 +209,12 @@ DASH_BODY = ["......EAAAE.........",
              "...EEAAGGGGGGGAAE...",
              "....EEEAAGGGGAAE....",
              "......EEEAAAAE......"]
-DASH_LOBES = [{14: (2, "E"), 15: (2, "EE"), 17: (0, "E"), 18: (0, "EE"), 19: (1, "E"), 21: (3, "E")},
-              {14: (1, "E"), 15: (1, "EEE"), 16: (2, "E"), 18: (0, "E"), 19: (0, "EE"), 20: (1, "EE"), 21: (3, "E")},
-              {15: (0, "E.EE"), 16: (1, "EE"), 17: (2, "E"), 19: (0, "EE"), 20: (2, "E"), 21: (1, "EEE")}]
+DASH_LOBES = [{14: (2, "E"), 15: (2, "EE"), 17: (1, "E"), 18: (1, "E"), 19: (2, "E"), 21: (3, "E")},
+              {14: (1, "E"), 15: (1, "EEE"), 16: (2, "E"), 18: (1, "E"), 19: (1, "E"), 20: (1, "EE"), 21: (3, "E")},
+              {15: (1, "E.E"), 16: (1, "EE"), 17: (2, "E"), 19: (1, "EE"), 20: (2, "E"), 21: (1, "EEE")}]
 DASH_TIP = [{13: (7, "EAAE"), 12: (6, "EAAE"), 11: (6, "EAAE"), 10: (5, "EAAE"), 9: (5, "EAAE"), 8: (4, "EAAE"), 7: (4, "EAE"), 6: (3, "EAE"), 5: (3, "AE"), 4: (2, "AE"), 3: (1, "AE"), 2: (1, "E")},
-            {13: (7, "EAAE"), 12: (6, "EAAE"), 11: (5, "EAAE"), 10: (4, "EAAE"), 9: (3, "EAAE"), 8: (3, "EAE"), 7: (2, "EAE"), 6: (1, "EAE"), 5: (1, "AE"), 4: (0, "AE"), 3: (0, "E")},
-            {13: (7, "EAAE"), 12: (6, "EAAE"), 11: (5, "EAAE"), 10: (5, "EAAE"), 9: (4, "EAAE"), 8: (3, "EAAE"), 7: (3, "EAE"), 6: (2, "EAE"), 5: (1, "AAE"), 4: (0, "AAE"), 3: (0, "E")}]
+            {13: (7, "EAAE"), 12: (6, "EAAE"), 11: (5, "EAAE"), 10: (4, "EAAE"), 9: (3, "EAAE"), 8: (3, "EAE"), 7: (2, "EAE"), 6: (1, "EAE"), 5: (1, "AE"), 4: (1, "AE"), 3: (1, "E")},
+            {13: (7, "EAAE"), 12: (6, "EAAE"), 11: (5, "EAAE"), 10: (5, "EAAE"), 9: (4, "EAAE"), 8: (3, "EAAE"), 7: (3, "EAE"), 6: (2, "EAE"), 5: (1, "AAE"), 4: (1, "AE"), 3: (1, "E")}]
 
 
 def dash():
@@ -251,7 +258,7 @@ DYING = [["........EAE.........",
          ["........EAE........."]]
 # the four pieces of the broken crown, as they come off and as they lie
 SHARD = {"a": ["s..", "sK.", "sKK", ".KK"], "b": [".s", "sK", "sK", "3K", "KK"], "c": ["s..", "sKs", "2KK", "KK."], "d": [".s", "sK", "KK"]}
-LYING = {"a": ["s...", "sKs.", "KKKK"], "b": ["...ss", "sssKK", "KK2K."], "c": ["..s", ".sK", "s2K", "KKK"], "d": ["s..", "sKs", ".KK"]}
+LYING = {"a": ["m...", "sKs.", "s3KK"], "b": ["...sm", "sss3K", "KK2K."], "c": ["..m", ".s3", "s2K", "KKK"], "d": ["s..", "s3s", ".KK"]}
 
 
 def _halves(dy, split, tilt):
@@ -294,7 +301,7 @@ def death():
                        {"gold": [(10, 17), (4, 8)], "amber": [(9, 14), (15, 9), (11, 8), (1, 11)], "ember": [(7, 4), (17, 6), (12, 3)]}))
     frames.append(over(low[4], _shards({**SHARD, "a": LYING["a"]}, {"a": (0, 21), "b": (5, 16), "c": (13, 17), "d": (17, 19)}),
                        {"gold": [(9, 15), (3, 6)], "amber": [(10, 11), (15, 7), (1, 13)], "ember": [(12, 5), (6, 2), (18, 4)]}))
-    rest = {"a": (0, 20), "b": (5, 21), "c": (12, 18), "d": (17, 21)}
+    rest = {"a": (0, 21), "b": (5, 21), "c": (12, 18), "d": (17, 21)}
     frames.append(_light(_shards(LYING, rest), {"gold": [(11, 22)], "amber": [(9, 12), (4, 8), (15, 10)], "ember": [(12, 7), (6, 3), (17, 5)]}))
     frames.append(_light(_shards(LYING, rest), {"amber": [(8, 9), (14, 6)], "ember": [(11, 22), (4, 4)]}))
     return frames

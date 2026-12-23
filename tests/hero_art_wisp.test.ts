@@ -21,6 +21,7 @@ const POSES = { wisp_idle: 8, wisp_pulse: 4, wisp_dash: 3, wisp_death: 8 } as co
 const STANDING = ['wisp_idle', 'wisp_pulse'] as const;
 const WARM = new Set(['ffd86b', 'ffb347', 'ff7a2f']);
 const BLACK = new Set(['0b0d12', '12161d', '1c2330', '262e3d']);
+const EYES = { wisp_idle: [7, 11], wisp_pulse: [7, 11], wisp_dash: [9, 13] }; // the columns of the two eyes, rows 18-19
 const RIM = new Set(['3a4558', '7f93b8']); // only the crown has them
 
 const sheet = decode('assets/atlas/nightgrave.png');
@@ -75,7 +76,7 @@ describe('the frames of the Wisp', () => {
         // every pixel of the circle is lit body, an eye or the row of the feet
         for (let y = cy - r; y < H - 2; y++)
           for (let x = cx - r; x < cx + r; x++)
-            if (Math.hypot(x + 0.5 - cx, y + 0.5 - cy) <= r) expect(WARM.has(f[y]![x]!) || (n !== 'wisp_dash' && [18, 19].includes(y)) || (n === 'wisp_dash' && f[y]![x] === '0b0d12'), `${n} ${i} ${x},${y}`).toBe(true);
+            if (Math.hypot(x + 0.5 - cx, y + 0.5 - cy) <= r) expect(WARM.has(f[y]![x]!) || (f[y]![x] === '0b0d12' && EYES[n].includes(x) && (y === 18 || y === 19)), `${n} ${i} ${x},${y}: ${f[y]![x]}`).toBe(true);
         expect(Math.max(...rowsOf(f, RIM)), `${n} ${i}`).toBeLessThan(cy - r - 3);
       });
   });
@@ -123,10 +124,19 @@ describe('the crown', () => {
     });
   });
 
-  it('the parry: the rim flashes gold, then it cools', () => {
-    const rim = frames('wisp_pulse').map((f) => rowsOf(f, RIM).length);
-    expect(rim.slice(0, 3)).toEqual([0, 0, 0]);
-    expect(rim[3]).toBeGreaterThan(0);
+  it('the parry: the five spikes flash gold, the burst is as wide to the left as to the right, then the crown cools', () => {
+    const all = frames('wisp_pulse');
+    [1, 2, 1].forEach((up, i) => {
+      const f = all[i]!;
+      expect(rowsOf(f, RIM), `${i}`).toEqual([]);
+      // the left edge of every spike, where the cool rim is at rest (the crown jumps `up` px)
+      for (const [x, y] of [[4, 8], [6, 8], [9, 6], [9, 8], [13, 8], [15, 9]] as const) expect(f[y - up]![x], `${i} ${x},${y - up}`).toMatch(/^(ffd86b|ffb347)$/);
+      // the rays: light over the band of the crown, outside its columns
+      const side = (xs: number[]): string[] => f.slice(0, 9 - up).flatMap((r, y) => xs.filter((x) => WARM.has(r[x]!)).map((x) => `${Math.min(x, W - 1 - x)},${y}`)).sort();
+      expect(side([16, 17, 18, 19]), `${i} the burst`).toEqual(side([0, 1, 2, 3]));
+      expect(side([16, 17, 18, 19]).length > 0 || i === 0, `${i} the burst`).toBe(true);
+    });
+    expect(rowsOf(all[3]!, RIM).length).toBeGreaterThan(0);
   });
 
   it('death: the last frame is the shards, apart from each other, and a few embers', () => {
@@ -205,30 +215,35 @@ px[:4, :4] = (0x9b, 0x6b, 0xff, 255)
 V.hero_colours('violet', px, set(), None)
 print(len(V.errors))
 `);
-    expect(first).toBe('4 3 0.696 [] True');
+    expect(first).toBe('4 3 0.688 [] True');
     expect(second).toBe('1');
   }, 60_000);
 
-  it('the corona of the idle loop: never more than 6 px, never further than 6 px from the crown', ({ skip }) => {
-    if (missing) skip(`SKIPPED: ${missing}`);
-    const [most, far, all] = python(`
-import sys
-sys.path.insert(0, 'tools')
-from nglib import canvas as C, wisp
-x0, y0 = wisp.CROWN_X, wisp.CROWN_Y
-crown = [(x0 + k, y0 + r) for r, row in enumerate(wisp.FRONT) for k, ch in enumerate(row) if ch != '.']
-sizes, far, lit = [], 0, True
-for i, f in enumerate(wisp.idle()):
-    pts = [(x, y, c) for c, at in wisp._corona(i).items() for x, y in at]
-    sizes.append(len(pts))
-    far = max([far] + [min(max(abs(x - a), abs(y - b)) for a, b in crown) for x, y, _ in pts])
-print(max(sizes), min(sizes) > 0)
-print(far <= 6)
-print(sorted({c for i in range(8) for c, at in wisp._corona(i).items() if at}))
-`);
-    expect(Number(most!.split(' ')[0])).toBeLessThanOrEqual(6);
-    expect(most!.split(' ')[1]).toBe('True');
-    expect(far).toBe('True');
-    expect(all).toBe("['amber', 'ember', 'gold']");
-  }, 60_000);
+  it('the corona of the idle loop, in the frames: never more than 6 px, never further than 6 px from the crown', () => {
+    const colours = new Set<string>();
+    frames('wisp_idle').forEach((f, i) => {
+      const crown: [number, number][] = [];
+      f.forEach((r, y) => r.forEach((c, x) => RIM.has(c) && crown.push([x, y])));
+      const glow = 7 + rowsOf(f, RIM)[0]!;
+      // light above the glow line that is not the tip: the tip hangs together from its top, and behind the spikes, where
+      // the crown cuts it into pieces, it is all the light between the second spike and the fourth
+      const lit = (x: number, y: number): boolean => y >= 0 && y < glow - 1 && WARM.has(f[y]![x] ?? '');
+      const start = f.findIndex((r) => r.slice(8, 13).some((c) => WARM.has(c)));
+      const tip = new Set(f[start]!.flatMap((c, x) => (x >= 8 && x < 13 && WARM.has(c) ? [`${x},${start}`] : [])));
+      for (const at of tip) {
+        const [x, y] = at.split(',').map(Number) as [number, number];
+        for (const dx of [-1, 0, 1]) for (const dy of [-1, 0, 1]) if (lit(x + dx, y + dy)) tip.add(`${x + dx},${y + dy}`);
+      }
+      const sparks: [number, number][] = [];
+      f.forEach((r, y) => r.forEach((c, x) => {
+        if (!lit(x, y) || tip.has(`${x},${y}`) || (y >= glow - 7 && x > 6 && x < 13)) return;
+        sparks.push([x, y]);
+        colours.add(c);
+      }));
+      expect(sparks.length, `${i}`).toBeGreaterThan(0);
+      expect(sparks.length, `${i}`).toBeLessThanOrEqual(6);
+      for (const [x, y] of sparks) expect(Math.min(...crown.map(([a, b]) => Math.hypot(a - x, b - y))), `${i} ${x},${y}`).toBeLessThanOrEqual(6);
+    });
+    expect([...colours].sort()).toEqual([...WARM].sort());
+  });
 });

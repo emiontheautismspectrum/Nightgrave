@@ -46,8 +46,10 @@ design, a guide only: nothing is sampled from it).
 - **The crown is its own outline**: black and charcoal (`bg0`, `bg1`, `fog`, `stone_dark`), a rim of `stone` / `moon` on the left
   edges, a 1 px glow line under it. The notches between its five spikes stay open: filled with outline they read as a
   witch's hat. It lies above the body core (the hurtbox is on the flame) and promises no bigger body.
+- **The ring and the flame are two things**: under the glow line the ring has its own dark edge (`bg0`, only where it crosses the
+  flame) and the body narrows to it like a cone. With a straight neck and no edge the two read as a flask with a rim.
 - **The corona**: at most 6 px in the idle loop, amber / ember / gold, never further than 6 px from the crown. It is baked into
-  the frames, like the bob (1 px, one frame behind the flame, the left side of the crown before the right one).
+  the frames, like the bob: 1 px, one frame after the flame leans, the left side of the crown a frame before the right one.
 - His dash trail is the plain `dash_trail`; he has no afterimage (`ghost: null`).
 - The icons of the site (`ICON_WISP` in `tools/gen_assets.py`) keep the 16x16 Wisp without a crown: 20x24 does not fit a favicon.
 
@@ -61,6 +63,10 @@ design, a guide only: nothing is sampled from it).
 - The shadow (`hero_shadow` 12x6, or the skin's own) lies 5 px below the sim position. The guard pips, the GUARD label and
   the dash chevron move up with the height (`pipsY` = 3 - h, `labelY` = -2 - h, `chevronY` = 6 - h/2). The parry zone, the
   Knight's arc (radius 23), the pulse ring and the dash effects stay round the sim position.
+- **Known limit.** The circle of the dash chevron has a fixed radius of 10 px (`drawChevron`, `src/render/GameScene.ts`), which
+  fits a hero 16 px high. On a 24 px skin that shows the chevron (the Wisp, the Mage) it lies ON the hero when he faces up (over
+  the tip of the flame) or down (over the feet, where its dark notch reads as a mouth):
+  `docs/screenshots/hero_views/skin_wisp_chevron.png`. `chevronY` cannot mend both; the vertical radius has to grow with the height.
 
 ## Facing and light
 
@@ -86,7 +92,7 @@ opaque pixels:
 | Skin | Warm cap now | With the new art |
 |---|---|---|
 | knight | 0.049 (measured 0.039) | 0.22 |
-| wisp | 0.696 (measured 0.686 in `wisp_pulse`; 0.737 before his crown) | 0.696 |
+| wisp | 0.688 (measured 0.678 in `wisp_pulse`; 0.737 before his crown) | 0.688 |
 | mage | 0.12 (measured 0.100 in `mage_blink_up`) | 0.12 |
 | monk | 0.06 (no frames yet) | 0.06 |
 
@@ -162,6 +168,6 @@ A skin becomes a HERO (selectable, with rules) only through CLAUDE.md "Adding a 
 
 In the game: `npm run dev`, then `http://localhost:5173/?skin=<skin>&hero=knight&hitbox=1&play=1` (docs/FEATURES.md "Dev
 preview"; `docs/screenshots/hero_views/skin_wisp_hitbox.png` shows the Wisp over the Knight, with the hurtbox;
-`skin_wisp_poses.png` and `skin_wisp_toller.png` beside it show him in his own runs, `skin_mage_poses.png` and
+`skin_wisp_poses.png`, `skin_wisp_toller.png` and `skin_wisp_chevron.png` beside it show him in his own runs, `skin_mage_poses.png` and
 `skin_mage_toller.png` the Mage. Screenshots of the game go there: a `hero_<skin>/` folder
 holds generated files only, `check_repro.py` refuses any other).

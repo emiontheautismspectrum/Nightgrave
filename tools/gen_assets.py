@@ -309,8 +309,8 @@ def heroes_compare(game):
         for n in names:
             fr = game[n]
             h = max(f.shape[0] for f in fr) + 2
-            row = np.full((h, 6 * 34), len(RGB), dtype=np.int16)
-            for i, f in enumerate(fr[:6]):
+            row = np.full((h, 8 * 34), len(RGB), dtype=np.int16)
+            for i, f in enumerate(fr[:8]):
                 row[1:1 + f.shape[0], i * 34 + 1:i * 34 + 1 + f.shape[1]] = np.where(f < 0, len(RGB), f)
             rows.append(row)
         return np.concatenate(rows, 0)
