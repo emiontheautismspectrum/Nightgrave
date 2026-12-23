@@ -13,7 +13,7 @@ import { drawHeroFx } from './heroView';
 import { arcGeom, arcPixels, type ArcGeom } from './knightArc';
 import { heroDef } from '../data/heroes';
 import { HeroPose, ticksOf, wantPose } from './heroPose';
-import { flipSide, heroAnchor, heroBox, HERO_VIEWS, ownView, pickFacing, poseKeys, ringPixels, type Facing, type HeroAnim, type HeroView, type PoseKeys, type SkinId } from './heroViews';
+import { chevronAt, flipSide, heroAnchor, heroBox, HERO_VIEWS, ownView, pickFacing, poseKeys, ringPixels, type Facing, type HeroAnim, type HeroView, type PoseKeys, type SkinId } from './heroViews';
 import { HOLLOWS, RUNES } from '../data/arena';
 import type { BossKind, SimEvent } from '../sim/state';
 import type { ForceAttack } from '../sim/boss';
@@ -1361,7 +1361,7 @@ export class GameScene extends Phaser.Scene {
     // read-only snapshot for the smoke tests (copies of plain numbers; nothing can be written back into the sim)
     // dev / smoke-test builds only (VITE_SMOKE=1): never in a production bundle, it would make bots trivial
     if (import.meta.env.DEV || import.meta.env.VITE_SMOKE === '1') (window as unknown as { __ngDebug?: object }).__ngDebug = {
-      x: st.hero.x, y: st.hero.y, tick: st.tick, alive: st.alive, parryStart: st.hero.parryStart, paused: this.driver.paused,
+      hero: st.heroId, x: st.hero.x, y: st.hero.y, tick: st.tick, alive: st.alive, parryStart: st.hero.parryStart, paused: this.driver.paused,
       menu: this.menu.active, hint: !!this.hint, dashStart: st.hero.dashStart, zoomed: this.zoomed, runZoomed: this.runZoomed,
       uiCam: !!this.uiCam && this.cameras.cameras.includes(this.uiCam) && this.uiCam.visible,
       game: [this.scale.width, this.scale.height], cam: this.zoomed ? Object.values(this.follow.rect()) : null, markers: this.markerCount,
@@ -1429,8 +1429,9 @@ export class GameScene extends Phaser.Scene {
     if (!st.alive || isDashing(st, p) || !p.parryFull) return;
     const h = st.hero;
     const [dx, dy] = dashDirection(h, this.input2.peek(), p);
-    const cx = h.x + dx * 10;
-    const cy = h.y + this.view.chevronY + dy * 10;
+    const [ox, oy] = chevronAt(this.view, dx, dy);
+    const cx = h.x + ox;
+    const cy = h.y + oy;
     const px = -dy;
     const py = dx;
     const ready = dashCooldownLeft(st, p) === 0;

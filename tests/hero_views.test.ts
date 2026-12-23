@@ -8,12 +8,13 @@ import { describe, expect, it, vi } from 'vitest';
 import manifest from '../assets/atlas/manifest.json';
 import atlas from '../assets/atlas/nightgrave.json';
 import { heroIds } from '../src/data/heroes';
-import { FEATURES } from '../src/data/features';
+import { FEATURES, withFeatures } from '../src/data/features';
 import {
-  FACING_HYSTERESIS, FEET_Y, flipSide, heroAnchor, heroBox, heroRate, HERO_VIEWS, MENU_BOX, menuSprite, pickFacing, poseKeys, resolveKey, ringPixels, SKIN_IDS,
+  chevronAt, FACING_HYSTERESIS, FEET_Y, flipSide, heroAnchor, heroBox, heroRate, HERO_VIEWS, MENU_BOX, menuSprite, pickFacing, poseKeys, resolveKey, ringPixels, SKIN_IDS,
   type Facing, type HeroAnim,
 } from '../src/render/heroViews';
 import { CLIENT_VERSION, tuningFingerprint } from '../src/shared/version';
+import { makeParams } from '../src/sim/params';
 import { parseDevPreview } from '../src/web/devPreview';
 import OLD from './fixtures/atlas_frames.json';
 
@@ -65,6 +66,23 @@ describe('the table', () => {
       // (the Wisp's dash arrow stands 2 px higher: by the rule it would lie on his crown when he faces up)
       expect([pipsY, labelY, chevronY], s).toEqual([3 - h, -2 - h, 6 - h / 2 - (s === 'wisp' ? 2 : 0)]);
     }
+  });
+
+  it('the dash arrow clears the head and the feet of every hero who has one (the arc heroes have none)', () => {
+    const NEW = withFeatures('newHeroes');
+    const shown = heroIds(NEW).filter((h) => makeParams('hard', h, NEW).parryFull);
+    expect(shown).toEqual(['wisp', 'mage']);
+    for (const h of shown) {
+      const v = HERO_VIEWS[h];
+      const top = FEET_Y - v.size[1];
+      const [up, down, left, right] = [chevronAt(v, 0, -1), chevronAt(v, 0, 1), chevronAt(v, -1, 0), chevronAt(v, 1, 0)];
+      // the arrow is 3 px long each way; the point of a hat or a crown may reach 2 px into it
+      expect(up[1] + 3, `${h} up`).toBeLessThanOrEqual(top + 2);
+      expect(down[1] - 3, `${h} down`).toBeGreaterThanOrEqual(FEET_Y - 2);
+      for (const gap of [top - up[1], down[1] - FEET_Y]) expect(gap, `${h}: near him`).toBeLessThanOrEqual(6);
+      expect([left, right], h).toEqual([[-10, v.chevronY], [10, v.chevronY]]);
+    }
+    expect([chevronAt(HERO_VIEWS.wisp, 0, -1), chevronAt(HERO_VIEWS.wisp, 0.6, 0.8)]).toEqual([[0, -15], [6, 3]]); // the live game: as it was
   });
 
   it('menu scales are the largest whole ones that fit the boxes (32 and 48 px); the feet stay put', () => {

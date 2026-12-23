@@ -26,6 +26,8 @@ export interface HeroView {
   pipsY: number;
   labelY: number;
   chevronY: number;
+  /** How far that arrow stands above and below its centre (px; default 10, as to the sides): a tall hero who shows it needs more. */
+  chevronRY?: number;
   /** Integer scales in the hero menu: the 32 px box of a phone row and the 48 px box of the desktop page. */
   menuScale: { readonly row: number; readonly page: number };
   /** The parry pose stops for this long (ms) on a successful parry, then plays on (src/render/heroPose.ts); 0 = it does not. */
@@ -58,7 +60,7 @@ export const HERO_VIEWS: Record<SkinId, HeroView> = {
   },
   mage: {
     size: [16, 24], facings: 'dir3', anims: { idle: 'idle', run: 'run', parry: 'cast', dash: 'blink', death: 'death' },
-    shadow: 'hero_shadow', pipsY: -21, labelY: -26, chevronY: -6, menuScale: { row: 1, page: 2 }, hitPause: 0,
+    shadow: 'hero_shadow', pipsY: -21, labelY: -26, chevronY: -6, chevronRY: 16, menuScale: { row: 1, page: 2 }, hitPause: 0,
     dashTrail: 'mage_blink_flash', dust: false, ghost: null, parryLook: 'halo', available: true,
   },
   monk: {
@@ -85,6 +87,9 @@ export function heroBox(v: Pick<HeroView, 'size'>, x: number, y: number): { x0: 
   const [w, h] = v.size;
   return { x0: x - w / 2, y0: y + (FEET_Y - h), x1: x + w / 2, y1: y + FEET_Y };
 }
+
+/** The place of the dash arrow for a dash in direction (dx, dy), in px from the hero's sim position. */
+export const chevronAt = (v: Pick<HeroView, 'chevronY' | 'chevronRY'>, dx: number, dy: number): [number, number] => [dx * 10, v.chevronY + dy * (v.chevronRY ?? 10)];
 
 /** The heights (px) of the hero menu's boxes. */
 export const MENU_BOX = { row: 32, page: 48 } as const;
