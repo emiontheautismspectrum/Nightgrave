@@ -33,6 +33,7 @@ Heroes (Knight 24x24, Wisp 16x16; any even size, three facings, new skins: the c
 - wisp_idle 4f, wisp_pulse 3f, wisp_dash 2f, wisp_death 6f
 - mage_* 16x24 (a skin only, `tools/nglib/mage.py`): idle 6f, run 8f, cast 4f, blink 3f, each also `_dn` / `_up`; death 8f;
   mage_ward 24x24 4f, mage_blink_flash 16x16 3f
+- monk_* 20x20 (a skin only, `tools/nglib/monk.py`): idle 6f, run 8f, parry 4f, dash 3f, each also `_dn` / `_up`; death 8f
 - hero_shadow 12x6, hero_shadow_knight 18x8 (soft dither ellipses)
 
 Threats

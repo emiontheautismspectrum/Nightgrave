@@ -16,7 +16,7 @@ not easier to hit, so the art must not promise a bigger body than it needs.
 | `knight` | **24x24** | side, front, back | in the game (`tools/nglib/knight.py`) |
 | `wisp` | 16x16, unchanged | omni (one set) | in the game |
 | `mage` | **16x24** | side, front, back | drawn (`tools/nglib/mage.py`); a look only, dev preview `?skin=mage` |
-| `monk` | **20x20** | side, front, back | no frames yet |
+| `monk` | **20x20** | side, front, back | drawn (`tools/nglib/monk.py`); a look only, dev preview `?skin=monk` |
 
 ## Frames
 
@@ -25,7 +25,7 @@ not easier to hit, so the art must not promise a bigger body than it needs.
 | idle (loop) | 6 | side, front, back | `<skin>_idle`, `_idle_dn`, `_idle_up` |
 | run (loop) | 8 | side, front, back | `<skin>_run`, `_run_dn`, `_run_up` |
 | parry (once) | 4 | side, front, back | `<skin>_parry`, `_parry_dn`, `_parry_up`; the Mage's is `cast`: `mage_cast`, ... |
-| dash (loop; the Knight's once, at 15 fps: his 3 frames fill the 0.2 s of a dash) | 3 | side, front, back | `<skin>_dash`, `_dash_dn`, `_dash_up`; the Mage's is `blink` (played once, at 15 fps: its 3 frames fill the 0.2 s of a dash): `mage_blink`, ... |
+| dash (loop; the Knight's and the Monk's once, at 15 fps: their 3 frames fill the 0.2 s of a dash) | 3 | side, front, back | `<skin>_dash`, `_dash_dn`, `_dash_up`; the Mage's is `blink` (played once, at 15 fps: its 3 frames fill the 0.2 s of a dash): `mage_blink`, ... |
 | death (once) | 8 | side only | `<skin>_death` |
 
 - One set = 71 frames: side 29 (with the death), front 21, back 21. `_dn` = front (he walks down, towards the player),
@@ -74,7 +74,11 @@ opaque pixels:
 | knight | 0.22 | 0.178 in `knight_parry` |
 | wisp | 0.737 | 0.727 |
 | mage | 0.12 | 0.100 in `mage_blink_up` |
-| monk | 0.06 | no frames yet |
+| monk | 0.06 | 0.025 in `monk_idle`, 4 pixels and the glint |
+
+The Monk is ash-gray, and the palette has no neutral gray between `stone` and `bone` (`moon` is blue and an accent): his robe is
+pleated, narrow folds of `bone`, `stone` and a little `moon` (at most 8.0% of a frame) that the eye mixes to gray. Do not paint
+it in plain `stone`: that reads as a navy suit (the rejected first pass). `tests/hero_art_monk.test.ts` compares him with the Mage.
 
 No skin has an exception (`HERO_LEGACY` is empty since the 24x24 Knight).
 
@@ -85,7 +89,7 @@ contrast of at least 4.0 against the floor everywhere in the arena, also over hi
 
 `assets/atlas/nightgrave.png` is 512 x 2048 since stage H0 (it was 512 x 1024). Three sets of 71 frames (Knight 24x24, Mage
 16x24, Monk 20x20) are 96,560 px, 105,861 with the 1 px gaps; at 1024 only 68,324 px were unused, 38,192 with the gaps. With
-all three added the packer uses 1206 rows of the 2048 (1008 with stage H0, 1073 with the Mage, 1154 with the new Knight). The build stops if the atlas would grow again: more texture memory is a decision, not
+all three added the packer was expected to use 1206 rows of the 2048 (1008 with stage H0, 1073 with the Mage, 1136 with the Monk, 1211 with the new Knight). The build stops if the atlas would grow again: more texture memory is a decision, not
 an accident.
 
 ## In the hero menu
@@ -118,7 +122,8 @@ the bottom of the box. Heights on the screen, in game px:
    the art of a hero of the game (`RECORD_LOOK=1`; last: the 24x24 Knight). `fx_ghost_knight`, the afterimage of the dark
    effects, is cut from the Knight's dash frame and has its size.
 6. Not covered by the table: the chain coils of the dark Toller (`chain_wrap_*`, 16x16, 4 px above the sim position). The Mage
-   and the Monk borrow the Knight's afterimage, the Monk also the plain dash trail, until they get their own.
+   and the Monk borrow the Knight's afterimage, the Monk also the Knight's gray cloak trail (`knight_cloak_trail`: look at
+   `?skin=monk` when it is redrawn), until they get their own.
 
 ## When a pose is shown
 
@@ -147,6 +152,6 @@ A skin becomes a HERO (selectable, with rules) only through CLAUDE.md "Adding a 
 
 In the game: `npm run dev`, then `http://localhost:5173/?skin=<skin>&hero=knight&hitbox=1&play=1` (docs/FEATURES.md "Dev
 preview"; `docs/screenshots/hero_views/skin_wisp_hitbox.png` shows the Wisp over the Knight, with the hurtbox;
-`skin_mage_poses.png`, `skin_mage_toller.png`, `skin_knight_poses.png` and `skin_knight_toller.png` beside it show the Mage and the
+`skin_mage_poses.png` and `skin_mage_toller.png` beside it show the Mage, `skin_monk_*.png` the Monk, `skin_knight_*.png` the
 Knight. Screenshots of the game go there: a `hero_<skin>/` folder
 holds generated files only, `check_repro.py` refuses any other).

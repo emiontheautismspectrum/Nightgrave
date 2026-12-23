@@ -16,7 +16,7 @@ import gen_arena  # noqa: E402
 import numpy as np  # noqa: E402
 from PIL import Image  # noqa: E402
 from nglib import arena_previews as AP  # noqa: E402
-from nglib import board, bosses, bosses2, effects, fx_v2, heroes, knight, lich_king, mage, shell, thorn_queen, threats, toller_fx  # noqa: E402
+from nglib import board, bosses, bosses2, effects, fx_v2, heroes, knight, lich_king, mage, monk, shell, thorn_queen, threats, toller_fx  # noqa: E402
 from nglib import canvas as C  # noqa: E402
 from nglib import spec  # noqa: E402
 from nglib.pack import pack  # noqa: E402
@@ -68,7 +68,7 @@ def save(a, path):
 
 def gameplay_sprites():
     builders = {}
-    for mod in (heroes.SPRITES, knight.SPRITES, mage.SPRITES, threats.SPRITES, effects.SPRITES, bosses.SPRITES, bosses2.SPRITES, thorn_queen.SPRITES,
+    for mod in (heroes.SPRITES, knight.SPRITES, mage.SPRITES, monk.SPRITES, threats.SPRITES, effects.SPRITES, bosses.SPRITES, bosses2.SPRITES, thorn_queen.SPRITES,
                 lich_king.SPRITES, toller_fx.SPRITES, fx_v2.SPRITES):
         builders.update(mod)
     assert set(builders) == set(spec.SPRITES), set(builders) ^ set(spec.SPRITES)
