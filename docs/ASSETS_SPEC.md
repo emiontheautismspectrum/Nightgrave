@@ -270,7 +270,8 @@ or the pickup, so no gold lies on violet or red. A prop over them turns transluc
   the i-frames last. The flare of her parry burns behind her body (`parryLook: 'halo'`), so she is never hidden by it.
 - The shell has a lamp for the ward (lit while one lies on the ground) and none for the Monk.
 - Checks: `tests/monk_palm.test.ts`, `tests/mage_look.test.ts` (the pixels against `inParryZone` and the ward's reach, every setting),
-  `tests/shell.test.ts`, `tests/edge_markers.test.ts` (phones).
+  `tests/shell.test.ts`, `tests/edge_markers.test.ts` (phones). Pictures: `tests-e2e/new_hero_shots.cjs` writes
+  `docs/screenshots/h3_heroes/` (`palm.png`, `ward.png`, `hero_page.png`).
 
 ## Effects v2 (update stage U5, DARK behind `FX_V2` in `src/render/fxV2.ts`; preview `?fx=2`)
 
