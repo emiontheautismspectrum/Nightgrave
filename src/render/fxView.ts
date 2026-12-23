@@ -184,7 +184,7 @@ export class FxView {
     this.shield.onEvent(e, st);
     switch (e.type) {
       case 'parry_hit':
-        if (m.parry !== 'off') this.parry(h.x, h.y - 2, e.x, e.y, e.perfect, m.parry === 'full');
+        if (m.parry !== 'off') this.parry(h.x, h.y - 2, e.x, e.y, e.perfect, m.parry === 'full', ownView(st.heroId).parryLook !== 'palm');
         break;
       case 'parry_start':
         this.waveAt = -1;
@@ -241,10 +241,13 @@ export class FxView {
     }
   }
 
-  /** A successful parry: sparks where the projectile died and one shockwave per pulse from the hero (PERFECT: two, wider). */
-  private parry(hx: number, hy: number, x: number, y: number, perfect: boolean, full: boolean): void {
+  /**
+   * A successful parry: sparks where the projectile died and one shockwave per pulse from the hero (PERFECT: two, wider);
+   * `wave` = false: none (the Monk's strike goes one way, with no ring anywhere).
+   */
+  private parry(hx: number, hy: number, x: number, y: number, perfect: boolean, full: boolean, wave: boolean): void {
     this.sparks(x, y, full ? (perfect ? 10 : 6) : 3, FX_COL.gold, FX_COL.amber, perfect ? 1.6 : 1.15);
-    if (!full) return;
+    if (!full || !wave) return;
     if (this.waveAt < 0) this.ring(hx, hy, 9, 20, 16, FX_COL.amber);
     this.waveAt = this.now;
     if (perfect) {

@@ -3,159 +3,198 @@
  * tests/monk_palm.test.ts. src/render/palmView.ts draws it, with and without the effects v2 layer: it is the only way to
  * read his parry.
  *
- * A golden magic hand that IS the sim's zone (`zoneGeom`): wrist at his body, five fingers fanned out to the edge, a faint
- * web between them, a rim along the edge and a post at each end. The hand is laid out in shares of the zone (`u` = angle
- * from the aim / half the arc, `v` = distance / radius), so another HeroDef only stretches it. Whole pixels at any angle.
+ * One large open hand in ink, white and grey that flies out along the aim and pushes the shots away. It SHOWS the strike,
+ * it is not the outline of the zone: the sim destroys shots anywhere in its cone (`inParryZone`) from the first tick on,
+ * and every one of them keeps its own hit feedback. No arc, ring, edge or glow.
+ *
+ * Everything is a function of the SIM STATE per tick, so a paused run is frozen and the picture is the same at every
+ * refresh rate. Whole pixels, no garbage; the drawings are in palmArt.ts.
  */
+import type { SimParams } from '../sim/params';
+import { isParryActive } from '../sim/sim';
 import type { SimState } from '../sim/state';
-import type { PixelBuf } from './heroPixels';
-import type { ArcGeom } from './knightArc';
+import type { FloorBox, PixelBuf } from './heroPixels';
+import { CLOUD_ART, PALM_ART, type PalmArt, type PalmLook } from './palmArt';
 
 /** Look numbers. */
 export const PALM = {
   /** Below every threat, telegraph (3), pickup, prop and the hero, over the marks on the floor. */
   depth: 2.95,
-  /** The hand of a live parry; `soft` = with reduced flashes. */
-  opacity: 0.85,
+  /** The hand; `soft` = with reduced flashes or reduced motion. */
+  opacity: 0.9,
   soft: 0.6,
-  /** The web between the fingers, as a share of it. */
-  web: 0.16,
-  /** It starts this far from his centre (px: under his body). */
-  inner: 7,
-  /** The growth: smaller outlines (shares of the hand) on it, one less every tick; not with low effects or reduced flashes. */
-  echoes: [0.42, 0.6, 0.8],
-  echo: 0.75,
-  /** Then it shrinks to `shrunk` and fades (ticks), dithered: it stops nothing any more. */
-  collapseTicks: 8,
-  collapse: 0.6,
-  shrunk: 0.45,
-  /** At rest: a tick at each end of the zone, its length (px) and opacity: ready, and while the parry recovers. */
+  /** It starts at his chest: px down the screen from the sim position. */
+  chest: -4,
+  /** The middle of the full hand at the strike, px from the chest along the aim: its far side lies at the edge of the zone. */
+  reach: { side: 29, downSide: 28, down: 28, upSide: 27, up: 27 } as Readonly<Record<PalmLook, number>>,
+  /** The flight on ticks 1, 2, 3: size of the hand (index into PALM_ART) and share of the way. From tick 4 on it strikes: full, all the way. */
+  flight: [[0, 0.45], [1, 0.72], [2, 0.9]] as readonly (readonly [number, number])[],
+  /** The first two stages stay behind the strike as afterimages: opacity on tick 4 (small, medium), and what each tick takes. */
+  ghosts: [0.3, 0.45] as readonly number[],
+  ghostFade: 0.1,
+  /** Two clouds at the wrist from the strike on: opacity of their lines and of the inside; px from the middle of the hand to their inner and upper edge. */
+  cloud: 0.45,
+  cloudFill: 0.14,
+  cloudX: 7,
+  cloudY: 13,
+  /** When the parry is over it dissolves where it struck (ticks), dithered, a last px or two outwards; it stops nothing any more. */
+  dissolve: 8,
+  drift: 2,
+  /** Low effects, reduced flashes or reduced motion: no flight, it stands at the strike at once and fades within this many ticks. */
+  quick: 4,
+  /** At rest: a tick at each end of the zone, its length (px) and opacity: white when ready, grey and dim while the parry recovers. */
   tickPx: 3,
   tick: 0.5,
-  tickDim: 0.25,
+  tickDim: 0.35,
   /** The ticks turn once the aim is this far off (radians: half a pixel at the edge of the zone). */
   turn: 0.013,
-  /** Dark round a threat or a pickup in front of it (px beyond its sprite), as the golden shield. */
+  /** Dark round a threat or a pickup in front of it (px beyond its sprite), like the golden shield... */
   halo: 4.5,
+  /** ...and round the place where a shot just died: a gold spark burns there (parry_spark: 16 ticks). Radius at first and at last. */
+  spark: 16,
+  sparkFrom: 4.6,
+  sparkTo: 2.6,
 };
 
-/** Colour indices: dark outline, gold, amber (shaded side, creases, web), bone (lit side, the outlines of its growth). */
-const COL = { outline: 0, gold: 1, amber: 2, bone: 3 } as const;
-export const PALM_COLORS: readonly number[] = [0x0b0d12, 0xffd86b, 0xffb347, 0xd9d2c0];
-/** The same where a threat is in front of it: the hand can still be read, nothing bright lies against violet or red. */
-export const PALM_SHADED: readonly number[] = [0x0b0d12, 0x5e4b34, 0x2b221d, 0x5e4b34];
+/** Colour indices: the ink, white, light and grey of the drawings, and the two tones of what is faint (afterimages, clouds). */
+const COL = { ink: 0, white: 1, light: 2, grey: 3, faint: 4, faintGrey: 5 } as const;
+export const PALM_COLORS: readonly number[] = [0x0b0d12, 0xfffcf2, 0xdad7ce, 0x848ea2, 0xdad7ce, 0x848ea2];
+/** The same where a threat is in front of it: the hand can still be made out, nothing bright lies against violet or red. -1 = not there. */
+export const PALM_SHADED: readonly number[] = [0x0b0d12, 0x262e3d, 0x1c2230, 0x131720, -1, -1];
+/** The ticks at the ends of the zone: ready, recovering. */
+export const PALM_READY = COL.white;
+export const PALM_WAIT = COL.grey;
 
-/** The hand as thick lines: from (u, v) with half its thickness to (u, v), shares of the zone; the thumb is the last. */
-const HAND: readonly (readonly [number, number, number, number, number, number])[] = [
-  [0.1, 0.27, 0.135, -0.22, 0.45, 0.165], [0.1, 0.27, 0.135, 0.34, 0.44, 0.15], [-0.22, 0.45, 0.165, 0.34, 0.44, 0.15], // the palm
-  [-0.33, 0.54, 0.083, -0.42, 0.895, 0.077], [-0.03, 0.57, 0.085, -0.05, 0.92, 0.079], [0.25, 0.55, 0.083, 0.33, 0.895, 0.076], [0.52, 0.49, 0.075, 0.71, 0.83, 0.067],
-  [-0.3, 0.33, 0.115, -0.86, 0.68, 0.085],
-];
-/** The creases of the palm: from (u, v) to (u, v). */
-const CREASES: readonly (readonly [number, number, number, number])[] = [
-  [-0.42, 0.5, -0.12, 0.47], [-0.12, 0.47, 0.2, 0.5], [0.2, 0.5, 0.46, 0.53],
-  [-0.42, 0.46, -0.05, 0.38], [-0.05, 0.38, 0.45, 0.4],
-  [-0.4, 0.43, -0.18, 0.33], [-0.18, 0.33, -0.02, 0.24],
-];
+// ---------------------------------------------------------------- which hand, where
 
-/** The thumb points up the screen: which way the hand is mirrored for this aim. */
-export const thumbSide = (aimX: number): 1 | -1 => (aimX < -0.01 ? -1 : 1);
+/** The eight directions (0 = right, clockwise, y down), the drawing of each, and which of them are mirrored: the left ones. */
+export const palmSector = (aimX: number, aimY: number): number => Math.round(Math.atan2(aimY, aimX) / (Math.PI / 4)) & 7;
+export const PALM_LOOKS: readonly PalmLook[] = ['side', 'downSide', 'down', 'downSide', 'side', 'upSide', 'up', 'upSide'];
+export const palmMirrored = (sector: number): boolean => sector >= 3 && sector <= 5;
 
-// the hand in px along the aim, for one call (no garbage per frame): start, direction, 1 / length^2, both half thicknesses
-const N = 6;
-const lines = new Float64Array((HAND.length + CREASES.length) * 7);
-function lay(r: number, half: number, side: number): void {
-  let i = 0;
-  const put = (u0: number, v0: number, t0: number, u1: number, v1: number, t1: number): void => {
-    const x0 = v0 * r * Math.cos(u0 * half);
-    const y0 = side * v0 * r * Math.sin(u0 * half);
-    const dx = v1 * r * Math.cos(u1 * half) - x0;
-    const dy = side * v1 * r * Math.sin(u1 * half) - y0;
-    for (const q of [x0, y0, dx, dy, 1 / (dx * dx + dy * dy), t0 * r, (t1 - t0) * r]) lines[i++] = q;
-  };
-  for (const [a, b, c, d, e, f] of HAND) put(a, b, c, d, e, f);
-  for (const [a, b, c, d] of CREASES) put(a, b, 0, c, d, 0);
-}
-/** Signed distance (px) from a point along the aim to lines `from` .. `to` of the hand: negative = inside. */
-function distance(x: number, y: number, from: number, to: number): number {
-  let best = Infinity;
-  for (let i = from * 7; i < to * 7; i += 7) {
-    const px = x - lines[i]!;
-    const py = y - lines[i + 1]!;
-    const dx = lines[i + 2]!;
-    const dy = lines[i + 3]!;
-    const t = Math.max(0, Math.min(1, (px * dx + py * dy) * lines[i + 4]!));
-    const qx = px - dx * t;
-    const qy = py - dy * t;
-    best = Math.min(best, Math.sqrt(qx * qx + qy * qy) - lines[i + N - 1]! - lines[i + N]! * t);
+/**
+ * The parry that is drawn. Its direction is the aim it was pressed with, held to the end (the hand never turns over);
+ * its place goes with him while the sim parries and stays on the floor when that is over.
+ */
+export class PalmStrike {
+  sector = 0;
+  /** The aim, and his chest (whole px). */
+  ux = 1;
+  uy = 0;
+  x = 0;
+  y = 0;
+  private start = NaN;
+
+  reset(): void {
+    this.start = NaN;
   }
-  return best;
+
+  /** Once per sim tick (again in the same tick: nothing changes). */
+  follow(st: SimState, p: SimParams): void {
+    const h = st.hero;
+    if (h.parryStart !== this.start) {
+      this.start = h.parryStart;
+      this.sector = palmSector(h.aimX, h.aimY);
+      this.ux = h.aimX;
+      this.uy = h.aimY;
+    } else if (!isParryActive(st, p)) return;
+    this.x = Math.round(h.x);
+    this.y = Math.round(h.y) + PALM.chest;
+  }
 }
 
-/**
- * Every whole pixel of the zone of `g`, `k` times as large (1 = the zone itself), whose centre lies in it: visits
- * (x, y, along the aim, across it, distance to the edge, distance to the nearer end), row by row.
- */
-function sector(g: ArcGeom, k: number, visit: (x: number, y: number, along: number, across: number, rim: number, end: number) => void): void {
-  const mid = (g.start + g.end) / 2;
-  const half = (g.end - g.start) / 2;
-  const ax = Math.cos(mid);
-  const ay = Math.sin(mid);
-  const edge = Math.cos(half) - 5e-10; // (a pixel centre exactly on a straight side belongs to the zone)
-  const r = g.r * k;
-  const y1 = Math.floor(g.cy + r);
-  const x1 = Math.floor(g.cx + r);
-  for (let y = Math.floor(g.cy - r); y <= y1; y++)
-    for (let x = Math.floor(g.cx - r); x <= x1; x++) {
-      const dx = x + 0.5 - g.cx;
-      const dy = y + 0.5 - g.cy;
-      const d = Math.sqrt(dx * dx + dy * dy);
-      if (d > r || d < PALM.inner) continue;
-      const along = dx * ax + dy * ay;
-      if (along < edge * d) continue;
-      visit(x, y, along, dy * ax - dx * ay, r - d, (half - Math.acos(Math.min(1, along / d))) * d);
-    }
+/** Where a hand is: the middle of its drawing (px from the chest; the left half of the aims is mirrored after that) and its size. */
+export interface PalmPlace {
+  size: number;
+  dx: number;
+  dy: number;
+}
+/** `way` = share of the way to the strike, `push` = px beyond it. */
+function put(s: PalmStrike, size: number, way: number, push: number, out: PalmPlace): PalmPlace {
+  const d = PALM.reach[PALM_LOOKS[s.sector]!] * way + push;
+  out.size = size;
+  out.dx = Math.round((palmMirrored(s.sector) ? -s.ux : s.ux) * d);
+  out.dy = Math.round(s.uy * d);
+  return out;
 }
 
-/**
- * The hand in the zone of `g`, `k` times as large. `side` = thumbSide; `sieve` = every other pixel only. Lit from the top
- * left like the whole game: a pixel is bone where the hand falls away towards the light, amber where it does so away from it.
- */
-export function palmPixels(out: PixelBuf, g: ArcGeom, side: number, k: number, alpha: number, sieve: boolean): void {
-  const mid = (g.start + g.end) / 2;
-  const lx = -0.9 * (Math.cos(mid) + Math.sin(mid));
-  const ly = 0.9 * (Math.sin(mid) - Math.cos(mid));
-  const palm = HAND.length;
-  lay(g.r * k, (g.end - g.start) / 2, side);
-  sector(g, k, (x, y, along, across, rim, end) => {
-    if (sieve && (x + y) & 1) return;
-    const s = distance(along, across, 0, palm);
-    let c: number = COL.gold;
-    let a = alpha;
-    if (s <= -0.2) {
-      const lit = s > -1.7 ? distance(along + lx, across + ly, 0, palm) - s : 0;
-      if (s < -1.6 && distance(along, across, palm, palm + CREASES.length) < 0.55) c = COL.amber;
-      else if (lit > 0.55) c = COL.bone;
-      else if (lit < -0.55) c = COL.amber;
-    } else if (s <= 0.9) c = COL.outline;
-    else if (rim >= 1.1 && (end >= 1.1 || rim >= 5)) {
-      c = COL.amber;
-      a = alpha * (rim < 2.1 ? 0.5 : PALM.web);
-    }
-    out.add(x, y, c, a);
-  });
+/** The hand `age` ticks after the press (1 = the first picture), `over` ticks after the end of the parry (0 = it is live). */
+export function palmPlace(s: PalmStrike, age: number, over: number, steady: boolean, out: PalmPlace): PalmPlace {
+  const f = steady || over > 0 ? undefined : PALM.flight[Math.max(1, age) - 1];
+  if (f) return put(s, f[0], f[1], 0, out);
+  return put(s, 2, 1, steady ? 0 : Math.round((PALM.drift * over) / PALM.dissolve), out);
 }
 
-/** The outline of the hand `k` times as large: a stage of its growth, drawn over the full one. */
-export function echoPixels(out: PixelBuf, g: ArcGeom, side: number, k: number, alpha: number): void {
-  lay(g.r * k, (g.end - g.start) / 2, side);
-  sector(g, k, (x, y, along, across) => {
-    if (Math.abs(distance(along, across, 0, HAND.length)) < 0.55) out.add(x, y, COL.bone, alpha);
-  });
+// ---------------------------------------------------------------- pixels
+
+/** Ordered dither, fixed to the drawing: a pixel that is gone stays gone. */
+const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
+
+/** The pixels of this picture that are taken (px from the chest): the hand, its clouds and its afterimages never add up. */
+const SPAN = 128;
+const taken = new Uint32Array(SPAN * SPAN);
+let picture = 0;
+
+/** One drawing round (dx, dy), itself `turned` over or not. `cols` = the colour of each ink of the art (-1 = left out), `sieve` = how many of 16 pixels are gone. */
+function stamp(out: PixelBuf, s: PalmStrike, art: PalmArt, dx: number, dy: number, turned: boolean, cols: readonly number[], alpha: number, alphaGrey: number, sieve: number): void {
+  const mirrored = palmMirrored(s.sector);
+  const x0 = dx - (art.w >> 1);
+  const y0 = dy - (art.h >> 1);
+  for (let i = 0; i < art.c.length; i++) {
+    const col = cols[art.c[i]!]!;
+    const px = art.x[i]!;
+    const py = art.y[i]!;
+    if (col < 0 || BAYER[((py & 3) << 2) | (px & 3)]! < sieve) continue;
+    let x = x0 + (turned ? art.w - 1 - px : px);
+    if (mirrored) x = -1 - x; // (his middle line lies between two pixels)
+    const y = y0 + py;
+    const at = (y + SPAN / 2) * SPAN + x + SPAN / 2;
+    if (taken[at] === picture) continue;
+    taken[at] = picture;
+    out.add(s.x + x, s.y + y, col, col === COL.faintGrey ? alphaGrey : alpha);
+  }
+}
+const SOLID = [COL.ink, COL.white, COL.light, COL.grey];
+const FAINT = [-1, COL.faint, COL.faint, COL.faintGrey];
+const here: PalmPlace = { size: 0, dx: 0, dy: 0 };
+
+/** The whole picture of a parry: the hand, then what is behind it (arguments: `palmPlace`); `opacity` of the hand. */
+export function palmPixels(out: PixelBuf, s: PalmStrike, age: number, over: number, steady: boolean, opacity: number): void {
+  const left = 1 - over / ((steady ? PALM.quick : PALM.dissolve) + 1);
+  if (left <= 0) return;
+  picture++;
+  const art = PALM_ART[PALM_LOOKS[s.sector]!];
+  palmPlace(s, age, over, steady, here);
+  const { size, dx, dy } = here;
+  const sieve = steady ? 0 : (1 - left) * 16;
+  const alpha = opacity * (steady ? left : 0.5 + 0.5 * left);
+  stamp(out, s, art[size]!, dx, dy, false, SOLID, alpha, alpha, sieve);
+  const struck = age - PALM.flight.length;
+  if (steady || struck < 1) return;
+  const cx = PALM.cloudX + (CLOUD_ART.w >> 1);
+  const cy = dy + PALM.cloudY + (CLOUD_ART.h >> 1);
+  stamp(out, s, CLOUD_ART, dx - cx - 1, cy, false, FAINT, PALM.cloud * left, PALM.cloudFill * left, sieve);
+  stamp(out, s, CLOUD_ART, dx + cx, cy, true, FAINT, PALM.cloud * left, PALM.cloudFill * left, sieve);
+  for (let i = PALM.ghosts.length - 1; i >= 0; i--) {
+    const a = PALM.ghosts[i]! - PALM.ghostFade * (struck - 1);
+    if (a < 0.03) continue;
+    const f = PALM.flight[i]!;
+    put(s, f[0], f[1], 0, here);
+    stamp(out, s, art[f[0]]!, here.dx, here.dy, false, FAINT, a, a, 0);
+  }
 }
 
-/** The colour of the ticks at the ends of the zone. */
-export const PALM_TICK = COL.gold;
+/** The place of the strike on the floor, the same for the whole parry: [x0, y0, x1, y1]. */
+export function palmBox(s: PalmStrike, b: FloorBox): FloorBox {
+  const { w, h } = PALM_ART[PALM_LOOKS[s.sector]!][2];
+  put(s, 2, 1, 0, here);
+  const x0 = here.dx - (w >> 1);
+  b[0] = s.x + (palmMirrored(s.sector) ? -x0 - w : x0);
+  b[1] = s.y + here.dy - (h >> 1);
+  b[2] = b[0] + w;
+  b[3] = b[1] + h;
+  return b;
+}
 
 /** How many ticks ago the parry was pressed. */
 export const palmAge = (st: SimState): number => st.tick - st.hero.parryStart;

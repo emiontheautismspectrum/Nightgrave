@@ -57,12 +57,14 @@ export function endTick(out: PixelBuf, g: ArcGeom, a: number, len: number, col: 
   }
 }
 
-/** Threats near the hero that are looked at one by one (more than there can ever be round him). */
-const NEAR = 64;
+/** Threats near the hero that are looked at one by one (more than there can ever be round him), and how near (px, either way). */
+const NEAR = 96;
+const NEAR_PX = 72;
 
 /**
  * Draws a pixel list on ONE Graphics as whole-pixel runs. Where a threat, a telegraph or the pickup is in front of a
- * pixel it takes its dark colour, so gold never lies against violet or red (all of this is below them on the floor).
+ * pixel it takes its dark colour, so gold or white never lies against violet or red (all of this is below them on the
+ * floor); a dark colour below 0 leaves the pixel out there.
  */
 export class FloorInk {
   readonly buf = new PixelBuf();
@@ -85,10 +87,16 @@ export class FloorInk {
   }
 
   private add(cx: number, cy: number, x: number, y: number, r: number): void {
-    if (this.near >= NEAR || Math.abs(x - cx) > 60 || Math.abs(y - cy) > 60) return;
+    if (Math.abs(x - cx) > NEAR_PX || Math.abs(y - cy) > NEAR_PX) return;
+    this.mark(x, y, r + this.halo);
+  }
+
+  /** Dark within `r` px of (x, y) in this picture too (after `stamp`). */
+  mark(x: number, y: number, r: number): void {
+    if (this.near >= NEAR) return;
     this.nx[this.near] = Math.round(x);
     this.ny[this.near] = Math.round(y);
-    this.nr[this.near++] = (r + this.halo) * (r + this.halo);
+    this.nr[this.near++] = r * r;
   }
 
   private threatened(x: number, y: number): boolean {
@@ -113,6 +121,7 @@ export class FloorInk {
       const x = buf.x[i]!;
       const y = buf.y[i]!;
       const c = (this.threatened(x, y) ? this.dark : this.colors)[buf.col[i]!]!;
+      if (c < 0) continue;
       const alpha = buf.a[i]!;
       const same = c === col && alpha === a;
       if (w > 0 && same && y === y0 && x === x0 + w) {

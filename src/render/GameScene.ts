@@ -43,7 +43,7 @@ import { FX_BUILD, FX_V2 } from './fxV2';
 import { FxView } from './fxView';
 import { LIGHT_BUILD, LIGHT_V2 } from './lightV2';
 import { LightView } from './lightView';
-import { decayAlpha, doubleActive, LABEL, LABEL_MS, labelSpot, multColor, type LabelBounds } from './multFeedback';
+import { decayAlpha, doubleActive, LABEL, LABEL_MS, labelSpot, multColor, type LabelAvoid, type LabelBounds } from './multFeedback';
 import { emitAudioEvent } from './events';
 import { InputCollector } from './input';
 import { settingsPage, type MenuCtx } from './menus';
@@ -177,7 +177,7 @@ export class GameScene extends Phaser.Scene {
   private hudX2!: UIText;
   private dblGfx!: Phaser.GameObjects.Graphics;
   /** Where this tick's parried projectiles died (their points popups): the multiplier label keeps clear of them. */
-  private killsThisTick: { x: number; y: number; w?: number }[] = [];
+  private killsThisTick: LabelAvoid[] = [];
   private pointsThisTick = 0;
   /** Live floating labels and rings: removed on an instant restart. */
   private fx: Phaser.GameObjects.GameObject[] = [];
@@ -1030,13 +1030,15 @@ export class GameScene extends Phaser.Scene {
     if (this.zoomed) this.runZoomed = true;
     this.killsThisTick = [];
     this.pointsThisTick = 0;
+    this.palm?.tick(this.sim.state, this.sim.params);
+    if (this.sim.state.events.length) this.palm?.labelsClear(this.killsThisTick);
     this.timing.tick(this.sim.state.tick, this.sim.state.hero.x, this.sim.state.hero.y);
     for (const e of this.sim.state.events) this.onEvent(e);
     this.poseHero();
     if (this.pointsThisTick > 0) {
       // the points of this tick's parry, gold under Double Score, clear of projectiles, kills and the multiplier label
       const txt = `+${Math.round(this.pointsThisTick)}`;
-      const at = labelSpot(this.sim.state, this.labelBounds(), this.killsThisTick, txt.length * 8, this.view.size);
+      const at = labelSpot(this.sim.state, this.labelBounds(), this.killsThisTick, txt.length * 8, this.view.size, !!this.palm);
       this.floatLabel(txt, at.x, at.y, doubleActive(this.sim.state) ? LABEL.pointsDouble : LABEL.points);
     }
     if (FX_BUILD) this.fx2?.tick(this.sim.state, this.sim.params);
@@ -1068,6 +1070,7 @@ export class GameScene extends Phaser.Scene {
   private onEvent(e: SimEvent): void {
     const h = this.sim.state.hero;
     this.bossView.onEvent(e, this.sim.state);
+    this.palm?.onEvent(e, this.sim.state);
     this.ward?.onEvent(e, this.sim.state);
     if (FX_BUILD) this.fx2?.onEvent(e, this.sim.state);
     // ?relief=1 (a preview run only, never recorded or sent): the boss has two attacks left, so its end is soon to be seen
@@ -1137,7 +1140,7 @@ export class GameScene extends Phaser.Scene {
         // a small label near the hero, away from the nearest projectile; the HUD multiplier pulses
         const m = fmtDec(e.multiplier, 2);
         const txt = e.perfect ? tr('label.perfect', { m }) : tr('label.mult', { m });
-        const at = labelSpot(this.sim.state, this.labelBounds(), this.killsThisTick, txt.length * 8, this.view.size);
+        const at = labelSpot(this.sim.state, this.labelBounds(), this.killsThisTick, txt.length * 8, this.view.size, !!this.palm);
         this.floatLabel(txt, at.x, at.y, e.perfect ? LABEL.perfect : LABEL.step);
         this.killsThisTick.push({ x: at.x, y: at.y, w: txt.length * 8 }); // the points popup keeps clear of it
         if (!this.reducedFx()) {

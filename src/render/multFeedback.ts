@@ -51,6 +51,15 @@ export interface LabelBounds {
   maxY: number;
 }
 
+/** What a label keeps clear of: a point with 6 px round it, or a box `w` px wide and 2 `r` high; `n` = what touching it counts (1). */
+export interface LabelAvoid {
+  x: number;
+  y: number;
+  w?: number;
+  r?: number;
+  n?: number;
+}
+
 /** Ticks a label is on screen (LABEL_MS at 60 Hz): a projectile is avoided along its path for that long. */
 const LABEL_TICKS = Math.ceil((LABEL_MS / 1000) * 60);
 
@@ -59,23 +68,25 @@ const LABEL_TICKS = Math.ceil((LABEL_MS / 1000) * 60);
  * / down-left / down-right, clamped inside `b`; the first whose box (text width x 8 px, + 6 px of margin) touches
  * nothing wins, else the one touching the fewest. "Nothing" = no projectile anywhere along its path for the label's
  * lifetime, no telegraph (rune, caster, sigil, the boss) and no `avoid` box (this tick's kills, the other label).
- * `size` = the hero's sprite (HeroView.size): the labels above it move up with a taller one.
+ * `size` = the hero's sprite (HeroView.size): the labels above it move up with a taller one. `beside`: two more places,
+ * left and right of the hero (the Monk: his hand takes one side of him).
  */
-export function labelSpot(s: SimState, b: LabelBounds, avoid: readonly { x: number; y: number; w?: number }[] = [], widthPx = 64, size: readonly [number, number] = [16, 16]): { x: number; y: number } {
+export function labelSpot(s: SimState, b: LabelBounds, avoid: readonly LabelAvoid[] = [], widthPx = 64, size: readonly [number, number] = [16, 16], beside = false): { x: number; y: number } {
   const h = s.hero;
-  const pts: { x: number; y: number; r: number; w: number }[] = [];
+  const pts: { x: number; y: number; r: number; w: number; n?: number }[] = [];
   for (const pr of s.projectiles)
     for (let k = 0; k <= LABEL_TICKS; k += 4) pts.push({ x: pr.x + pr.vx * k, y: pr.y + pr.vy * k, r: pr.radius, w: 0 });
   for (const t of s.telegraphs) pts.push({ x: t.x, y: t.y, r: 8, w: 0 });
   for (const c of s.casters) pts.push({ x: c.x, y: c.y, r: 10, w: 0 });
   for (const g of s.sigils) pts.push({ x: g.x, y: g.y, r: g.r, w: 0 });
   if (s.boss) pts.push({ x: s.boss.x, y: s.boss.y, r: 14, w: 0 });
-  for (const a of avoid) pts.push({ x: a.x, y: a.y, r: 6, w: a.w ?? 0 });
+  for (const a of avoid) pts.push({ x: a.x, y: a.y, r: a.r ?? 6, w: a.w ?? 0, n: a.n });
   const half = widthPx / 2;
   const top = FEET_Y - size[1]; // the sprite's top edge from h.y: -12 for a 16 px sprite
   const cands: [number, number][] = [
     [0, top - 10], [0, 16], [-half - 6, top - 6], [half + 6, top - 6], [-half - 6, 14], [half + 6, 14],
   ];
+  if (beside) cands.push([-half - 10, -4], [half + 10, -4]);
   let best: { x: number; y: number; n: number } | null = null;
   for (const [dx, dy] of cands) {
     const x = Math.min(b.maxX - half, Math.max(b.minX + half, h.x + dx));
@@ -83,7 +94,8 @@ export function labelSpot(s: SimState, b: LabelBounds, avoid: readonly { x: numb
     if (y - 4 < b.minY || y + 4 > b.maxY) continue;
     // never on the hero sprite
     if (Math.abs(x - h.x) < half + size[0] / 2 && Math.abs(y - (h.y - (size[1] / 2 - FEET_Y))) < 4 + size[1] / 2 + 2) continue;
-    const n = pts.filter((q) => Math.abs(q.x - x) <= half + 6 + (q.w ? q.w / 2 : q.r) && Math.abs(q.y - y) <= 4 + 6 + q.r).length;
+    let n = 0;
+    for (const q of pts) if (Math.abs(q.x - x) <= half + 6 + (q.w ? q.w / 2 : q.r) && Math.abs(q.y - y) <= 4 + 6 + q.r) n += q.n ?? 1;
     if (!best || n < best.n) best = { x, y, n };
     if (n === 0) break;
   }

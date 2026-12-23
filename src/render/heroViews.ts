@@ -40,7 +40,7 @@ export interface HeroView {
   /**
    * How the hero's PARRY is shown. This one goes by the hero of the run, never by a borrowed skin: it is the way to read
    * his rules. 'shield' = the arc (with effects v2 the golden shield), 'ring' = the round flare over him, 'halo' = the same
-   * flare behind her body (she is never hidden by it), 'palm' = the golden hand.
+   * flare behind her body (she is never hidden by it), 'palm' = the open hand that flies out along the aim.
    */
   parryLook: 'shield' | 'ring' | 'halo' | 'palm';
   /** Its frames are in the atlas (tests compare it with the manifest). */

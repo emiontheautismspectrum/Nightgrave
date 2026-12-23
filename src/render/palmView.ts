@@ -1,29 +1,37 @@
 /**
- * Draws the Monk's palm (rules, shape and numbers: src/render/monkPalm.ts). GameScene creates it for a run whose hero has
- * `parryLook: 'palm'` (src/render/heroViews.ts), whatever the effects layer and the settings are: with low effects or
- * reduced flashes it is steadier, never hidden. Everything is a function of the sim state: a paused run is frozen.
+ * Draws the Monk's palm (rules, places and numbers: src/render/monkPalm.ts, the drawings: palmArt.ts). GameScene creates it
+ * for a run whose hero has `parryLook: 'palm'` (src/render/heroViews.ts), whatever the effects layer and the settings are:
+ * with low effects or reduced flashes it is steadier, never hidden. Everything is a function of the sim's ticks: a paused
+ * run is frozen.
  *
- * ONE Graphics below every threat, telegraph, pickup, prop and the hero; a prop over a parry turns translucent.
+ * ONE Graphics below every threat, telegraph, pickup, prop and the hero; a prop over a parry turns translucent. The hand
+ * goes dark round a threat in front of it and round the place where a shot just died, so its spark can be seen on white.
  */
 import type Phaser from 'phaser';
 import type { SimParams } from '../sim/params';
-import { parryCooldownLeft } from '../sim/sim';
-import type { SimState } from '../sim/state';
-import { collapseShare, endTick, FloorInk, parryPhase, pixelBox, type FloorBox, type ParryPhase } from './heroPixels';
+import { parryActiveTicks, parryCooldownLeft } from '../sim/sim';
+import type { SimEvent, SimState } from '../sim/state';
+import { endTick, FloorInk, type FloorBox, type ParryPhase } from './heroPixels';
 import { zoneGeom, type ArcGeom } from './knightArc';
-import { echoPixels, PALM, palmAge, PALM_COLORS, palmPixels, PALM_SHADED, PALM_TICK, thumbSide } from './monkPalm';
+import { PALM, palmAge, palmBox, PALM_COLORS, palmPixels, PALM_READY, PALM_SHADED, PalmStrike, PALM_WAIT } from './monkPalm';
+import type { LabelAvoid } from './multFeedback';
+
+/** Places where shots died that are remembered at once (a pulse destroys at most four, split orbs and ring cuts aside). */
+const DEATHS = 8;
 
 export class PalmView {
   private readonly g: Phaser.GameObjects.Graphics;
   private readonly ink: FloorInk;
+  private readonly strike = new PalmStrike();
   private readonly geomBuf: ArcGeom = { cx: 0, cy: 0, r: 0, start: 0, end: 0 };
   private readonly tickBuf: ArcGeom = { cx: 0, cy: 0, r: 0, start: 0, end: 0 };
   private geom: ArcGeom | null = null;
   private phase: ParryPhase = 'idle';
-  /** The aim the two ticks show (NaN = none yet); which way the hand of the current parry is mirrored. */
+  /** The aim the two ticks show (NaN = none yet). */
   private angle = NaN;
-  private side = 1;
-  private pressed = NaN;
+  /** Where shots died lately: x, y, tick (a ring, no garbage). */
+  private readonly deaths = new Float64Array(DEATHS * 3);
+  private deathNext = 0;
   /** What was drawn last: nothing is drawn again while none of it changes (a pause, a faster display). */
   private drawn = -1;
   private look = -1;
@@ -32,14 +40,17 @@ export class PalmView {
   constructor(scene: Phaser.Scene) {
     this.g = scene.add.graphics().setDepth(PALM.depth);
     this.ink = new FloorInk(this.g, PALM_COLORS, PALM_SHADED, PALM.halo);
+    this.deaths.fill(-1e9);
   }
 
   /** A new run: nothing of the old one stays. */
   reset(): void {
     this.angle = NaN;
-    this.pressed = NaN;
+    this.strike.reset();
+    this.deaths.fill(-1e9);
     this.drawn = -1;
     this.geom = null;
+    this.phase = 'idle';
     this.g.clear();
   }
 
@@ -47,9 +58,38 @@ export class PalmView {
     this.g.destroy();
   }
 
+  /** Once per sim tick, before its events: a slow display must not miss the tick of a press. */
+  tick(st: SimState, p: SimParams): void {
+    this.strike.follow(st, p);
+    this.turn(Math.atan2(st.hero.aimY, st.hero.aimX));
+    this.phase = !st.alive ? 'idle' : this.phaseOf(st, p, PALM.dissolve);
+  }
+
+  onEvent(e: SimEvent, st: SimState): void {
+    if (e.type !== 'parry_hit') return;
+    const i = this.deathNext * 3;
+    this.deaths[i] = e.x;
+    this.deaths[i + 1] = e.y;
+    this.deaths[i + 2] = st.tick;
+    this.deathNext = (this.deathNext + 1) % DEATHS;
+  }
+
+  /** `pulse` exactly while the sim parries; then the hand dissolves, also if the parry is ready again at once (a cracked shell). */
+  private phaseOf(st: SimState, p: SimParams, ticks: number): ParryPhase {
+    const over = palmAge(st) - parryActiveTicks(st, p);
+    return over < 0 ? 'pulse' : over < ticks ? 'collapse' : 'idle';
+  }
+
   /** The place of a parry's hand, for the props in front of it; null = there is none. */
   propBox(): FloorBox | null {
-    return this.geom && this.phase !== 'idle' ? this.box : null;
+    return this.geom && this.phase !== 'idle' ? palmBox(this.strike, this.box) : null;
+  }
+
+  /** Bone and amber labels cannot be read on a white hand: they keep clear of it (but first of the shots and of each other: the hand is soon gone). */
+  labelsClear(avoid: LabelAvoid[]): void {
+    if (this.phase === 'idle') return;
+    const [x0, y0, x1, y1] = palmBox(this.strike, this.box);
+    avoid.push({ x: (x0 + x1) / 2, y: (y0 + y1) / 2, w: x1 - x0 - 8, r: (y1 - y0) / 2 - 4, n: 0.5 });
   }
 
   /** `soft`: reduced flashes or reduced motion; `low`: low effects. */
@@ -67,50 +107,42 @@ export class PalmView {
   }
 
   private compose(st: SimState, p: SimParams, g: ArcGeom, soft: boolean, low: boolean): void {
-    const h = st.hero;
-    const { buf } = this.ink;
-    this.ink.stamp(st, p, h.x, h.y);
-    if (this.pressed !== h.parryStart) {
-      this.pressed = h.parryStart;
-      this.side = thumbSide(h.aimX); // held for the whole parry: the hand never turns over in it
+    const steady = soft || low;
+    const age = palmAge(st);
+    if (Number.isNaN(this.angle)) this.tick(st, p); // (the first picture of a run comes before its first tick)
+    this.phase = this.phaseOf(st, p, steady ? PALM.quick : PALM.dissolve);
+    this.ink.stamp(st, p, this.strike.x, this.strike.y);
+    for (let i = 0; i < DEATHS * 3 && !low; i += 3) {
+      const k = (st.tick - this.deaths[i + 2]!) / PALM.spark;
+      if (k >= 0 && k < 1) this.ink.mark(this.deaths[i]!, this.deaths[i + 1]!, PALM.sparkFrom + (PALM.sparkTo - PALM.sparkFrom) * k);
     }
-    const phase = (this.phase = parryPhase(st, p, PALM.collapseTicks));
-    if (phase === 'pulse') {
-      const alpha = soft ? PALM.soft : PALM.opacity;
-      palmPixels(buf, g, this.side, 1, alpha, false);
-      // it is whole from the first tick on (the sim parries from the first tick on): its growth is drawn over it
-      const age = palmAge(st);
-      if (!soft && !low) PALM.echoes.forEach((k, i) => (age <= i + 1 ? echoPixels(buf, g, this.side, k, PALM.echo * (1 - 0.2 * age)) : 0));
-    } else {
-      if (phase === 'collapse') {
-        const k = collapseShare(st, p, PALM.collapseTicks);
-        palmPixels(buf, g, this.side, 1 - (1 - PALM.shrunk) * k, PALM.collapse * (soft ? 0.6 : 1) * (1 - k), true);
-      }
-      this.ticks(st, p, g);
-    }
-    if (phase === 'idle') return;
-    this.box[0] = this.box[1] = Infinity;
-    this.box[2] = this.box[3] = -Infinity;
-    pixelBox(this.box, buf, 0, buf.n);
+    if (this.phase !== 'idle')
+      palmPixels(this.ink.buf, this.strike, age, Math.max(0, age - parryActiveTicks(st, p) + 1), steady, soft ? PALM.soft : PALM.opacity);
+    if (this.phase !== 'pulse') this.ticks(st, p, g);
   }
 
-  /** At rest: they move with the body, whole pixel by whole pixel, and hold the aim (the zone itself is `g`). */
-  private ticks(st: SimState, p: SimParams, g: ArcGeom): void {
-    const aim = (g.start + g.end) / 2;
+  /** The two ticks hold the aim they show until it is clearly another one: they never tremble by a pixel. */
+  private turn(aim: number): void {
     const off = Math.abs(aim - this.angle);
     if (!(Math.min(off, 2 * Math.PI - off) <= PALM.turn)) this.angle = aim;
+  }
+
+  /** At rest: they move with the body, whole pixel by whole pixel (the zone itself is `g`). */
+  private ticks(st: SimState, p: SimParams, g: ArcGeom): void {
     const half = (g.end - g.start) / 2;
     const t = this.tickBuf;
     t.cx = Math.round(st.hero.x);
     t.cy = Math.round(st.hero.y);
     t.r = g.r;
-    const alpha = parryCooldownLeft(st, p) > 0 ? PALM.tickDim : PALM.tick;
-    endTick(this.ink.buf, t, this.angle - half, PALM.tickPx, PALM_TICK, alpha);
-    endTick(this.ink.buf, t, this.angle + half, PALM.tickPx, PALM_TICK, alpha);
+    const wait = parryCooldownLeft(st, p) > 0;
+    const col = wait ? PALM_WAIT : PALM_READY;
+    const alpha = wait ? PALM.tickDim : PALM.tick;
+    endTick(this.ink.buf, t, this.angle - half, PALM.tickPx, col, alpha);
+    endTick(this.ink.buf, t, this.angle + half, PALM.tickPx, col, alpha);
   }
 
-  /** For the tests and the test hook (dev / smoke builds): the zone as drawn, or null. */
-  info(): { geom: ArcGeom; phase: ParryPhase; pixels: number } | null {
-    return this.geom && { geom: this.geom, phase: this.phase, pixels: this.ink.buf.n };
+  /** For the tests and the test hook (dev / smoke builds): the zone and the strike as drawn, or null. */
+  info(): { geom: ArcGeom; phase: ParryPhase; pixels: number; sector: number } | null {
+    return this.geom && { geom: this.geom, phase: this.phase, pixels: this.ink.buf.n, sector: this.strike.sector };
   }
 }
