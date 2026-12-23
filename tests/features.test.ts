@@ -229,7 +229,7 @@ describe('feature flags: an enabled variant', () => {
         expect(() => decodeReplay(r, withFeatures(...other)), `${combo.join('+')} vs ${other.join('+')}`).toThrow(/different tuning/);
       }
     }
-  });
+  }, 30_000); // every block doubles the number of combinations
 
   it('a replay is never re-simulated under flags other than the ones its fingerprint names', () => {
     const prod = encodeReplay(77, 'hard', 'wisp', mulberryInputs(5, 600));
