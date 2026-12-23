@@ -58,8 +58,9 @@ A hero who shows legs must show how they move, at 1x, in every view (`STRIDE`, `
 - **Two values.** One leg is lit (bone), the other one palette step darker (moon). In the side view the near leg is the lit one; from
   the front and from behind it is the leg that stands on the ground, so the light jumps from foot to foot with every step.
 - **Four beats**: contact, passing, contact on the other leg, passing; the body is 1 px higher in the passing frames. Side: at least
-  3 px between the feet at the contact. Front and back: the passing foot is 2 px off the ground.
-- **A light boot.** The feet stand on the black contact shadow: a dark sole disappears in it.
+  3 px between the feet at the contact; a foot on the ground only goes back, 1 to 4 px a frame, a foot in the air only comes forward,
+  at most 8 px a frame. Front and back: the passing foot is 2 px off the ground.
+- **A light boot**: a light rim, a shaded toe. The feet stand on the black contact shadow, where an all dark sole disappears.
 
 ## Facing and light
 

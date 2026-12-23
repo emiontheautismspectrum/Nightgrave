@@ -171,25 +171,30 @@ describe('the frames of the Knight', () => {
  */
 describe('the legs of the run', () => {
   const [STONE_DARK, FOG] = ['262e3d', '1c2330'];
-  const FRONT_LIKE = ['_dn', '_up'] as const;
-  /** The feet: the plates of the last rows without the blade (left of column 5 from the front, right of the feet elsewhere). */
-  const plates = (v: string, f: string[][]): { x: number; y: number; c: string }[] => {
-    const [x0, x1] = v === '_dn' ? [5, 16] : v === '_up' ? [5, 17] : [1, 19];
-    return [20, 21, 22].flatMap((y) => f[y]!.flatMap((c, x) => (PLATE.has(c) && x >= x0 && x <= x1 ? [{ x, y, c }] : [])));
-  };
+  /** The columns of the legs, without the blade and the shield (in the side view the point of the sword ends right of them). */
+  const WINDOW = { '': [1, 19], _dn: [5, 16], _up: [5, 17] } as const;
+  type View = keyof typeof WINDOW;
+  const plate = (v: View, c: string, x: number): boolean => PLATE.has(c) && x >= WINDOW[v][0] && x <= WINDOW[v][1];
   interface Foot { x0: number; x1: number; sole: number; bone: number; moon: number }
-  /** The groups of columns that hold a plate in the last 4 rows, from left to right: there is a dark gap between two groups. */
-  const feet = (v: string, i: number): Foot[] => {
-    const px = plates(v, pixels(`knight_run${v}_${i}`));
-    const cols = [...new Set(px.map((p) => p.x))].sort((a, b) => a - b);
-    const groups: number[][] = [];
-    for (const x of cols) if (groups.length && groups.at(-1)!.at(-1) === x - 1) groups.at(-1)!.push(x); else groups.push([x]);
-    return groups.map((g) => {
-      const own = px.filter((p) => g.includes(p.x));
-      return { x0: g[0]!, x1: g.at(-1)!, sole: Math.max(...own.map((p) => p.y)), bone: own.filter((p) => p.c === BONE).length, moon: own.filter((p) => p.c === MOON).length };
-    });
+  /** The feet: the plates of the last 4 rows (the last one is outline) that touch each other, from left to right. The outline divides two. */
+  const feet = (v: View, i: number): Foot[] => {
+    const f = pixels(`knight_run${v}_${i}`);
+    const left = new Set([20, 21, 22].flatMap((y) => f[y]!.flatMap((c, x) => (plate(v, c, x) ? [y * 24 + x] : []))));
+    const out: Foot[] = [];
+    for (const start of left) {
+      const own = [start];
+      left.delete(start);
+      for (const p of own) for (const q of [p - 1, p + 1, p - 24, p + 24]) if (left.delete(q)) own.push(q);
+      const [xs, cs] = [own.map((p) => p % 24), own.map((p) => f[Math.floor(p / 24)]![p % 24])];
+      out.push({ x0: Math.min(...xs), x1: Math.max(...xs), sole: Math.floor(Math.max(...own) / 24), bone: cs.filter((c) => c === BONE).length, moon: cs.filter((c) => c === MOON).length });
+    }
+    return out.sort((a, b) => a.x0 - b.x0);
   };
-  const legs = (v: string, i: number): string[][] => pixels(`knight_run${v}_${i}`).slice(16);
+  const lit = (v: View, i: number): Foot => feet(v, i).find((f) => f.bone > 0)!;
+  const dark = (v: View, i: number): Foot => feet(v, i).find((f) => f.bone === 0)!;
+  const region = (v: View, i: number): string[][] => pixels(`knight_run${v}_${i}`).slice(16);
+  /** Only the plates of the legs: no cloth, no sword, no shield. */
+  const legs = (v: View, i: number): string[][] => region(v, i).map((r) => r.map((c, x) => (plate(v, c, x) ? c : '')));
   const diff = (a: string[][], b: string[][]): number => a.flatMap((r, y) => r.filter((c, x) => c !== b[y]![x])).length;
 
   it('two legs in every frame: two feet with a dark gap between them, one lit (bone), one a step darker (moon, no bone)', () => {
@@ -197,47 +202,70 @@ describe('the legs of the run', () => {
       for (let i = 0; i < 8; i++) {
         const two = feet(v, i);
         expect(two.length, `${v} ${i}: ${JSON.stringify(two)}`).toBe(2);
-        const [lit, dark] = two[0]!.bone > two[1]!.bone ? [two[0]!, two[1]!] : [two[1]!, two[0]!];
-        expect(lit.bone, `${v} ${i} lit`).toBeGreaterThanOrEqual(3);
-        expect([dark.bone, dark.moon >= 3], `${v} ${i} dark`).toEqual([0, true]);
+        expect(two.filter((f) => f.bone >= 2).length, `${v} ${i} lit`).toBe(1);
+        expect(two.filter((f) => f.bone === 0 && f.moon >= 2 && f.x1 > f.x0).length, `${v} ${i} dark`).toBe(1);
       }
   });
 
-  it('they move in every frame: at least 15 pixels of the last 8 rows change (it was 0 from the front, 11 from behind)', () => {
-    for (const v of VIEWS) for (let i = 0; i < 8; i++) expect(diff(legs(v, i), legs(v, (i + 1) % 8)), `${v} ${i}`).toBeGreaterThanOrEqual(15);
+  it('they move in every frame: the last 8 rows change by 12 pixels or more, the legs alone by 8 (from the front it was 0)', () => {
+    for (const v of VIEWS)
+      for (let i = 0; i < 8; i++) {
+        expect(diff(region(v, i), region(v, (i + 1) % 8)), `${v} ${i}`).toBeGreaterThanOrEqual(12);
+        expect(diff(legs(v, i), legs(v, (i + 1) % 8)), `${v} ${i} legs`).toBeGreaterThanOrEqual(8);
+      }
+  });
+
+  it('side view: a foot on the ground goes back 1 to 4 px a frame, a foot in the air comes forward, never more than 8 px at once', () => {
+    // frame i: the near (lit) foot is at phase i of its cycle, the far (dark) one 4 phases on; 0 to 4 on the ground, 5 to 7 in the air
+    for (const [foot, first] of [[lit, 0], [dark, 4]] as const) {
+      const x = Array.from({ length: 9 }, (_, p) => foot('', (first + p) % 8).x0);
+      const sole = Array.from({ length: 8 }, (_, p) => foot('', (first + p) % 8).sole);
+      expect(sole.map((y) => y === 22)).toEqual([true, true, true, true, true, false, false, false]);
+      for (let p = 0; p < 4; p++) expect(x[p]! - x[p + 1]!, `stance ${x}`).toSatisfy((d: number) => d >= 1 && d <= 4);
+      for (let p = 5; p < 8; p++) expect(x[p + 1]! - x[p]!, `swing ${x}`).toSatisfy((d: number) => d >= 1 && d <= 8);
+    }
   });
 
   it('contact (frames 0 and 4): the feet have changed places, and neither frame is the mirror of the other', () => {
     for (const v of VIEWS) {
-      const [a, b] = [feet(v, 0), feet(v, 4)];
       // side: the lit near foot strikes in front, then it pushes off behind him; front and back: the left foot, then the right one
-      expect([a[1]!.bone > 0, b[1]!.bone > 0], v).toEqual(v === '' ? [true, false] : [false, true]);
-      expect(diff(legs(v, 0), legs(v, 4)), v).toBeGreaterThanOrEqual(30);
-      expect(diff(legs(v, 0).map((r) => [...r].reverse()), legs(v, 4)), `${v} mirrored`).toBeGreaterThanOrEqual(30);
+      expect([lit(v, 0).x0 > dark(v, 0).x1, lit(v, 4).x0 > dark(v, 4).x1], v).toEqual(v === '' ? [true, false] : [false, true]);
+      expect(diff(legs(v, 0), legs(v, 4)), v).toBeGreaterThanOrEqual(20);
+      expect(diff(legs(v, 0).map((r) => [...r].reverse()), legs(v, 4)), `${v} mirrored`).toBeGreaterThanOrEqual(20);
     }
     for (const i of [0, 4]) {
       const [back, ahead] = feet('', i);
       expect(ahead!.x0 - back!.x1 - 1, `stride ${i}`).toBeGreaterThanOrEqual(3);
-      expect([back!.sole, ahead!.sole], `both on the ground ${i}`).toEqual([22, 22]);
     }
   });
 
-  it('passing (frames 2 and 6): one foot is 2 px off the ground, the other the next time', () => {
+  it('passing (frames 2 and 6): one foot is 2 px off the ground, the other one the next time, and the body is 1 px higher', () => {
+    const chest = (v: View, i: number): number => pixels(`knight_run${v}_${i}`).findIndex((r, y) => y > 7 && r.slice(2, 13).filter((c) => WARM.has(c)).length >= 4);
     for (const v of VIEWS) {
-      const [a, b] = [feet(v, 2), feet(v, 6)];
-      expect(a.map((f) => f.sole).sort(), v).toEqual([20, 22]);
-      expect(b.map((f) => f.sole).sort(), v).toEqual([20, 22]);
-      const up = (f: Foot[]): boolean => f.find((g) => g.sole === 20)!.bone > 0;
-      // side: the far (dark) foot swings past, then the near one; front and back: the right one (dark), then the left one
-      if (v === '') expect([up(a), up(b)]).toEqual([false, true]);
-      else expect([a[1]!.sole, b[0]!.sole], v).toEqual([20, 20]);
+      for (const i of [2, 6]) expect(feet(v, i).map((f) => f.sole).sort(), `${v} ${i}`).toEqual([20, 22]);
+      if (v === '') continue;
+      // the lit foot stands (the left one, then the right one), the dark one is in the air in all 8 frames
+      for (let i = 0; i < 8; i++) expect([lit(v, i).sole, dark(v, i).sole < 22, lit(v, i).x0 < dark(v, i).x0], `${v} ${i}`).toEqual([22, true, i < 4]);
     }
-    for (const v of FRONT_LIKE) for (let i = 0; i < 8; i++) expect(feet(v, i).filter((f) => f.sole < 22).length, `${v} ${i}`).toBe(1);
+    // the gold rim of a pauldron that does not rock in these frames
+    expect([chest('_dn', 0) - chest('_dn', 3), chest('_dn', 4) - chest('_dn', 6), chest('_up', 0) - chest('_up', 3), chest('_up', 4) - chest('_up', 6)]).toEqual([1, 1, 1, 1]);
   });
 
-  it('no cloth on the feet: cloak and tabard end at least 2 px above the soles', () => {
+  it('nothing hangs on the feet: cloak, tabard and shield end at least 2 px above the soles', () => {
     for (const v of VIEWS)
-      for (let i = 0; i < 8; i++) expect(pixels(`knight_run${v}_${i}`).slice(21).flat().filter((c) => c === STONE_DARK || c === FOG), `${v} ${i}`).toEqual([]);
+      for (let i = 0; i < 8; i++) {
+        expect(pixels(`knight_run${v}_${i}`).slice(21).flat().filter((c) => c === STONE_DARK || c === FOG || WARM.has(c)), `${v} ${i}`).toEqual([]);
+      }
+  });
+
+  it('the hand on the hilt and the guard of the sword stay in sight from the front and from behind', () => {
+    for (const [v, x0, x1] of [['_dn', 2, 7], ['_up', 18, 23]] as const)
+      for (let i = 0; i < 8; i++) {
+        const f = pixels(`knight_run${v}_${i}`).slice(14, 19).map((r) => r.slice(x0, x1));
+        const guard = f.map((r) => r.some((c) => WARM.has(c))).lastIndexOf(true);
+        expect(guard, `${v} ${i}`).toBeGreaterThan(0);
+        expect(f[guard - 1]!.filter((c) => c === BONE).length, `${v} ${i} hand`).toBeGreaterThanOrEqual(1);
+      }
   });
 });
 
