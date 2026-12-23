@@ -3,7 +3,7 @@
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { withFeatures } from '../src/data/features';
 import { dailySeed } from '../src/daily';
-import { FX_COL } from '../src/render/fxV2';
+import { FX_COL, FX_DEPTH } from '../src/render/fxV2';
 import type { ForceAttack } from '../src/sim/boss';
 import type { Projectile, SimState } from '../src/sim/state';
 import { save } from '../src/storage';
@@ -24,7 +24,8 @@ const projectile = (st: SimState, o: Partial<Projectile>): Projectile => ({
   id: 90000 + st.tick, kind: 'orb_small', x: 0, y: 0, vx: 0, vy: 0, radius: 4, parryable: true, born: st.tick - 60, speed: 0, homing: 0, turnC: 1, turnS: 0,
   expires: -1, fadeEnd: -1, boss: 0, armor: 0, crackedBy: -1, safeUntil: -1, ...o,
 });
-const layer = (s: Scene): FakeObject[] => s.drawList().filter((o) => (o.depth >= 2 && o.depth < 3) || Math.abs(o.depth - 996.9) < 1e-3);
+// (the Knight's magic shield is no effect but his parry zone: it stays under every control, tests/knight_shield.test.ts)
+const layer = (s: Scene): FakeObject[] => s.drawList().filter((o) => (o.depth >= 2 && o.depth < 3 && o.depth !== FX_DEPTH.shield) || Math.abs(o.depth - 996.9) < 1e-3);
 const cmds = (s: Scene): readonly (readonly unknown[])[] => layer(s).filter((o) => o.type === 'Graphics').flatMap((o) => o.cmds as unknown[][]);
 const rects = (s: Scene): number => cmds(s).filter((c) => c[0] === 'fillRect').length;
 

@@ -1288,7 +1288,13 @@ export class GameScene extends Phaser.Scene {
       }
     }
     this.parried.clear();
-    if (FX_BUILD) this.fx2?.draw(st, p);
+    if (FX_BUILD && this.fx2) {
+      this.fx2.draw(st, p);
+      if (import.meta.env.DEV || import.meta.env.VITE_SMOKE === '1') {
+        const s = this.fx2.shield.info();
+        publishArc(s && s.geom, s?.phase === 'pulse', s?.pixels, 1, s ? { shield: s.phase, sector: s.sector } : undefined);
+      }
+    }
     if (LIGHT_BUILD) this.light2?.draw(st, p);
     this.updateTranslucency();
 
@@ -1399,6 +1405,7 @@ export class GameScene extends Phaser.Scene {
    * above the props, below the fog, and redrawn only when the position, the aim or the pulse state changes.
    */
   private drawKnightArc(): void {
+    if (FX_BUILD && this.fx2) return; // effects v2: the golden shield instead (src/render/knightShieldView.ts)
     const st = this.sim.state;
     const p = this.sim.params;
     const h = st.hero;
@@ -1685,6 +1692,9 @@ export class GameScene extends Phaser.Scene {
     const bb = this.bossView.box(st, this.sim.params);
     if (bb) boxes.push(bb);
     if (st.pickup) boxes.push([st.pickup.x - 7, st.pickup.y - 7, st.pickup.x + 7, st.pickup.y + 7, st.pickup.y + 6]);
+    // the magic shield and the band of its parry lie on the floor: every prop over them is in front of them
+    const sb = FX_BUILD ? this.fx2?.shield.propBox() : null;
+    if (sb) boxes.push(sb);
     const dt = this.game.loop.delta;
     // overhang: fade while any actor box comes within (overhang depth + pad) of the arena rectangle's edge
     const [ax0, ay0, ax1, ay1] = ARENA_RECT;
@@ -1721,11 +1731,11 @@ function drawHitbox(g: Phaser.GameObjects.Graphics, x: number, y: number): Phase
 
 /**
  * Test hook (dev and smoke builds only, never in production): the arc as drawn right now, read-only copy, or null when
- * none is shown (title, menus, death, Wisp). e2e checks compare it with the sim's aim and position.
+ * none is shown (title, menus, death, Wisp); with effects v2 the zone of the golden shield, its phase and view. e2e checks compare it with the sim's aim and position.
  */
-function publishArc(g: ArcGeom | null, pulse = false, pixels = 0, alpha = 0): void {
+function publishArc(g: ArcGeom | null, pulse = false, pixels = 0, alpha = 0, more?: { shield: string; sector: number }): void {
   if (import.meta.env.DEV || import.meta.env.VITE_SMOKE === '1')
-    (window as unknown as { __nightgrave?: { arc: object | null } }).__nightgrave = { arc: g ? { ...g, pulse, pixels, alpha } : null };
+    (window as unknown as { __nightgrave?: { arc: object | null } }).__nightgrave = { arc: g ? { ...g, pulse, pixels, alpha, ...more } : null };
 }
 
 /** The touch model options from the saved settings (Stick is the default; Drag keeps its sensitivity / smoothing). */

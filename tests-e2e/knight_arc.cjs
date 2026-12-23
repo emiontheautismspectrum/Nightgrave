@@ -4,8 +4,10 @@
  * cursor in four directions, that its centre is the hero's sim position and its angles are the sim aim +- arcDegrees / 2;
  * that it is null on the title screen, after quitting to the title and after death, and frozen while paused. A cheap
  * pixel check: no amber of the removed dash chevron where it used to be drawn (next to the Knight, outside its sprite). No brightness
- * assertions on the forest floor. Screenshots for the author (untracked): assets/preview/knight_arc_{right,left,up,
- * down,pulse,phone}.png. Run: npm run e2e:knight-arc
+ * assertions on the forest floor.
+ * Everything is checked for both looks: the old arc, and with effects v2 (?fx=2) the golden magic shield in its place
+ * (src/render/knightShield.ts), whose hook has a phase too: 'idle', 'pulse' and 'collapse'. Screenshots for the author (untracked): assets/preview/knight_arc_{right,left,up,
+ * down,pulse,phone}.png and the same as knight_shield_*. Run: npm run e2e:knight-arc
  */
 const { chromium, devices } = require('playwright');
 const { spawn, execFileSync } = require('node:child_process');
@@ -23,7 +25,7 @@ const fail = (m) => {
   console.error('KNIGHT ARC FAIL:', m);
   process.exitCode = 1;
 };
-const ok = (c, m, extra = '') => (c ? console.log('ok  ', m) : fail(`${m} ${extra}`));
+const check = (c, m, extra = '') => (c ? console.log('ok  ', m) : fail(`${m} ${extra}`));
 // the Knight's arc from src/data/heroes.ts (read, not copied)
 const heroesSrc = fs.readFileSync(path.join(ROOT, 'src', 'data', 'heroes.ts'), 'utf8');
 const knightBlock = heroesSrc.slice(heroesSrc.indexOf('knight: {'), heroesSrc.indexOf('wisp: {'));
@@ -39,13 +41,15 @@ async function setup(ctx) {
   await ctx.addInitScript(() => { window.__ngManual = true; });
 }
 
-async function desktop(browser) {
+async function desktop(browser, fx) {
+  const ok = (c, m, extra = '') => check(c, `${fx ? 'shield' : 'arc'}: ${m}`, extra);
+  const name0 = fx ? 'knight_shield' : 'knight_arc';
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 810 } });
   await setup(ctx);
   const page = await ctx.newPage();
   const errors = [];
   page.on('pageerror', (e) => errors.push(String(e)));
-  await page.goto(`${URL}?hero=knight`);
+  await page.goto(`${URL}?hero=knight${fx ? '&fx=2' : ''}`);
   await sleep(3000);
   const arc = () => page.evaluate(() => (window.__nightgrave ? window.__nightgrave.arc : null));
   const dbg = () => page.evaluate(() => JSON.parse(JSON.stringify(window.__ngDebug ?? null)));
@@ -53,6 +57,22 @@ async function desktop(browser) {
   const step = async (n) => { await page.evaluate((m) => window.__ngDebug.step(m), n); await sleep(120); };
   const mouse = (gx, gy) => page.mouse.move(box.x + gx * box.k, box.y + gy * box.k);
   const crop = (file, d, half = 40) => page.screenshot({ path: path.join(OUT, file), clip: { x: box.x + (d.x - half) * box.k, y: box.y + (d.y - half) * box.k, width: 2 * half * box.k, height: 2 * half * box.k } });
+
+  async function noChevron() {
+    // pixel check (cheap, no brightness): the old dash chevron was a 6 px amber (0xffb347) triangle 10 px from the hero
+    // centre toward the dash direction. Facing and walking right (the cursor stays 60 px away, so its reticle is far),
+    // the box x +8..+14, y -6..+2 from the hero lies right of the 16 px sprite (the sprite itself has amber pixels):
+    // it must hold no amber at all now. The screenshot is decoded by Python (Pillow, as the art tools).
+    let d = await dbg();
+    await mouse(d.x + 60, d.y);
+    await step(1);
+    d = await dbg();
+    const pix = path.join(OUT, 'knight_arc_pixelcheck.png');
+    await page.screenshot({ path: pix, clip: { x: box.x + (Math.round(d.x) + 8) * box.k, y: box.y + (Math.round(d.y) - 6) * box.k, width: 7 * box.k, height: 9 * box.k } });
+    const n = Number(execFileSync('python3', ['-I', '-c', 'import sys\nfrom PIL import Image\nim=Image.open(sys.argv[1]).convert("RGB")\nw,h=im.size\nprint(sum(1 for y in range(h) for x in range(w) if im.getpixel((x,y))==(0xff,0xb3,0x47)))', pix]).toString().trim());
+    fs.rmSync(pix);
+    ok(n === 0, `no dash chevron amber pixels where the chevron used to be (${n})`);
+  }
 
   ok((await arc()) === null, 'title screen: no arc');
   await page.keyboard.press('Enter'); // PLAY
@@ -73,33 +93,34 @@ async function desktop(browser) {
     ok(a && angDiff(a.start, aim - HALF) < 1e-9 && angDiff(a.end, aim + HALF) < 1e-9, `${name}: arc angles = aim -+ ${ARC / 2} deg`, JSON.stringify(a));
     await mouse(d.x, d.y); // stop walking
     await step(1);
-    await crop(`knight_arc_${name}.png`, await dbg());
+    await crop(`${name0}_${name}.png`, await dbg());
   }
-  // pixel check (cheap, no brightness): the old dash chevron was a 6 px amber (0xffb347) triangle 10 px from the hero
-  // centre toward the dash direction. Facing and walking right (the cursor stays 60 px away, so its reticle is far),
-  // the box x +8..+14, y -6..+2 from the hero lies right of the 16 px sprite (the sprite itself has amber pixels):
-  // it must hold no amber at all now. The screenshot is decoded by Python (Pillow, as the art tools).
-  d = await dbg();
-  await mouse(d.x + 60, d.y);
-  await step(1);
-  d = await dbg();
-  const pix = path.join(OUT, 'knight_arc_pixelcheck.png');
-  await page.screenshot({ path: pix, clip: { x: box.x + (Math.round(d.x) + 8) * box.k, y: box.y + (Math.round(d.y) - 6) * box.k, width: 7 * box.k, height: 9 * box.k } });
-  const n = Number(execFileSync('python3', ['-I', '-c', 'import sys\nfrom PIL import Image\nim=Image.open(sys.argv[1]).convert("RGB")\nw,h=im.size\nprint(sum(1 for y in range(h) for x in range(w) if im.getpixel((x,y))==(0xff,0xb3,0x47)))', pix]).toString().trim());
-  fs.rmSync(pix);
-  ok(n === 0, `no dash chevron amber pixels where the chevron used to be (${n})`);
+  if (fx) {
+    const seen = await arc();
+    ok(seen && seen.shield === 'idle' && Number.isInteger(seen.sector) && seen.pixels > 200, 'at rest the shield and its two ticks are drawn', JSON.stringify(seen));
+  } else await noChevron();
   await mouse(d.x, d.y);
   await step(1);
   // the pulse: the same arc, brighter and thicker, still centred and rotated
   const before0 = await arc();
-  ok(before0 && !before0.pulse && before0.alpha <= 0.35 && before0.alpha >= 0.25, 'idle arc: faint (25-35%)', JSON.stringify(before0));
+  if (!fx) ok(before0 && !before0.pulse && before0.alpha <= 0.35 && before0.alpha >= 0.25, 'idle arc: faint (25-35%)', JSON.stringify(before0));
   await page.keyboard.press('j');
   await step(1);
   d = await dbg();
   const pa = await arc();
   ok(pa && pa.cx === d.x && pa.cy === d.y && angDiff(pa.start, Math.atan2(d.aim[1], d.aim[0]) - HALF) < 1e-9, 'pulse: the same arc, centred and rotated');
-  ok(pa && pa.pulse && before0 && pa.pixels > before0.pixels * 1.5 && pa.alpha > before0.alpha, 'pulse: brighter and about twice the pixels (2 px thick)', JSON.stringify({ pa, before0 }));
-  await crop('knight_arc_pulse.png', d);
+  if (fx) ok(pa && pa.pulse && pa.shield === 'pulse' && pa.pixels > 150, 'pulse: the band is there on the first tick', JSON.stringify(pa));
+  else ok(pa && pa.pulse && before0 && pa.pixels > before0.pixels * 1.5 && pa.alpha > before0.alpha, 'pulse: brighter and about twice the pixels (2 px thick)', JSON.stringify({ pa, before0 }));
+  await crop(`${name0}_pulse.png`, d);
+  if (fx) {
+    // the window is 0.10 s = 6 ticks; the picture of its first tick was the one above
+    await step(4);
+    ok((await arc()).shield === 'pulse', 'the band holds to the last active tick');
+    await step(1);
+    ok((await arc()).shield === 'collapse' && !(await arc()).pulse, 'after it the band shrinks');
+    await step(8);
+    ok((await arc()).shield === 'idle', 'and is gone 8 ticks later');
+  }
   // paused: frozen where it was
   await step(60);
   const before = await arc();
@@ -122,16 +143,17 @@ async function desktop(browser) {
   await ctx.close();
 }
 
-async function phone(browser) {
+async function phone(browser, fx) {
+  const ok = (c, m, extra = '') => check(c, `${fx ? 'shield' : 'arc'}: ${m}`, extra);
   const ctx = await browser.newContext({ ...devices['iPhone 14'] });
   await setup(ctx);
   const page = await ctx.newPage();
-  await page.goto(`${URL}?hero=knight&play=1`);
+  await page.goto(`${URL}?hero=knight&play=1${fx ? '&fx=2' : ''}`);
   await sleep(3000);
   const d = await page.evaluate(() => JSON.parse(JSON.stringify(window.__ngDebug ?? null)));
   const a = await page.evaluate(() => (window.__nightgrave ? window.__nightgrave.arc : null));
   ok(d && d.zoomed && a && a.cx === d.x && a.cy === d.y, 'portrait phone (zoomed camera): the arc is drawn at the hero');
-  await page.screenshot({ path: path.join(OUT, 'knight_arc_phone.png') });
+  await page.screenshot({ path: path.join(OUT, `knight_${fx ? 'shield' : 'arc'}_phone.png`) });
   await ctx.close();
 }
 
@@ -141,8 +163,7 @@ async function phone(browser) {
     await sleep(3000);
     const browser = await chromium.launch();
     try {
-      await desktop(browser);
-      await phone(browser);
+      await Promise.all([desktop(browser, false), desktop(browser, true), phone(browser, false), phone(browser, true)]);
     } finally {
       await browser.close();
     }

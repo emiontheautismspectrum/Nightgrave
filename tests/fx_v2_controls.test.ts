@@ -4,6 +4,7 @@ import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { withFeatures } from '../src/data/features';
 import { dailySeed } from '../src/daily';
 import { FX, FX_RULES, type FxEffect } from '../src/render/fxV2';
+import { PixelBuf } from '../src/render/knightShield';
 import type { SimEvent } from '../src/sim/state';
 import { fakeBrowser } from './fake_phaser';
 import { startScene, type LookRun } from './look_tools';
@@ -68,6 +69,9 @@ async function measure(control: Control): Promise<Seen> {
       if (st.pickup) note('pickup', of(/^fx_glow_(teal|gold)/).length, of(/^fx_glow_(teal|gold)/)[0]?.frame);
       const s = fx.stats();
       note('motes', s.motes);
+      // the bash of a shield parry: the opaque pixels of the shield's list (nothing else in it is)
+      const list = (fx as unknown as { shield: { buf: PixelBuf } }).shield.buf;
+      note('bash', list.a.subarray(0, list.n).filter((a) => a === 1).length);
       expect(s.motes).toBeLessThanOrEqual(FX.motes);
       expect(s.parts).toBeLessThanOrEqual(FX.particles);
       expect(s.rings).toBeLessThanOrEqual(FX.rings);

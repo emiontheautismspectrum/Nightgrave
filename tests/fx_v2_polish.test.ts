@@ -7,7 +7,7 @@ import { withFeatures } from '../src/data/features';
 import type { HeroId } from '../src/data/heroes';
 import { dailySeed } from '../src/daily';
 import type { ForceAttack } from '../src/sim/boss';
-import { FX } from '../src/render/fxV2';
+import { FX, FX_DEPTH } from '../src/render/fxV2';
 import type { SkinId } from '../src/render/heroViews';
 import type { BossKind, SimEvent, SimState } from '../src/sim/state';
 import { fakeBrowser, type FakeObject } from './fake_phaser';
@@ -58,7 +58,7 @@ describe("4. the Wisp's dash is the one of production", () => {
       if (st.tick - last > 40) continue;
       const L = layer(run.scene);
       if (L.some((o) => o.frame.startsWith('fx_ghost'))) out.ghosts++;
-      if (!st.events.some((e) => e.type === 'guard_break') && L.some((o) => o.type === 'Graphics' && o.cmds.some((c) => c[0] === 'fillStyle' && c[1] === 0xd9d2c0))) out.streak++;
+      if (!st.events.some((e) => e.type === 'guard_break') && L.some((o) => o.type === 'Graphics' && o.depth !== FX_DEPTH.shield && o.cmds.some((c) => c[0] === 'fillStyle' && c[1] === 0xd9d2c0))) out.streak++;
     }
     return out;
   }

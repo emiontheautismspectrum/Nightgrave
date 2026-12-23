@@ -287,7 +287,7 @@ atlas so that no older frame moves (`ATLAS_FILL`), at most 6% of 512 x 1024 (the
   death 64 and 49, pickup 15 in / 16 out, chain 28 in / 20 out, edge pulse 14 px deep; sparks and embers fly 60 to 70% as far.
   `tests/fx_v2_polish.test.ts` measures the reach of each on the real layer; `tests-e2e/fx_polish_shots.cjs` makes the
   before | after sheets `polish_*.png`.
-- Alpha: only the fog banks (0.5 at most) and the edge pulse; everything else is opaque pixels.
+- Alpha: only the fog banks (0.5 at most), the edge pulse and the magic shield; everything else is opaque pixels.
 - Edge markers of the phone view (stage U5b, `src/render/markerView.ts`): markers of one colour within 14 px along an edge
   become one (never violet with red or bone; a wall's gap always stands alone), at the most urgent one and as big as it, with
   one pip for two and two pips for more. Over 3 on an edge or 5 in all the least urgent folds into a neighbour of its colour
@@ -313,6 +313,22 @@ atlas so that no older frame moves (`ATLAS_FILL`), at most 6% of 512 x 1024 (the
   crows, flares, wisps, sway). Checks: `tools/check_readability.py` ("boss scene": the worst moment of each effect),
   `tests/boss_scene.test.ts` (phases, places), `tests/boss_scene_view.test.ts` (whole fights, colours, all settings). Sheets:
   `tests-e2e/boss_scene_shots.cjs` writes `docs/screenshots/fx_v2/boss_scene/`; frame time: `tests-e2e/perf.cjs <label> phone fx toller`.
+- The magic shield (stage H2; `src/render/knightShield.ts` = the pure half with all numbers in `SHIELD`, `knightShieldView.ts` = the
+  picture): an arc hero (`arcDegrees` < 360, never by name) carries a golden copy of his hand shield in front of him instead of
+  the violet arc. Drawn in code, no atlas frame: three views (front, quarter, side) mirrored into eight
+  directions, 22 px high with the outline, gold / amber / bone, 85% opaque (the author's choice); when he looks up the shield is the same
+  picture behind his body, its whole face gold and one shade darker (80%): never its inside, which read as a wooden crate; the view and the whole-pixel place have a hysteresis,
+  so an aim that shakes moves nothing. Two 3 px ticks (50%) mark the ends of the zone. A pulse shows the band: exactly
+  `arcGeom` (aim -+ arc / 2 at the parry radius round the sim position), whole on the first active tick, there exactly while
+  the sim's `isParryActive` holds (ember charges too); then 8 ticks of a dithered, fading arc that shrinks back: it blocks no more.
+  After a pulse the shield is dim and fills from its point upwards; full = the parry is ready.
+- The bash of a pulse that destroyed something is `knight_bash` drawn in code at the exact aim (the sprite faces right only and
+  a turned one smears): four frames in 11 ticks, dithered after the first one once the band is gone. A whiff or a crack has none.
+- The shield lies at depth 2.95: over the layer's own marks on the floor, under every telegraph, threat, pickup, prop and the hero. Within 4.5 px of a threat or the pickup, and
+  over a ground hazard, it goes dark (`SHADED`), so violet and red never lie on gold; a prop over it (over its band only in a parry) turns translucent.
+- The shield, ticks and band are information and stay under every setting. Reduced flashes: no bright first ticks, a softer band
+  (60%), no bash; EFFECTS LOW: no bash; reduced motion: no bob, no flying chips. Checks: `tests/knight_shield.test.ts`,
+  `npm run e2e:knight-arc` (both looks); sheets: `tests-e2e/shield_shots.cjs` writes `docs/screenshots/h2_shield/`.
 - Settings: `FX_RULES` says what EFFECTS LOW, REDUCED FLASHES and prefers-reduced-motion do to each effect (quiet or off).
 - Checks: `tools/check_readability.py` (section "effects v2"), `tests/fx_v2*.test.ts`, `tests/marker_*.test.ts`, `tests-e2e/fx_audit.cjs` (pixels and
   contrast round the threats, on against off), `tests-e2e/fx_compare.cjs` (off = `main`), `tests-e2e/fx_shots.cjs` (review
