@@ -40,7 +40,7 @@ SPRITES = {
     "knight_idle": (16, 16, 4), "knight_run": (16, 16, 6), "knight_parry": (16, 16, 3),
     "knight_dash": (16, 16, 2), "knight_death": (16, 16, 6),
     # the Wisp (omni: one set, no run; tools/nglib/wisp.py)
-    **hero_set("wisp", 20, 24, {"idle": 8, "pulse": 4, "dash": 3, "death": 8}, views=("side",)),
+    **hero_set("wisp", 16, 18, {"idle": 8, "pulse": 4, "dash": 3, "death": 8}, views=("side",)),
     "hero_shadow": (12, 6, 1),
     # the Mage (a skin only, tools/nglib/mage.py): her poses, the glyph her cast leaves, the motes her blink leaves
     **hero_set("mage", 16, 24, {"idle": 6, "run": 8, "cast": 4, "blink": 3, "death": 8}),

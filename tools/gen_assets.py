@@ -178,7 +178,7 @@ def boss_board(art, game):
     return np.repeat(np.repeat(img, 3, 0), 3, 1)
 
 
-# The icon of the site: the Wisp without the crown, 16 x 16 (the size of the favicon; his sprite of 20 x 24 does not fit).
+# The icon of the site: the Wisp without the crown, 16 x 16 (the size of the favicon; his sprite of 16 x 18 does not fit).
 ICON_WISP = [
     "................",
     "................",

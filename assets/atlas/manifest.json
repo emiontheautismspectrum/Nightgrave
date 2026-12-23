@@ -1653,26 +1653,26 @@
   "wisp_dash": {
    "frames": 3,
    "group": "gameplay",
-   "h": 24,
-   "w": 20
+   "h": 18,
+   "w": 16
   },
   "wisp_death": {
    "frames": 8,
    "group": "gameplay",
-   "h": 24,
-   "w": 20
+   "h": 18,
+   "w": 16
   },
   "wisp_idle": {
    "frames": 8,
    "group": "gameplay",
-   "h": 24,
-   "w": 20
+   "h": 18,
+   "w": 16
   },
   "wisp_pulse": {
    "frames": 4,
    "group": "gameplay",
-   "h": 24,
-   "w": 20
+   "h": 18,
+   "w": 16
   },
   "workbench_0": {
    "frames": 2,
