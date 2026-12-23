@@ -29,6 +29,7 @@ async function measure(control: Control): Promise<Seen> {
     [{ ...base, seed: dailySeed('2026-11-02'), preview: { features: withFeatures(), fx: true } }, 1600],
     [{ ...base, seed: dailySeed('2026-11-02'), idle: true, preview: { features: withFeatures(), fx: true } }, 9999],
     [{ ...base, seed: dailySeed('2026-11-25'), startWave: 3, preview: { features: flagged, firstBoss: 'toller', fx: true } }, 720],
+    [{ ...base, seed: dailySeed('2026-11-25'), startWave: 3, preview: { features: flagged, firstBoss: 'toller', fx: true, relief: true } }, 700],
   ];
   const OF: Partial<Record<SimEvent['type'], FxEffect>> = { parry_hit: 'parry', death: 'death', boss_intro: 'boss', pickup_spawn: 'pickupCue', pickup_take: 'pickupCue', chain_bind: 'cue', ring_cut: 'cue' };
   for (const [r, end] of runs) {
@@ -60,6 +61,10 @@ async function measure(control: Control): Promise<Seen> {
       const edge = L.find((o) => Math.abs(o.depth - 2.4) < 1e-6 && o.type === 'Graphics' && o.cmds.some((c) => c[0] === 'fillRect'));
       if (edge) note('edge', Math.round(100 * Math.max(...edge.cmds.filter((c) => c[0] === 'fillStyle').map((c) => Number(c[2])))));
       if (L.some((o) => o.type === 'Text' && o.x === 52 && o.scale > 1)) note('score', 1);
+      // the boss scene: 10 for every moving piece, 1 for what only fades
+      note('lamps', 10 * of(/^fx_lamp_flare/).length + (L.some((o) => /arena_ground/.test(o.tex) && o.tint !== 0xffffff) ? 1 : 0));
+      note('clearing', 10 * of(/^fx_bird/).length + (of(/^fx_mist/).length > 0 ? 1 : 0));
+      note('signature', of(/^fx_ripple/).length);
       if (st.pickup) note('pickup', of(/^fx_glow_(teal|gold)/).length, of(/^fx_glow_(teal|gold)/)[0]?.frame);
       const s = fx.stats();
       note('motes', s.motes);

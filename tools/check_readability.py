@@ -16,7 +16,10 @@
    arena; the hero over his glow. The alphas and the lamps are read from the TypeScript
    source, so the check always measures what the game draws.
 
-5. LIGHT V2 (gating; src/render/lightV2.ts, dark until LIGHT_V2): the ground sweep once more with the smooth light on the
+5. BOSS SCENE (gating; src/render/bossScene.ts, dark with FX_V2): section 4 again at the worst moments of the scene round a
+   boss: darkest lamps and dusk with the thickest fog and mist, the vines, the Lich's cold mist, the flare of the lamps.
+
+6. LIGHT V2 (gating; src/render/lightV2.ts, dark until LIGHT_V2): the ground sweep once more with the smooth light on the
    floor: the sheen, the beams (at rest and at both ends of their sway) and the lamps; without and with the strongest part of
    the hero's pool (at its parry peak), of a boss's pool and of both under EVERY position; the threats also over their glows of
    section 4. The hero and the boss bodies over their own pools. The numbers are read from
@@ -223,6 +226,125 @@ def effects_v2(floor, props, put, rgb, al, fog_mask, fog_rgb):
         good = min(mins) >= HERO_MIN
         ok &= good
         print(f"  hero {name:11s} over his glow: min {min(mins):.2f} (>= {HERO_MIN}) {'OK' if good else 'FAIL'}")
+    return ok
+
+
+def boss_scene(floor, props, put, rgb, al, fog_mask, fog_rgb):
+    """Section 5: the boss scene (src/render/bossScene.ts) at its worst moments, with every constant from the source:
+    - fight: the dusk at its deepest, the lamps at their lowest, the ground fog at its thickest and all the mist at its
+      peak at once, everywhere (in the game never in the hero's lane), with the Thorn Mother's vines grown;
+    - vines: the same without fog and dusk (the first ticks of a control switched on: the brightest vines);
+    - cold: the Lich's cold mist everywhere, on the dusk (it is never stronger than the dusk), without and with
+      a bank of fog (it never meets the denser rows, the edge mist or itself: tests/boss_scene.test.ts);
+    - flare 1-3: the relief, no dusk, every lamp at the middle, at two thirds and at 80% of its return, with its flare then.
+    - dread .6: that moment of the intro as it is: fog and mist at their peak, the dusk only two thirds down;
+    - relief .3 / .5 / .7: those moments of the relief as they are: each lamp, flare, the dusk, fog and mist at its own level.
+    Ripples, wisps, eyes, birds and flames are never drawn next to a threat, a telegraph or the hero (bossSceneView.ts)."""
+    src = open(os.path.join(ROOT, "src", "render", "bossScene.ts"), encoding="utf-8").read()
+    body = ts(r"export const SCENE = \{(.*?)\n\} as const;", src, "SCENE", re.S)
+    val = lambda k: float(ts(rf"\b{k}: ([\d.]+)", body, f"SCENE.{k}"))  # noqa: E731
+    bank_a = float(ts(r"fog: \{ alpha: ([\d.]+)", open(os.path.join(ROOT, "src", "render", "fxV2.ts"), encoding="utf-8").read(), "FX.fog.alpha"))
+    vines = re.findall(r"\[([01]), (\d+), (\d+), (true|false)\]", ts(r"export const VINES[^=]*= (.*?);", src, "VINES", re.S))
+    if len(vines) != 4:
+        raise SystemExit("check_readability: VINES of bossScene.ts not understood")
+    spr = lambda n, i, w: load_idx(os.path.join(ASSETS, "sprites", f"{n}.png"))[:, i * w:(i + 1) * w]  # noqa: E731
+    col = lambda n: np.array(RGB[IDX[n]], dtype=np.float64)  # noqa: E731
+
+    def stamp(img, s, cx, cy, alpha):
+        h, w = s.shape
+        for yy, xx in np.argwhere(s != -1):
+            y, x = cy - h // 2 + yy, cx - w // 2 + xx
+            if 0 <= y < img.shape[0] and 0 <= x < img.shape[1]:
+                img[y, x] = img[y, x] * (1 - alpha) + np.array(RGB[s[yy, xx]], dtype=np.float64) * alpha
+
+    def scene(dusk=0.0, lamp=1.0, fog=0.0, mist=0.0, cold=0, vine=False, flare=0.0):
+        img = floor * (1 - dusk)
+        for x, y in lamp_places(props):
+            stamp(img, spr("fx_light", 1, 56), x, y, lamp)
+        img = img * (1 - fog) + col("fog") * fog
+        img = img * (1 - mist) + col("mist") * mist
+        for _ in range(cold):
+            img = img * (1 - val("cold")) + col("stone") * val("cold")
+        if vine:
+            for kind, x, y, flip in vines:
+                s = spr("fx_vine_low", 3, 48) if kind == "1" else spr("fx_vine_side", 3, 68)
+                stamp(img, s[:, ::-1] if flip == "true" else s, int(x), int(y), 1.0)
+        for x, y in lamp_places(props):
+            stamp(img, spr("fx_lamp_flare", 0, 56), x, y, flare)
+        return img
+
+    def smooth(v):
+        v = min(1.0, max(0.0, v))
+        return v * v * (3 - 2 * v)
+
+    def relief(k):
+        at = sorted(lamp_places(props))
+        each = 0.9 / len(at)
+        stir, gloom = val("hold") * (1 - smooth(k / 0.9)), 1 - smooth(k / 0.96)
+        turns = [smooth((k - 0.06 - each * i) / each) for i in range(len(at))]
+        img = floor * (1 - val("dusk") * gloom)
+        for (x, y), v in zip(at, turns):
+            stamp(img, spr("fx_light", 1, 56), x, y, val("lampLow") + (1 - val("lampLow")) * v)
+        for name, a in (("fog", bank_a * (1 + (val("fogLift") - 1) * stir)), ("mist", val("mist") * stir)):
+            img = img * (1 - a) + col(name) * a
+        for (x, y), v in zip(at, turns):
+            stamp(img, spr("fx_lamp_flare", 0, 56), x, y, val("flare") * math.sin(math.pi * v))
+        return img
+
+    thick = min(1.0, bank_a * val("fogLift"))
+    cases = {
+        "fight": scene(val("dusk"), val("lampLow"), thick, val("mist"), vine=True),
+        "dread .6": scene(val("dusk") * smooth(0.6 / 0.95), val("lampLow"), thick, val("mist"), vine=True),
+        "dusk": scene(val("dusk"), val("lampLow"), vine=True),
+        "vines": scene(vine=True),
+        "cold": scene(val("dusk"), val("lampLow"), cold=1),
+        "cold in fog": scene(val("dusk"), val("lampLow"), bank_a, cold=1),
+        **{f"flare {i + 1}": scene(lamp=val("lampLow") + (1 - val("lampLow")) * v, flare=val("flare") * math.sin(math.pi * v)) for i, v in enumerate((0.5, 0.67, 0.8))},
+        **{f"relief {k}": relief(k) for k in (0.3, 0.5, 0.7)},
+    }
+    fa = al.get("fog_overlay", 1.0)
+    man = json.load(open(os.path.join(ASSETS, "atlas", "manifest.json")))["sprites"]
+    print("boss scene, worst moments (" + " | ".join(cases) + "), each with the glows:")
+    lums = {}
+    for k, img in cases.items():
+        top = img.copy()
+        put(top, rgb("fog_overlay"), fa)
+        put(top, rgb("vignette"), al.get("vignette", 1.0))
+        put(top, rgb("vignette_outer"), al.get("vignette_outer", 1.0))
+        put(top, rgb("forest_overhang"), OVERHANG_FADE)
+        lums[k] = lum_rgb(top)
+    ok = True
+    for name, hue in PROJECTILES.items():
+        w = man[name]["w"]
+        sheet = load_idx(os.path.join(ASSETS, "sprites", f"{name}.png"))
+        frames = [sheet[:, i * w:(i + 1) * w] for i in range(sheet.shape[1] // w)]
+        gl = GLOWS.get(name)
+        glows = [None] if gl is None else [spr(gl[0], i, 28) for i in ((0, 1) if gl[0] == "fx_glow_blood" else (gl[1],))]
+        mins = [min(sweep(lum, fog_mask, fog_rgb, fa, frames, hue, g).min() for g in glows) for lum in lums.values()]
+        good = min(mins) >= TARGET[hue]
+        ok &= good
+        print(f"  {name:18s} ({hue:6s}) min {' | '.join(f'{v:.2f}' for v in mins)} (>= {TARGET[hue]}) {'OK' if good else 'FAIL'}")
+    x0, y0, x1, y1 = L.ARENA
+    for name in hero_bodies(man):
+        w, h = man[name]["w"], man[name]["h"]
+        f = spr(name, 0, w)
+        inner = (f != -1) & (f != IDX["bg0"])
+        l_body = float(lum_rgb(np.array([RGB[i] for i in f[inner]], dtype=np.float64)).mean())
+        silp = np.zeros((h + 6, w + 6), dtype=bool)
+        silp[3:3 + h, 3:3 + w] = f != -1
+        ring = np.zeros_like(silp)
+        for dy in range(-3, 4):
+            for dx in range(-3, 4):
+                ring |= np.roll(np.roll(silp, dy, 0), dx, 1)
+        ring &= ~silp
+        mins = []
+        for img in cases.values():
+            lum = lum_rgb(img)
+            rl = [ring_lum(lum, ring, np.arange(y0 - 3, y1 - h - 3), np.arange(x0 - 3, x1 - w - 3), spr("fx_glow_hero", i, 36), h // 2 - 2) for i in (0, 1)]
+            mins.append(min(float(((l_body + 0.05) / (r + 0.05)).min()) for r in rl))
+        good = min(mins) >= HERO_MIN
+        ok &= good
+        print(f"  hero {name:13s} min {' | '.join(f'{v:.2f}' for v in mins)} (>= {HERO_MIN}) {'OK' if good else 'FAIL'}")
     return ok
 
 
@@ -475,6 +597,7 @@ def main():
         print(f"  boss {name:18s} body vs ground: min {br.min():.2f} median {np.median(br):.2f} (>= {BOSS_MIN}) "
               f"{'OK' if ok else 'FAIL'}")
     failed |= not effects_v2(floor, props, put, rgb, al, fog_mask, fog_rgb)
+    failed |= not boss_scene(floor, props, put, rgb, al, fog_mask, fog_rgb)
     failed |= not light_v2(floor, props, put, rgb, al, fog_mask, fog_rgb)
     g = load_idx(os.path.join(bgd, "arena_ground.png"))
     cx0, cy0, cx1, cy1 = L.CALM_ZONE

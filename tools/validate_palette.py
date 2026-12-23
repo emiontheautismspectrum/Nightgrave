@@ -92,7 +92,16 @@ FX_COLORS = {
     "fx_glow_teal": {"teal"}, "fx_glow_gold": {"gold", "amber"}, "fx_glow_hero": {"earth", "dry"},
     "fx_light": {"earth", "dry"}, "fx_fog": {"fog"}, "fx_crack": {"bg0", "stone_dark"}, "fx_dust": {"stone", "moon"},
     "fx_ghost_knight": {"moon", "bone"}, "fx_root_tip": {"bg0", "earth", "dry"},
+    # the boss scene: neutral cool tones, the forest's own greens and browns, amber / gold only in a lamp's flame
+    "fx_vine_side": {"bg0", "loam", "earth", "dry", "fern"}, "fx_vine_low": {"bg0", "loam", "earth", "dry", "fern"},
+    "fx_eyes": {"stone", "moon", "bone"}, "fx_wisp": {"stone", "moon", "bone"}, "fx_ripple": {"stone", "moon"}, "fx_mist": {"mist", "stone"},
+    "fx_bird": {"bg0", "bg1", "stone_dark", "stone"}, "fx_bird_small": {"stone", "moon"}, "fx_lamp_flare": {"dry"},
+    "fx_lamp_flame": {"amber", "gold"},
 }
+
+
+# The three that lie flat on the ground may use its own (ground-only) greens and blues: they are floor, never an actor.
+FX_ON_GROUND = {"fx_vine_side", "fx_vine_low", "fx_mist"}
 
 
 def err(msg):
@@ -186,7 +195,7 @@ def main():
         if n.startswith(BOSS_ACCENT_PREFIXES):
             if gshare > GROUND_ONLY_PROP_MAX:
                 err(f"sprites/{n}.png has {gshare * 100:.1f}% ground-only colors (max {GROUND_ONLY_PROP_MAX * 100:.0f}% on a boss)")
-        elif gshare > 0:
+        elif gshare > 0 and n not in FX_ON_GROUND:
             err(f"sprites/{n}.png (gameplay) uses ground-only colors")
     # heroes (see HERO_NEVER above)
     if set(HERO_WARM_MAX) != set(spec.HERO_SKINS):

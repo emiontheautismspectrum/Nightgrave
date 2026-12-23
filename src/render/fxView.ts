@@ -17,9 +17,10 @@ import { ARENA_PROPS, ATLAS, frame, type SpriteName } from './assets';
 import { bossLook, useNewBossArt } from './bossArt';
 import { FEET_Y, type HeroView } from './heroViews';
 import {
-  FX, FX_COL, FX_DEPTH, FxDice, fogLane, fxModes, glowFrame, KeepOut, nearMiss, Particles, P_FADE, P_FALL, P_MOTE, P_TOP, PICKUP_DEPTH, pulseShape,
+  FX, FX_COL, FX_DEPTH, FxDice, fogLane, fxModes, glowFrame, KeepOut, nearMiss, Particles, P_FADE, P_FALL, P_AIR, P_MOTE, P_TOP, PICKUP_DEPTH, pulseShape,
   spriteHalf, stampThreats, type FxControls, type FxModes,
 } from './fxV2';
+import { BossSceneView, type SceneHost } from './bossSceneView';
 import type { ViewRect } from './camera';
 import type { EdgeMarker } from './edgeMarkers';
 import { clusterMarkers, drawMarkers, MARKER_RULES, MarkerMemory, type MarkerPen } from './markerView';
@@ -41,6 +42,11 @@ export interface FxHost {
   heroParts: readonly Deep[];
   /** The HUD score (pulsed when a popup had no free place) and its tweens. */
   score: Label;
+  /** The far tree lines and the props: the boss scene moves the ones and hides the crows among the others. */
+  forest: SceneHost['forest'];
+  /** The still pictures of the floor and the forest: the dusk of a boss fight tints them. */
+  floor: SceneHost['floor'];
+  props: SceneHost['props'];
 }
 type Deep = { depth: number; setDepth(d: number): unknown };
 type Label = Phaser.GameObjects.GameObject & { x: number; y: number; width: number; height: number; setVisible(v: boolean): unknown; setScale(k: number): unknown };
@@ -60,6 +66,10 @@ export class FxView {
   private readonly banks: { img: Img; x: number; y: number; v: number }[] = [];
   private readonly lights: Img[] = [];
   private readonly details: Img[] = [];
+  /** The arena reacts to a boss (src/render/bossScene.ts). */
+  private readonly boss: BossSceneView;
+  /** Ticks of the layer's clock since the death that the boss scene has not made yet. */
+  private owed = 0;
   /** Live popups: hidden as soon as a threat or the hero comes near them. */
   private readonly labels: (Label | null)[] = Array.from({ length: 6 }, () => null);
   private modes: FxModes = fxModes({ low: false, flashes: false, motion: false });
@@ -112,6 +122,21 @@ export class FxView {
     for (const p of ARENA_PROPS.props)
       if (LAMPS[p.sprite]) this.lights.push(img('fx_light', FX_DEPTH.light, Math.round(p.x + p.w / 2), p.baseY + LAMPS[p.sprite]!));
     for (const [name, f, x, y, flip] of DETAILS) this.details.push(img(name, FX_DEPTH.detail, x, y).setFrame(frame(name, f)).setFlipX(flip));
+    this.boss = new BossSceneView(scene, { forest: host.forest, floor: host.floor, props: host.props, free: (x0, y0, x1, y1, hero) => !this.keep.touches(x0, y0, x1, y1) && !(hero && this.heroIn(hero, x0, y0, x1, y1)), dot: (x, y, col, size) => {
+      this.g.fillStyle(col, 1);
+      this.px(this.g, x, y, size);
+    } }, this.lights);
+  }
+
+  /** Does the box touch the hero's sprite? */
+  private heroIn(h: { x: number; y: number }, x0: number, y0: number, x1: number, y1: number): boolean {
+    const [w, t] = this.host.hero().size;
+    return x1 > h.x - w / 2 - 2 && x0 < h.x + w / 2 + 2 && y1 > h.y + FEET_Y - t - 2 && y0 < h.y + FEET_Y + 2;
+  }
+
+  /** How bright lamp `i` is now (1 = as always); the light layer asks too. */
+  lampLevel(i: number): number {
+    return this.boss.lamp(i, this.modes);
   }
 
   /** Everything that is under way stops at once. */
@@ -129,6 +154,8 @@ export class FxView {
     this.modes = fxModes(this.host.controls());
     this.dice.seed(seed);
     this.quiet();
+    this.boss.reset();
+    this.owed = 0;
     this.marks = new MarkerMemory();
     this.now = 0;
     this.rest = 0;
@@ -148,6 +175,7 @@ export class FxView {
   onEvent(e: SimEvent, st: SimState): void {
     const m = this.modes;
     const h = st.hero;
+    this.boss.onEvent(e, st);
     switch (e.type) {
       case 'parry_hit':
         if (m.parry !== 'off') this.parry(h.x, h.y - 2, e.x, e.y, e.perfect, m.parry === 'full');
@@ -501,6 +529,13 @@ export class FxView {
       }
     }
     if (m.motes !== 'off' && this.now % (m.motes === 'full' ? 9 : 18) === 0) this.mote();
+    this.boss.step(st, p, m);
+    // a few more pale specks while the clearing stirs
+    if (m.clearing === 'full' && m.motes === 'full' && this.boss.scene.stir > 0.7 && this.now % 14 === 0) {
+      const { x0, y0, x1, y1 } = this.host.view();
+      const d = this.dice;
+      this.parts.add(d.span(x0, x1), d.span(y0, y1), d.span(-0.3, 0.3), d.span(-0.22, -0.05), d.span(80, 130), FX_COL.moon, 1, P_AIR | P_FADE);
+    }
     if (m.edge !== 'off') {
       const a = st.boss?.attack;
       if (a && st.tick >= a.windStart && a.windStart !== this.windSeen) {
@@ -517,6 +552,7 @@ export class FxView {
     while (this.rest >= 1) {
       this.rest--;
       this.now++;
+      this.owed++;
       this.parts.step();
     }
   }
@@ -526,8 +562,9 @@ export class FxView {
     const d = this.dice;
     const { x0, y0, x1, y1 } = this.host.view();
     if (d.next() < 0.4) {
-      const l = this.lights[Math.floor(d.next() * this.lights.length)];
-      if (l) this.parts.add(l.x + d.span(-9, 9), l.y + d.span(-8, 0), d.span(-0.06, 0.06), d.span(-0.26, -0.12), d.span(110, 220), d.next() < 0.3 ? FX_COL.amber : FX_COL.dry, 1, P_MOTE | P_FADE);
+      const i = Math.floor(d.next() * this.lights.length);
+      const l = this.lights[i];
+      if (l && this.lampLevel(i) > 0.8) this.parts.add(l.x + d.span(-9, 9), l.y + d.span(-8, 0), d.span(-0.06, 0.06), d.span(-0.26, -0.12), d.span(110, 220), d.next() < 0.3 ? FX_COL.amber : FX_COL.dry, 1, P_MOTE | P_FADE);
     } else this.parts.add(d.span(x0, x1), d.span(y0, y1), d.span(-0.1, 0.16), d.span(-0.1, 0.03), d.span(150, 280), d.next() < 0.5 ? FX_COL.moon : FX_COL.dry, 1, P_MOTE | P_FADE);
   }
 
@@ -547,6 +584,7 @@ export class FxView {
     const m = fxModes(this.host.controls());
     if (m !== this.modes) this.quiet(); // a control was switched in the middle of a run (or the automatic drop fired)
     this.modes = m;
+    for (; this.owed > 0; this.owed--) if (!st.alive) this.boss.step(st, p, m);
     this.stamp(st, p);
     this.g.clear();
     this.top.clear();
@@ -560,6 +598,7 @@ export class FxView {
     this.drawRings(st);
     this.drawParticles(st);
     this.maskHero = null;
+    this.boss.draw(st, p, m, this.now);
   }
 
   private stamp(st: SimState, p: SimParams): void {
@@ -603,18 +642,18 @@ export class FxView {
   private drawGround(st: SimState, m: FxModes): void {
     for (const d of this.details) d.setVisible(m.ground !== 'off');
     for (let i = 0; i < this.lights.length; i++) {
-      const l = this.lights[i]!.setVisible(m.light !== 'off');
+      const l = this.lights[i]!.setVisible(m.light !== 'off').setAlpha(this.lampLevel(i));
       // a gentle flicker: each lamp is a little smaller now and then (never all at once)
       l.setFrame(LIGHT[m.light === 'full' && ((((this.now >> 3) + i * 5) * 7) >> 2) % 5 === 0 ? 0 : 1]!);
     }
     const drift = m.fog === 'full' ? this.now : 0;
     for (const b of this.banks) {
-      const a = m.fog === 'off' ? 0 : FX.fog.alpha * fogLane(b.y, st.hero.y);
+      const a = m.fog === 'off' ? 0 : FX.fog.alpha * fogLane(b.y, st.hero.y) * this.boss.fogLift(b.y, m);
       b.img.setVisible(a > 0);
       if (a <= 0) continue;
       const span = 500; // the arena and a bank's width: it wraps outside
       const x = (((b.x + drift * b.v) % span) + span) % span;
-      b.img.setAlpha(a).setPosition(Math.round(x) - 10, b.y);
+      b.img.setAlpha(a).setPosition(Math.round(x + this.boss.push(x, m)) - 10, b.y);
     }
   }
 
@@ -637,7 +676,7 @@ export class FxView {
 
   private glowNear(x: number, y: number, n: number): boolean {
     for (let i = 0; i < n; i++) if (Math.abs(this.glows[i]!.x - x) < FX.glowGap && Math.abs(this.glows[i]!.y - y) < FX.glowGap) return true;
-    for (const l of this.lights) if (l.visible && Math.abs(l.x - x) < 32 && Math.abs(l.y - y) < 17) return true; // a lamp's pool lights the ground already
+    for (const l of this.lights) if (l.visible && l.alpha > 0.5 && Math.abs(l.x - x) < 32 && Math.abs(l.y - y) < 17) return true; // a lamp's pool lights the ground already
     return false;
   }
 
@@ -751,8 +790,9 @@ export class FxView {
   }
 
   /** Numbers for the tests and the performance script. */
-  stats(): { parts: number; motes: number; rings: number; glows: number; modes: FxModes } {
-    return { parts: this.parts.count, motes: this.parts.motes, rings: this.rings.filter((r) => r.at >= 0 && this.now - r.at < r.ticks).length, glows: this.glows.filter((o) => o.visible).length, modes: this.modes };
+  stats(): { parts: number; motes: number; rings: number; glows: number; scene: { phase: string; k: number; gloom: number }; modes: FxModes } {
+    const { phase, k, gloom } = this.boss.scene;
+    return { scene: { phase, k, gloom }, parts: this.parts.count, motes: this.parts.motes, rings: this.rings.filter((r) => r.at >= 0 && this.now - r.at < r.ticks).length, glows: this.glows.filter((o) => o.visible).length, modes: this.modes };
   }
 }
 

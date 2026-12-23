@@ -15,7 +15,7 @@ export interface LookRun {
   seed: number;
   hero: HeroId;
   startWave?: number;
-  preview?: { features: Features; firstBoss?: BossKind; forceAttack?: ForceAttack; fx?: boolean; light?: boolean; skin?: SkinId; hitbox?: boolean };
+  preview?: { features: Features; firstBoss?: BossKind; forceAttack?: ForceAttack; fx?: boolean; light?: boolean; relief?: boolean; skin?: SkinId; hitbox?: boolean };
   settings?: Record<string, unknown>;
   bot?: number;
   /** The hero stands still. */

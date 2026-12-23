@@ -594,6 +594,18 @@
    "h": 16,
    "w": 16
   },
+  "fx_bird": {
+   "frames": 3,
+   "group": "gameplay",
+   "h": 7,
+   "w": 11
+  },
+  "fx_bird_small": {
+   "frames": 3,
+   "group": "gameplay",
+   "h": 3,
+   "w": 5
+  },
   "fx_crack": {
    "frames": 4,
    "group": "gameplay",
@@ -605,6 +617,12 @@
    "group": "gameplay",
    "h": 6,
    "w": 10
+  },
+  "fx_eyes": {
+   "frames": 3,
+   "group": "gameplay",
+   "h": 4,
+   "w": 11
   },
   "fx_fog": {
    "frames": 2,
@@ -654,17 +672,59 @@
    "h": 26,
    "w": 36
   },
+  "fx_lamp_flame": {
+   "frames": 2,
+   "group": "gameplay",
+   "h": 3,
+   "w": 3
+  },
+  "fx_lamp_flare": {
+   "frames": 1,
+   "group": "gameplay",
+   "h": 26,
+   "w": 56
+  },
   "fx_light": {
    "frames": 2,
    "group": "gameplay",
    "h": 26,
    "w": 56
   },
+  "fx_mist": {
+   "frames": 3,
+   "group": "gameplay",
+   "h": 18,
+   "w": 100
+  },
+  "fx_ripple": {
+   "frames": 3,
+   "group": "gameplay",
+   "h": 7,
+   "w": 46
+  },
   "fx_root_tip": {
    "frames": 4,
    "group": "gameplay",
    "h": 14,
    "w": 10
+  },
+  "fx_vine_low": {
+   "frames": 4,
+   "group": "gameplay",
+   "h": 40,
+   "w": 48
+  },
+  "fx_vine_side": {
+   "frames": 4,
+   "group": "gameplay",
+   "h": 38,
+   "w": 68
+  },
+  "fx_wisp": {
+   "frames": 3,
+   "group": "gameplay",
+   "h": 15,
+   "w": 7
   },
   "gallows_cage": {
    "frames": 4,
