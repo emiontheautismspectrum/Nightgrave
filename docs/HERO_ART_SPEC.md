@@ -48,6 +48,19 @@ not easier to hit, so the art must not promise a bigger body than it needs.
   the dash chevron move up with the height (`pipsY` = 3 - h, `labelY` = -2 - h, `chevronY` = 6 - h/2). The parry zone, the
   Knight's arc (radius 23), the pulse ring and the dash effects stay round the sim position.
 
+## Legs in a run
+
+A hero who shows legs must show how they move, at 1x, in every view (`STRIDE`, `_run_leg` in `tools/nglib/knight.py`;
+`tests/hero_art_knight.test.ts` holds the Knight to it; the Monk's robe hides his on purpose):
+
+- **Both legs, always.** Cloak, tabard and shield end at least 2 px above the soles while he runs (the run may have its own shorter
+  cloth), and a dark gap divides the feet.
+- **Two values.** One leg is lit (bone), the other one palette step darker (moon). In the side view the near leg is the lit one; from
+  the front and from behind it is the leg that stands on the ground, so the light jumps from foot to foot with every step.
+- **Four beats**: contact, passing, contact on the other leg, passing; the body is 1 px higher in the passing frames. Side: at least
+  3 px between the feet at the contact. Front and back: the passing foot is 2 px off the ground.
+- **A light boot.** The feet stand on the black contact shadow: a dark sole disappears in it.
+
 ## Facing and light
 
 - The side view faces RIGHT; the game mirrors it when the hero goes left. Front and back are never mirrored.
@@ -89,8 +102,8 @@ contrast of at least 4.0 against the floor everywhere in the arena, also over hi
 
 `assets/atlas/nightgrave.png` is 512 x 2048 since stage H0 (it was 512 x 1024). Three sets of 71 frames (Knight 24x24, Mage
 16x24, Monk 20x20) are 96,560 px, 105,861 with the 1 px gaps; at 1024 only 68,324 px were unused, 38,192 with the gaps. With
-all three added the packer was expected to use 1206 rows of the 2048 (1008 with stage H0, 1073 with the Mage, 1136 with the Monk, 1211 with the new Knight). The build stops if the atlas would grow again: more texture memory is a decision, not
-an accident.
+all three added the packer uses 1211 rows of the 2048 (1008 with stage H0, 1073 with the Mage, 1136 with the Monk). The build stops
+if the atlas would grow again: more texture memory is a decision, not an accident.
 
 ## In the hero menu
 

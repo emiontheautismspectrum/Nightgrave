@@ -165,6 +165,82 @@ describe('the frames of the Knight', () => {
   });
 });
 
+/**
+ * The legs of the run. The author could not tell how they move in the first version: the shield, the cloak and the tabard
+ * covered one of them, both had the same tone and from the front they stood still for two frames of four.
+ */
+describe('the legs of the run', () => {
+  const [STONE_DARK, FOG] = ['262e3d', '1c2330'];
+  const FRONT_LIKE = ['_dn', '_up'] as const;
+  /** The feet: the plates of the last rows without the blade (left of column 5 from the front, right of the feet elsewhere). */
+  const plates = (v: string, f: string[][]): { x: number; y: number; c: string }[] => {
+    const [x0, x1] = v === '_dn' ? [5, 16] : v === '_up' ? [5, 17] : [1, 19];
+    return [20, 21, 22].flatMap((y) => f[y]!.flatMap((c, x) => (PLATE.has(c) && x >= x0 && x <= x1 ? [{ x, y, c }] : [])));
+  };
+  interface Foot { x0: number; x1: number; sole: number; bone: number; moon: number }
+  /** The groups of columns that hold a plate in the last 4 rows, from left to right: there is a dark gap between two groups. */
+  const feet = (v: string, i: number): Foot[] => {
+    const px = plates(v, pixels(`knight_run${v}_${i}`));
+    const cols = [...new Set(px.map((p) => p.x))].sort((a, b) => a - b);
+    const groups: number[][] = [];
+    for (const x of cols) if (groups.length && groups.at(-1)!.at(-1) === x - 1) groups.at(-1)!.push(x); else groups.push([x]);
+    return groups.map((g) => {
+      const own = px.filter((p) => g.includes(p.x));
+      return { x0: g[0]!, x1: g.at(-1)!, sole: Math.max(...own.map((p) => p.y)), bone: own.filter((p) => p.c === BONE).length, moon: own.filter((p) => p.c === MOON).length };
+    });
+  };
+  const legs = (v: string, i: number): string[][] => pixels(`knight_run${v}_${i}`).slice(16);
+  const diff = (a: string[][], b: string[][]): number => a.flatMap((r, y) => r.filter((c, x) => c !== b[y]![x])).length;
+
+  it('two legs in every frame: two feet with a dark gap between them, one lit (bone), one a step darker (moon, no bone)', () => {
+    for (const v of VIEWS)
+      for (let i = 0; i < 8; i++) {
+        const two = feet(v, i);
+        expect(two.length, `${v} ${i}: ${JSON.stringify(two)}`).toBe(2);
+        const [lit, dark] = two[0]!.bone > two[1]!.bone ? [two[0]!, two[1]!] : [two[1]!, two[0]!];
+        expect(lit.bone, `${v} ${i} lit`).toBeGreaterThanOrEqual(3);
+        expect([dark.bone, dark.moon >= 3], `${v} ${i} dark`).toEqual([0, true]);
+      }
+  });
+
+  it('they move in every frame: at least 15 pixels of the last 8 rows change (it was 0 from the front, 11 from behind)', () => {
+    for (const v of VIEWS) for (let i = 0; i < 8; i++) expect(diff(legs(v, i), legs(v, (i + 1) % 8)), `${v} ${i}`).toBeGreaterThanOrEqual(15);
+  });
+
+  it('contact (frames 0 and 4): the feet have changed places, and neither frame is the mirror of the other', () => {
+    for (const v of VIEWS) {
+      const [a, b] = [feet(v, 0), feet(v, 4)];
+      // side: the lit near foot strikes in front, then it pushes off behind him; front and back: the left foot, then the right one
+      expect([a[1]!.bone > 0, b[1]!.bone > 0], v).toEqual(v === '' ? [true, false] : [false, true]);
+      expect(diff(legs(v, 0), legs(v, 4)), v).toBeGreaterThanOrEqual(30);
+      expect(diff(legs(v, 0).map((r) => [...r].reverse()), legs(v, 4)), `${v} mirrored`).toBeGreaterThanOrEqual(30);
+    }
+    for (const i of [0, 4]) {
+      const [back, ahead] = feet('', i);
+      expect(ahead!.x0 - back!.x1 - 1, `stride ${i}`).toBeGreaterThanOrEqual(3);
+      expect([back!.sole, ahead!.sole], `both on the ground ${i}`).toEqual([22, 22]);
+    }
+  });
+
+  it('passing (frames 2 and 6): one foot is 2 px off the ground, the other the next time', () => {
+    for (const v of VIEWS) {
+      const [a, b] = [feet(v, 2), feet(v, 6)];
+      expect(a.map((f) => f.sole).sort(), v).toEqual([20, 22]);
+      expect(b.map((f) => f.sole).sort(), v).toEqual([20, 22]);
+      const up = (f: Foot[]): boolean => f.find((g) => g.sole === 20)!.bone > 0;
+      // side: the far (dark) foot swings past, then the near one; front and back: the right one (dark), then the left one
+      if (v === '') expect([up(a), up(b)]).toEqual([false, true]);
+      else expect([a[1]!.sole, b[0]!.sole], v).toEqual([20, 20]);
+    }
+    for (const v of FRONT_LIKE) for (let i = 0; i < 8; i++) expect(feet(v, i).filter((f) => f.sole < 22).length, `${v} ${i}`).toBe(1);
+  });
+
+  it('no cloth on the feet: cloak and tabard end at least 2 px above the soles', () => {
+    for (const v of VIEWS)
+      for (let i = 0; i < 8; i++) expect(pixels(`knight_run${v}_${i}`).slice(21).flat().filter((c) => c === STONE_DARK || c === FOG), `${v} ${i}`).toEqual([]);
+  });
+});
+
 describe('the wiring', () => {
   it('he is drawn in his own views, with his own shadow and trail; he is still the same hero with the same hurtbox', () => {
     expect(HERO_VIEWS.knight).toMatchObject({ available: true, size: [24, 24], facings: 'dir3', shadow: 'hero_shadow_knight', dashTrail: 'knight_cloak_trail' });

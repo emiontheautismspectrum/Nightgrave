@@ -201,17 +201,89 @@ CLOAK = {
                      "SDFD.DSDDFDF",
                      ".D.D..D.D.D."]),
 }
-CLOAK_RUN = (1, 9, ["......SDDDD",
+# The run has its own legs, cloak and tabard: every hem ends at least 2 px above the feet, so that both legs show.
+CLOAK_HEM = {
+    "side": (1, 9, ["......SDDDD",
                     "....SSDDDDD",
                     "...SDDDDFDD",
                     "..SDDDFFDDD",
                     ".SDDDFDDDDD",
-                    ".SDDFDDDDD.",
-                    "SDDFDDDDD..",
-                    "SDFDDDDD...",
-                    ".DDFDDD....",
-                    "D.DDFD.....",
-                    "...DD......"])
+                    "SDDDFDDDDDD",
+                    "SDDFFDDDDDD",
+                    "SDFDDDDDD..",
+                    "D.DFDDD....",
+                    "...DD......"]),
+    "front": (4, 11, ["..SDDDDDDDDDDF..",
+                      ".SDDDDDDDDDDDDF.",
+                      ".SDDDDDDDDDDDDF.",
+                      "SDDDDDDDDDDDDDDF",
+                      "SDFD.DDDDDD.DFDF",
+                      ".D..........D.D."]),
+    "back": (6, 11, [".SSDDDDDDFF.",
+                     ".SDDSFFDDDF.",
+                     ".SDFDDDDFDF.",
+                     "SDDFDDSDFDDF",
+                     "SDFDDDSDDFDF",
+                     ".D.DD..DD.D."]),
+}
+TABARD_RUN = (11, 15, ["DD", "GA"])
+# One leg at the 8 phases of a cycle: 0 the heel strikes, 1 the weight comes on, 2 and 3 he passes over it, 4 it pushes off
+# behind him, 5 it leaves the ground, 6 it passes the other one, 7 the knee is up in front. The other leg is 4 phases on.
+# The boot is light on top (its rim) and stands out from the shin by a narrow, half dark ankle: under it lies the black contact shadow.
+# Drawn in the tones of the near leg; `_far` takes them one palette step down.
+STRIDE = ((10, 16, ["BBBM.....",
+                    ".BBBM....",
+                    "..BBBM...",
+                    "...BBM...",
+                    "....BS...",
+                    "....BBBB.",
+                    "....BBBBM"]),
+          (10, 16, ["BBBM...",
+                    ".BBBM..",
+                    ".BBBM..",
+                    "..BBM..",
+                    "..BS...",
+                    "..BBBB.",
+                    "..BBBBM"]),
+          (10, 16, ["BBBM.",
+                    "BBBM.",
+                    "BBBM.",
+                    "BBM..",
+                    "BS...",
+                    "BBBB.",
+                    "BBBBM"]),
+          (7, 16, ["...BBBM",
+                   "..BBBM.",
+                   ".BBBM..",
+                   ".BBM...",
+                   ".BS....",
+                   "BBBB...",
+                   "BBBBM.."]),
+          (4, 16, [".....BBBM",
+                   "....BBBM.",
+                   "...BBBM..",
+                   "..BBM....",
+                   ".BS......",
+                   "BBBB.....",
+                   ".BBBM...."]),
+          (3, 16, ["......BBBM",
+                   "....BBBBM.",
+                   "..BBBBM...",
+                   ".BS.......",
+                   "BBB.......",
+                   "BBM......."]),
+          (4, 16, ["......BBBM",
+                   "....BBBBM.",
+                   "..SBBBM...",
+                   "BBBB......",
+                   "BBBM......"]),
+          (10, 16, [".BBBBM...",
+                    "...BBBM..",
+                    "....BS...",
+                    "....BBBB.",
+                    "....BBBBM"]))
+SHIN = ["BBBM", "BBBM", "BBBM", "BBBM", ".BS."]
+LIFT = (1, 2, 2, 1)  # px, of the foot in the air seen from the front or from behind: it stays in the last 4 rows
 TONES = {"near": ("bone", "bone", "moon"), "far": ("moon", "stone", "stone_dark"), "right": ("bone", "bone", "stone")}
 
 
@@ -287,6 +359,25 @@ def _leg_front(x, lift, tones, toe, top=15):
     return a
 
 
+def _far(a):
+    """The far leg: every tone one step darker."""
+    return C.recolor(a, {"bone": "moon", "moon": "stone", "stone": "stone_dark"})
+
+
+def _run_leg(view, side, p):
+    """One leg of the run at phase p (of 8). side: 0 the near leg or the one on the left, 1 the far leg or the one on the right."""
+    if view == "side":
+        x, y, rows = STRIDE[p]
+        a = _part((x + side, y, rows))
+        return _far(a) if side else a
+    # from the front and from behind: the foot on the ground is lit, the other one is pulled up and in the shade
+    x, lift = (7, 12)[side], 0 if p < 4 else LIFT[p - 4]
+    a = _part((x, SOLE - 1 - lift - len(SHIN), SHIN))
+    C.paste(a, _part((x, SOLE - 1 - lift, ["BBBB"])), 0, 0)
+    C.paste(a, _part((x - 1 + side, SOLE - lift, ["BBBBM"])), 0, 0)
+    return a if p < 4 else _far(a)
+
+
 def _glint(a, view, k, dx=0, dy=0):
     """The light in the visor slit: the glint is at its k-th pixel (outside the slit: none)."""
     if view in VISOR:
@@ -299,15 +390,20 @@ def _glint(a, view, k, dx=0, dy=0):
 # ---------------------------------------------------------------- one frame of each view, without the last outline
 
 def _side(by=0, lean=0, head=(0, 0), near=(0, 0), legs=((8, 7, 0), (11, 13, 0)), plume=None, cloak=None, glint=-1,
-          arm=(0, 0), sword=(0, 0), edge=(0, 0), shield=None):
+          arm=(0, 0), sword=(0, 0), edge=(0, 0), shield=None, stride=None):
     """by, lean: the upper body sinks, leans forward; head, near, arm, sword, edge: extra moves of the helm, the pauldron, the
-    sword arm, the sword and the far shield (None: he has lost it); legs: (hip, foot, lift) near and far; shield: (x, y) = it is raised in front."""
+    sword arm, the sword and the far shield (None: he has lost it); legs: (hip, foot, lift) near and far; shield: (x, y) = it is raised in front;
+    stride: the phase of the near leg (0 to 7), the legs of the run instead of `legs`."""
     a = C.new(W, H)
     _stamp(a, _cloak("side", dx=lean, dy=by, **(cloak or {})))
     if shield is None and edge is not None:
         _stamp(a, _part(SHIELD_EDGE, lean + edge[0], by + edge[1]))
-    _stamp(a, _leg_side(*legs[1], TONES["far"], top=15 + by))
-    _stamp(a, _leg_side(*legs[0], TONES["near"], top=15 + by))
+    if stride is None:
+        _stamp(a, _leg_side(*legs[1], TONES["far"], top=15 + by))
+        _stamp(a, _leg_side(*legs[0], TONES["near"], top=15 + by))
+    else:
+        for side in (1, 0):
+            _stamp(a, _run_leg("side", side, (stride + 4 * side) % 8))
     _stamp(a, _part(TORSO["side"], lean, by))
     hx, hy = lean + head[0], by + head[1]
     _stamp(a, _plume("side", dx=hx, dy=hy, **(plume or {})))
@@ -322,14 +418,20 @@ def _side(by=0, lean=0, head=(0, 0), near=(0, 0), legs=((8, 7, 0), (11, 13, 0)),
     return a
 
 
+def _legs(view, legs, stride, by, a):
+    """Both legs seen from the front or from behind; stride: like in `_side`, the phase of the leg on the left."""
+    for side in (0, 1):
+        _stamp(a, _leg_front(*legs[side], TONES["right"], 1 - side, top=15 + by) if stride is None
+               else _run_leg(view, side, (stride + 4 * side) % 8))
+
+
 def _front(by=0, head=(0, 0), left=(0, 0), right=(0, 0), legs=((7, 0), (13, 0)), plume=None, cloak=None, glint=-1,
-           arm=(0, 0), sword=(0, 0), shield=(14, 11), tabard=0):
+           arm=(0, 0), sword=(0, 0), shield=(14, 11), stride=None):
     a = C.new(W, H)
     _stamp(a, _cloak("front", dy=by, **(cloak or {})))
-    _stamp(a, _leg_front(*legs[0], TONES["right"], 1, top=15 + by))
-    _stamp(a, _leg_front(*legs[1], TONES["right"], 0, top=15 + by))
+    _legs("front", legs, stride, by, a)
     _stamp(a, _part(TORSO["front"], 0, by))
-    _stamp(a, _part(TABARD, tabard, by))
+    _stamp(a, _part(TABARD if stride is None else TABARD_RUN, 0, by))
     hx, hy = head[0], by + head[1]
     _stamp(a, _plume("front", dx=hx, dy=hy, **(plume or {})))
     ax, ay = arm[0], by + arm[1]
@@ -343,11 +445,10 @@ def _front(by=0, head=(0, 0), left=(0, 0), right=(0, 0), legs=((7, 0), (13, 0)),
 
 
 def _back(by=0, head=(0, 0), left=(0, 0), right=(0, 0), legs=((7, 0), (13, 0)), plume=None, cloak=None, arm=(0, 0),
-          sword=(0, 0), shield=(1, 10), glint=-1):  # glint: for the other views only
+          sword=(0, 0), shield=(1, 10), stride=None, glint=-1):  # glint: for the other views only
     a = C.new(W, H)
     _stamp(a, _part((shield[0], shield[1] + by, SHIELD_IN)))
-    _stamp(a, _leg_front(*legs[0], TONES["right"], 1, top=15 + by))
-    _stamp(a, _leg_front(*legs[1], TONES["right"], 0, top=15 + by))
+    _legs("back", legs, stride, by, a)
     ax, ay = arm[0], by + arm[1]
     _stamp(a, _cloak("back", dy=by, **(cloak or {})))
     _stamp(a, _part(SWORD["r"], ax + sword[0], ay + sword[1]))
@@ -392,37 +493,27 @@ def idle(view):
     return frames
 
 
-def _step(p):
-    """Where a foot is at phase p of a step: (px ahead of the hip, px above the ground). It stays down for 5 / 8 of it."""
-    if p < 0.625:
-        return 4 - 8 * p / 0.625, 0
-    q = (p - 0.625) / 0.375
-    return -4 + 8 * q, 2.6 * math.sin(math.pi * min(1.0, q * 1.1))
-
-
 def run(view):
-    """A plodding step: he drops onto each foot, the helm nods a frame later, the plates rock, plume and cloak trail."""
+    """A plodding step: he drops onto each foot, the helm nods a frame later, the plates rock, plume and cloak trail. Four beats in
+    8 frames: contact (0), passing (2), contact on the other leg (4), passing (6); the body is 1 px higher while he passes."""
     frames = []
     for i in range(8):
         ph = i / 8 * 2 * math.pi
         by = (1, 1, 0, 0)[i % 4]
         nod = (0, 0, 1, 0)[i % 4]
-        steps = [_step((i / 8 + o) % 1) for o in (0, 0.5)]
+        cloak = {"table": CLOAK_HEM[view]}
         if view == "side":
-            legs = tuple((h, int(round(8 + f)), int(round(u))) for h, (f, u) in zip((9, 10), steps))
             swing = int(round(math.sin(ph + 0.8)))
-            a = _side(by=by, lean=1, head=(0, nod), near=(0, (0, 0, 1, 0)[i % 4]), legs=legs, arm=(-max(0, swing), min(0, swing)),
+            a = _side(by=by, lean=1, head=(0, nod), near=(0, (0, 0, 1, 0)[i % 4]), stride=i, arm=(-max(0, swing), min(0, swing) - by),
                       edge=(max(0, swing), min(0, swing)),  # (never drawn back behind his chest: it is all that shows of the shield)
-                      plume={"table": PLUME_RUN, "phase": 2 * ph, "amp": 1.3}, cloak={"table": CLOAK_RUN, "phase": 2 * ph, "amp": 1.0, "fly": 1.6})
+                      plume={"table": PLUME_RUN, "phase": 2 * ph, "amp": 1.3}, cloak={**cloak, "phase": 2 * ph, "amp": 1.0, "fly": 1.6})
         else:
-            # the foot that is farther from the viewer stands 1 px higher: left and right steps differ
-            far = -1 if view == "front" else 1
-            legs = tuple((x, max(int(round(u)), int(far * f > 2))) for x, (f, u) in zip((7, 13), steps))
             roll = (0, 1, 1, 0, 0, -1, -1, 0)[i]
             fig = _front if view == "front" else _back
-            a = fig(by=by, head=(0, nod), left=(0, max(0, roll)), right=(0, max(0, -roll)), legs=legs, arm=(0, 0 if by else max(0, -roll)),
-                    shield=(14, 11 + max(0, roll)) if view == "front" else (1, 10 + max(0, -roll)),
-                    plume={"phase": 2 * ph, "amp": 1.4}, cloak={"phase": ph, "amp": 1.4, "fly": 1.2})
+            # shield and sword are carried 1 px higher than at rest: their points stay clear of the feet
+            a = fig(by=by, head=(0, nod), left=(0, max(0, roll)), right=(0, max(0, -roll)), stride=i, arm=(0, max(0, -roll) - 1 - by),
+                    shield=(15, 10 + abs(roll)) if view == "front" else (1, 9 + max(0, -roll)),
+                    plume={"phase": 2 * ph, "amp": 1.4}, cloak={**cloak, "phase": ph, "amp": 1.0, "fly": 1.2})
         frames.append(_finish(a))
     return frames
 
