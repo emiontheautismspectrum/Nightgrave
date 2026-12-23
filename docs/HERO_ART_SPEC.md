@@ -49,8 +49,8 @@ silhouette and its size; these rules keep it from coming back, `tests/hero_art_w
   low one on the left that leans away and leaves that end of the crown free, a short one behind the spikes that ends below the
   tallest spike. They are wide at the root: two thin ones of one height were horns. None goes straight up through the middle of the
   crown. Two small lobes break the outline of the body.
-- **No ring.** The crown is a tiara of five spikes, each 2 px wide at its base, the tallest off the centre, tilted (the right end
-  hangs 1 px lower). It floats: between it and the head there is 1 px of air, in which only 2-3 single amber pixels
+- **No ring.** The crown is a tiara of five spikes, each 2 px wide at its base, the tallest off the centre, tilted (the right end,
+  spikes and all, is 1 px lower). It floats: under it there is air, 1 px on the low side and 2-3 px on the high side, in which only 2-3 single amber pixels
   glow; its low right end touches the root of the tall tongue. In the flash of the parry the notches between the spikes stay
   black, so that the gold is spikes and not a stripe over a stripe.
 - **The crown is its own outline**: `bg0` with a rim of `stone` / `moon` on the top-left edges. The flame has no outline next to
@@ -101,7 +101,7 @@ opaque pixels:
 | Skin | Warm cap now | With the new art |
 |---|---|---|
 | knight | 0.049 (measured 0.039) | 0.22 |
-| wisp | 0.672 (measured 0.662 in `wisp_pulse`; 0.737 before his crown) | 0.672 |
+| wisp | 0.68 (measured 0.670 in `wisp_pulse`; 0.737 before his crown) | 0.68 |
 | mage | 0.12 (measured 0.100 in `mage_blink_up`) | 0.12 |
 | monk | 0.06 (measured 0.025 in `monk_idle`, 4 pixels and the glint) | 0.06 |
 

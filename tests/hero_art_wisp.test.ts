@@ -109,7 +109,7 @@ describe('the silhouette (the first pass was rejected for it)', () => {
   const flame = (f: string[][]): [number, number][] => f.flatMap((r, y) => r.flatMap((c, x): [number, number][] =>
     (WARM.has(c) && [r[x - 1], r[x + 1], f[y - 1]?.[x], f[y + 1]?.[x]].some((n) => WARM.has(n ?? '')) ? [[x, y]] : [])));
 
-  it('no shaft: in the middle of the crown no upright line of flame, and nothing of it as high as the tallest spike', () => {
+  it('no shaft: in the middle of the crown no upright line of flame, and at rest nothing of it as high as the tallest spike', () => {
     for (const n of LIVING)
       frames(n).forEach((f, i) => {
         for (let x = 5; x <= 9; x++) {
@@ -137,18 +137,31 @@ describe('the silhouette (the first pass was rejected for it)', () => {
     expect(right.size).toBeGreaterThanOrEqual(3);
   });
 
+  it('the tongues are curved and wide at the root: no outer edge is an upright line, neither is a post or a horn', () => {
+    frames('wisp_idle').forEach((f, i) => {
+      const edge = f.slice(0, 8).flatMap((r, y) => {
+        const xs = r.flatMap((_, k) => (k > 9 && flame(f).some(([a, b]) => a === k && b === y) ? [k] : []));
+        return xs.slice(-1);
+      });
+      expect(new Set(edge).size, `${i} right ${edge}`).toBeGreaterThanOrEqual(2);
+      for (const x of new Set(edge)) expect(run(edge.map((e) => e === x)), `${i} right ${edge}`).toBeLessThanOrEqual(4);
+      expect(f[7]!.slice(10, 14).every((c) => WARM.has(c)), `${i} the right root`).toBe(true);
+      expect(f[7]!.slice(1, 4).every((c) => WARM.has(c)), `${i} the left root`).toBe(true);
+    });
+  });
+
   it('five spikes, 2 px wide at the base, no two neighbours of one height, the tallest off the centre; black with a rim on the left', () => {
     const tops = new Set<number>();
     frames('wisp_idle').forEach((f, i) => {
       const top = rowsOf(f, RIM)[0]!;
       tops.add(top);
       expect(f[top]!.findIndex((c) => RIM.has(c)), `${i}: the tallest`).toBe(5);
-      // the base row: rim, black, five times; below it the band is black from end to end
-      expect(f[top + 3]!.slice(3, 13).map((c) => (RIM.has(c) ? 's' : c === BLACK ? 'K' : '?')).join(''), `${i}`).toBe('sKsKsKsKsK');
-      expect(f[top + 4]!.slice(3, 13).every((c) => c === BLACK), `${i} band`).toBe(true);
-      const heights = [3, 5, 7, 9, 11].map((x) => top + 4 - f.findIndex((r) => r[x] === MOON));
-      expect(heights, `${i}`).toEqual([2, 4, 2, 3, 1]);
-      expect(rowsOf(f, RIM).at(-1), `${i}`).toBe(top + 3);
+      // the bases: rim, black, five times, the two on the right one row lower (the tilt); below them the band is black
+      const row = (y: number, from: number, to: number): string => f[top + y]!.slice(from, to).map((c) => (RIM.has(c) ? 's' : c === BLACK ? 'K' : '?')).join('');
+      expect([row(3, 3, 9), row(4, 3, 13), row(5, 7, 13)], `${i}`).toEqual(['sKsKsK', 'KKKKKKsKsK', 'KKKKKK']);
+      const heights = [3, 5, 7, 9, 11].map((x, k) => top + (k < 3 ? 4 : 5) - f.findIndex((r) => r[x] === MOON));
+      expect(heights, `${i}`).toEqual([2, 4, 2, 3, 2]);
+      expect(rowsOf(f, RIM).at(-1), `${i}`).toBe(top + 4);
     });
     expect([...tops].sort()).toEqual([0, 1]); // the bob: 1 px
   });
@@ -174,10 +187,12 @@ describe('the other poses', () => {
     const all = frames('wisp_pulse');
     for (const f of all) expect(rowsOf(f, RIM)).toEqual([]);
     [0, 1, 2].forEach((i) => {
-      for (const [x, y] of [[3, 2], [5, 0], [5, 1], [9, 1], [11, 3]] as const) expect(all[i]![y]![x], `${i} ${x},${y}`).toBe('ffd86b');
+      for (const [x, y] of [[3, 2], [5, 0], [5, 1], [9, 2], [11, 3]] as const) expect(all[i]![y]![x], `${i} ${x},${y}`).toBe('ffd86b');
+    });
+    all.forEach((f, i) => {
       // the notches stay black: spikes of light, not a stripe of gold over a stripe of black
-      expect(all[i]![3]!.slice(3, 13).map((c) => (WARM.has(c) ? 'G' : c === BLACK ? 'K' : '?')).join(''), `${i} notches`).toBe('GKGKGKGKGK');
-      expect(all[i]![4]!.slice(3, 13).every((c) => c === BLACK), `${i} band`).toBe(true);
+      const row = (y: number, from: number, to: number): string => f[y + (i === 3 ? 1 : 0)]!.slice(from, to).map((c) => (WARM.has(c) ? 'G' : c === BLACK ? 'K' : '?')).join('');
+      expect([row(3, 3, 9), row(4, 3, 13), row(5, 7, 13)], `${i}`).toEqual(['GKGKGK', 'KKKKKKGKGK', 'KKKKKK']);
     });
     const gold = (f: string[][]): number => f.slice(0, 4).flat().filter((c) => c === 'ffd86b').length;
     expect(gold(all[1]!)).toBeGreaterThan(gold(all[2]!));
@@ -267,7 +282,7 @@ px[:4, :4] = (0x9b, 0x6b, 0xff, 255)
 V.hero_colours('violet', px, set(), None)
 print(len(V.errors))
 `);
-    expect(first).toBe('4 3 0.672 [] True');
+    expect(first).toBe('4 3 0.68 [] True');
     expect(second).toBe('1');
   }, 60_000);
 

@@ -3,7 +3,7 @@
 A little living flame wearing a spiky black crown. Curved tongues of unequal height lick up BEHIND and BESIDE the crown: the
 tall one grows out of the right shoulder, a low one on the left leans away, a short one is behind the spikes; two small lobes
 on the body make its outline a flame, not a dome. Nothing stands upright in the middle, and the crown has no ring: it is a
-tilted tiara of five spikes with 1 px of air between it and the head.
+tilted tiara of five spikes with air between it and the head.
 
 The layers, back to front: the tongues, the lobes, the body, their outline, the crown (its own outline: it IS black, with a
 cool rim on the top-left edges), the light (the flame's glow on the crown's underside, the sparks).
@@ -27,10 +27,10 @@ def _rows(a, y0, rows, tint=None):
 
 CROWN_X, CROWN_Y = 3, 1  # at rest
 CROWN = ["..m.......",  # five spikes, each 2 px wide at its base, the second one the tallest, each lit on its left edge
-         "..mK..m...",
-         "m.sKm.sK..",
-         "sKsKsKsKmK",
-         "KKKKKKKKKK",  # tilted: the right end hangs one row lower
+         "..mK......",
+         "m.sKm.m...",
+         "sKsKsKsKm.",
+         "KKKKKKsKsK",  # tilted: the right end, spikes and all, is one row lower
          "....KKKKKK"]
 
 
@@ -40,7 +40,7 @@ def _crown(dx=0, dy=0, rows=None, tint=None, blaze=None):
     for r, row in enumerate(rows or CROWN):
         for k, ch in enumerate(row):
             if ch != ".":
-                C.put(a, CROWN_X + dx + k, CROWN_Y + dy + r, LEG[blaze if blaze and ch == "K" and r < 3 else (tint or {}).get(ch, ch)])
+                C.put(a, CROWN_X + dx + k, CROWN_Y + dy + r, LEG[blaze if blaze and ch == "K" and r < 2 else (tint or {}).get(ch, ch)])
     return a
 
 
@@ -50,7 +50,8 @@ def _wear(flame, crown):
     a = C.outline(flame, "bg0")
     for y in range(BODY_Y):
         for x in range(W):
-            if a[y, x] == C.ci("bg0") and (crown[max(0, y - 1):y + 2, max(0, x - 1):x + 2] != C.T).any():
+            near = crown[max(0, y - 1):y + 2, max(0, x - 1):x + 2], crown[max(0, y - 4):y, x]  # round it, and below it
+            if a[y, x] == C.ci("bg0") and any((c != C.T).any() for c in near):
                 a[y, x] = C.T
     C.paste(a, crown, 0, 0)
     return a
@@ -78,12 +79,12 @@ BODY = ["....AAGGGAA.....",
         "...EEAAGAAEE....",
         ".....EEEEE......"]
 # the tongues: four poses each, a sway there and back
-TALL = [[".............E..",  # from row 0, on the right: the shoulder of the flame runs up into it, the tip leaning out
+TALL = [["..............E.",  # from row 0, on the right: the shoulder of the flame runs up into it; it bulges, and its tip sways
          "............EE..",
          "...........EAE..",
          "...........EAE..",
          "..........EAAE..",
-         "..........EAAE..",
+         "..........EAAAE.",
          "..........EAAAE.",
          "..........AAAE..",
          "...........AAE.."],
@@ -91,8 +92,8 @@ TALL = [[".............E..",  # from row 0, on the right: the shoulder of the fl
          "............EE..",
          "...........EAE..",
          "...........EAAE.",
-         "..........EAAE..",
-         "..........EAAE..",
+         "..........EAAAE.",
+         "..........EAAAE.",
          "..........EAAE..",
          "..........AAAE..",
          "...........AAE.."],
@@ -123,13 +124,13 @@ SIDE = [["................",  # from row 2, on the left: a low one, it leans awa
          "..EAA..........."],
         ["................",
          "................",
-         ".E..............",
-         ".E..............",
+         "..E.............",
+         "..E.............",
          ".EE.............",
          ".EAE............",
          "..EAA..........."],
         ["................",
-         ".E..............",
+         "..E.............",
          ".E..............",
          ".EE.............",
          ".EAE............",
@@ -172,9 +173,11 @@ STRETCH = "......EGGE......"  # the head 1 px higher, only while the crown is up
 
 
 def _flame(tall, side, short, left, right, head=0):
-    """The burning Wisp without the crown. head: 0 at rest, 1 = it breathes in, 2 = it stretches."""
+    """The burning Wisp without the crown. short: None = no tongue behind the spikes.
+    head: 0 at rest, 1 = it breathes in, 2 = it stretches."""
     a = C.new(W, H)
-    _rows(a, 1, SHORT[short])
+    if short is not None:
+        _rows(a, 1, SHORT[short])
     _rows(a, 0, TALL[tall])
     _rows(a, 2, SIDE[side])
     _rows(a, 9, LOBE_L[left])
@@ -187,9 +190,9 @@ def _flame(tall, side, short, left, right, head=0):
 
 # ---------------------------------------------------------------- idle
 
-SPARKS = [{"G": [(9, 0)], "A": [(0, 1)]}, {"A": [(15, 2)], "G": [(3, 0)]}, {"E": [(8, 0)], "G": [(15, 4)], "A": [(2, 0)]},
+SPARKS = [{"G": [(9, 0)], "A": [(0, 1)]}, {"A": [(15, 3)], "G": [(3, 0)]}, {"E": [(8, 0)], "G": [(2, 0)]},
           {"A": [(15, 6)], "G": [(1, 1)]}, {"E": [(1, 0)], "A": [(7, 0)]}, {"G": [(1, 2)], "E": [(8, 0)]},
-          {"A": [(1, 1), (15, 2)]}, {"E": [(2, 1)], "G": [(15, 2)], "A": [(8, 0)]}]
+          {"A": [(1, 1), (15, 2)]}, {"E": [(2, 1)], "G": [(15, 3)], "A": [(8, 0)]}]
 GLOW = [[5, 8], [6, 9], [5, 7, 9], [6, 9], [5, 8], [4, 6, 9], [5, 8], [6, 9]]  # columns of the amber under the crown
 
 
@@ -237,7 +240,7 @@ def pulse():
         _rows(a, 9, LOBE_L[lobes[0]])
         _rows(a, 9, LOBE_R[lobes[1]])
         f.append(_rows(a, BODY_Y, WIDE))
-    f.append(_flame(3, 2, 1, 1, 0, 0))
+    f.append(_flame(3, 2, None, 1, 0, 0))
     tint = ({"m": "G", "s": "A"}, {"m": "G", "s": "G"}, {"m": "G", "s": "G"}, {"m": "A", "s": "E"})
     light = ({"G": [(8, 0)]}, {"G": [(8, 0), (3, 0), (15, 1)], "A": [(0, 0)]}, {"A": [(8, 0), (2, 1), (15, 0)], "E": [(15, 2)]}, {"E": [(8, 0), (1, 1)]})
     frames = []
