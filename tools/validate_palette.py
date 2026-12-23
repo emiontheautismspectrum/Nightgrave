@@ -80,8 +80,8 @@ HERO_NEVER = {"violet", "violet_dark", "blood", "blood_dark", "teal"} | GROUND_O
 HERO_ACCENTS = {"earth", "dry", "moon"}
 HERO_ACCENT_MAX = 0.10
 HERO_WARM = {"amber", "ember", "gold"}
-# wisp: the measured maximum of his frames + 1 point (72.7% in wisp_pulse); the others: the caps of their design.
-HERO_WARM_MAX = {"knight": 0.22, "wisp": 0.737, "mage": 0.12, "monk": 0.06}
+# wisp: the measured maximum of his frames + 1 point (67.0% in wisp_pulse); knight, mage, monk: the caps of their design.
+HERO_WARM_MAX = {"knight": 0.22, "wisp": 0.68, "mage": 0.12, "monk": 0.06}
 # Exceptions, {sprite: colours} (none: the last one went with the 16 x 16 Knight).
 HERO_LEGACY = {}
 # Effects v2 (tools/nglib/fx_v2.py, docs/ASSETS_SPEC.md "Effects v2"): the exact colours each sprite may use. Violet and

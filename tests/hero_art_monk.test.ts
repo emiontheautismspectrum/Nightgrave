@@ -3,10 +3,9 @@
  * and the number of the contract, he stands on the feet line, no frame repeats its neighbour, the three views are one man
  * (the light, the drape, the beads and the open palm are where they belong), he is a monk and no ninja (a bald skull with
  * only a band, a robe that hides the legs, ash and not navy), and the colour rule holds. He changes nothing else: no
- * hero, no rule, not a pixel of the Wisp. (The production draw lists are held by tests/boss_art.test.ts.)
+ * hero, no rule. (The production draw lists are held by tests/boss_art.test.ts.)
  */
 import { spawnSync } from 'node:child_process';
-import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import manifest from '../assets/atlas/manifest.json';
@@ -255,12 +254,6 @@ describe('the wiring', () => {
   it('the whole mist-step fits into the 0.2 s of a dash and is played once', () => {
     const fps = Number(/^ {2}monk_dash: \{ fps: (\d+), loop: false \}/m.exec(readFileSync('src/render/assets.ts', 'utf8'))![1]);
     expect(POSES.dash / fps).toBeLessThanOrEqual(0.2 + 1e-9);
-  });
-
-  it('the Wisp keeps every pixel', () => {
-    const h = createHash('sha256');
-    for (const [n, frames] of [['idle', 4], ['pulse', 3], ['dash', 2], ['death', 6]] as const) for (let i = 0; i < frames; i++) h.update(JSON.stringify(pixels(`wisp_${n}_${i}`)));
-    expect(h.digest('hex')).toBe('4c4559f84c6abc4823df1252e43ad0ac19f32fa3e7fc368a2118aeddbf5b7b7c');
   });
 });
 

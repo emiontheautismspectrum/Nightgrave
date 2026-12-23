@@ -284,8 +284,7 @@ describe('the wiring', () => {
     expect(src).toMatch(/^ {2}knight_cloak_trail: \{ fps: \d+, loop: false \}/m);
   });
 
-  it('the Wisp, the Mage, the round shadow and the shield bash keep every pixel', () => {
-    expect(digest([['wisp_idle', 4], ['wisp_pulse', 3], ['wisp_dash', 2], ['wisp_death', 6]])).toBe('4c4559f84c6abc4823df1252e43ad0ac19f32fa3e7fc368a2118aeddbf5b7b7c');
+  it('the Mage, the round shadow and the shield bash keep every pixel (the Wisp has his own art and his own test)', () => {
     const mage = Object.keys(SPRITES).filter((n) => n.startsWith('mage_')).sort();
     expect(digest([...mage, 'hero_shadow', 'knight_bash'].map((n) => [n, SPRITES[n]!.frames] as const))).toBe('ec64272301c83a6353e89ddc41bb6189f603e8707c1c39c6b50daf8cbebed96d');
   });

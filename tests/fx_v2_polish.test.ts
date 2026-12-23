@@ -278,7 +278,8 @@ describe('5. the combat effects reach about a third less far', () => {
     'pickup cue': 22, 'pickup take': 27.8, 'ring cut': 33, 'chain bind': 40, 'chain free': 38.7, arrival: 43.8,
   };
   /** (the boss's own body hides the middle of his arrival: its motes shrink less, or none would be seen) */
-  const LIMIT: Record<string, number> = { arrival: 0.85 };
+  // (death: the dissolve follows the body of the hero, and the new Wisp is 16 x 18, two rows taller than the Wisp of BEFORE)
+  const LIMIT: Record<string, number> = { arrival: 0.85, death: 0.8 };
   type Pool = { life: Int16Array; x: Float32Array; y: Float32Array; step(): void };
   type Layer = { quiet(): void; onEvent(e: SimEvent, st: SimState): void; parts: Pool; rings: { at: number; x: number; y: number; r0: number; r1: number }[] };
 
@@ -328,7 +329,7 @@ describe('5. the combat effects reach about a third less far', () => {
   }
 
   it('every one of them, measured on the real layer', async () => {
-    // (the 16 x 16 body of the Wisp: the Knight of BEFORE had that size)
+    // (the 16 x 18 body of the Wisp; the Knight of BEFORE was 16 x 16)
     const now = await reaches('wisp');
     expect(Object.keys(now)).toEqual(Object.keys(BEFORE));
     // (not below a half either: an effect has to stay readable)
