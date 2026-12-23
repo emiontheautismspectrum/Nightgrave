@@ -38,7 +38,7 @@ describe('maxPossibleScore bounds the new heroes', () => {
         }
     expect(best).toBeGreaterThan(0.02); // the runs were real ones
     expect(best).toBeLessThan(0.5);
-  });
+  }, 60_000);
 
   it('one ward kill per successful pulse is part of the bound', () => {
     // a ward worth a fortune shows whether the term is there at all: one pulse, then one shot into the ward

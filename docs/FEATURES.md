@@ -420,10 +420,10 @@ by name; no PRNG.
 
 | | Knight | Wisp | Mage | Monk |
 |---|---|---|---|---|
-| Parry zone | arc 120, radius 23 | ring, radius 22 | ring, radius 20 | arc 90, radius 38 |
+| Parry zone | arc 120, radius 23 | ring, radius 22 | ring, radius 20 | arc 90, radius 42 |
 | Shots per pulse | 3 | 3 | 3 | 8 |
 | Recovery after a hit / a whiff | 0.9 / 1.4 s | 0.9 / 1.4 s | 1.3 / 2.2 s | 1.85 / 2 s |
-| PERFECT: the edge within | 17.25 px | 16.5 px | 15 px | 17 px |
+| PERFECT: the edge within | 17.25 px | 16.5 px | 15 px | 14 px |
 | Dash | 80 px in 0.2 s | 100 px in 0.2 s | BLINK: 60 px at once | 80 px in 0.2 s |
 | Dash cooldown | 3 s | 3 s | 2.2 s | 3 s |
 | Ability | guard | ember trail | WARD: 2 s, radius 9, 10 points | none |
@@ -444,24 +444,32 @@ by name; no PRNG.
 - `maxPossibleScore(ticks, features)` takes the heroes of the build: the shortest parry recovery, the most kills per pulse and the best
   ability term (trail per dash, or one ward kill per pulse). `tests/new_heroes_score.test.ts`.
 
-Parity (Hard, `NG_FLAGS=newHeroes npx vite-node tools/bot/balance.ts 150 hard`; median survival / median score):
+Parity (Hard, `NG_FLAGS=newHeroes NG_DODGE=0 npx vite-node tools/bot/balance.ts 2000 hard`, or 50, or 150; survival / score):
 
 | Seeds | Knight | Wisp | Mage | Monk | Weakest below the strongest |
 |---|---|---|---|---|---|
-| 1-50 | 62 s / 2477 | 58 s / 2282 | 64 s / 2590 | 62 s / 2548 | 9.6% / 11.9% |
-| 1-150 | 63 s / 2477 | 58 s / 2477 | 64 s / 2205 | 58 s / 2350 | 9.6% / 11.0% |
+| 1-50, medians | 62 s / 2477 | 58 s / 2282 | 64 s / 2590 | 62 s / 2420 | 9.6% / 11.9% |
+| 1-150, medians | 63 s / 2477 | 58 s / 2477 | 64 s / 2205 | 60 s / 2444 | 9.6% / 11.0% |
+| 1-2000, medians | 62 s / 2477 | 64 s / 2697 | 70 s / 2655 | 64 s / 2812 | 11.4% / 11.9% |
+| 1-2000, means | 76 s / 3488 | 79 s / 3460 | 85 s / 3216 | 78 s / 3638 | 10.1% / 11.6% |
 
-Two honest limits of that table. The bot's dash is for what cannot be parried. A player who also blinks out of violet shots while her
-parry recovers (`NG_ESCAPE=1`; the same player for every hero) gets much more from the Mage than from anyone else: 97 s / 3775 on seeds
-1-150, against 64 / 2377 (Knight), 67 / 3003 (Wisp) and 62 / 2516 (Monk). And on Medium and Easy the four are far apart (Easy: 70, 173,
-146 and 99 s in the order of the table), as Knight and Wisp already were.
+**How to read it.** The first two rows are the gate, and they alone prove little. Hardly anyone dies in the calm after the first boss
+(70-80 s), the medians lie at its edge, and on a few hundred seeds they jump by 10 s: Knight and Wisp alone are within 12% of each
+other in only 10 of 40 blocks of 50 seeds. So a change of a hero is judged on 2000 seeds, medians and means. The Monk's first numbers
+(radius 38, PERFECT 17 px) passed the gate and were 14.1% behind there.
+
+**Limits.** The bot's dash is for what cannot be parried. A player who also dashes out of violet shots while the parry recovers
+(`NG_ESCAPE=1`; the same player for every hero) sets the four 30% apart: 63 s / 2542 (Knight), 84 / 3630 (Wisp), 90 / 3527 (Mage) and
+79 / 3515 (Monk) on seeds 1-2000. The Knight, who was already 25% behind the Wisp there, stays behind. The length of the Mage's blink
+cooldown changes nothing in it. On Easy (seeds 1-150) the four are far apart, medians 70, 173, 146 and 106 s in the order of the table,
+as Knight and Wisp already were; on Medium the medians are too (70, 103, 111, 97 s), the means are not (110, 109, 123, 109 s).
 
 New bosses on Easy with `bossOrder`, `bossMotion`, `bossMoves` and both hunts, fights won (`tools/bot/bosses_report.ts`):
 
 | | Knight | Wisp | Mage | Monk |
 |---|---|---|---|---|
-| Thorn Mother, 10 seeds / 50 seeds | 9 / 78% | 8 / 82% | 9 / 88% | 8 / 84% |
-| The Toller, 10 seeds / 50 seeds | 7 / 80% | 10 / 94% | 9 / 94% | 8 / 86% |
+| Thorn Mother, 10 seeds / 50 seeds | 9 / 78% | 8 / 82% | 9 / 88% | 9 / 84% |
+| The Toller, 10 seeds / 50 seeds | 7 / 80% | 10 / 94% | 9 / 94% | 10 / 86% |
 
 Look (render only, docs/ASSETS_SPEC.md "The palm and the ward"): `palmView.ts` / `monkPalm.ts` and `wardView.ts` / `mageWard.ts` draw with
 and without the effects layer and under every setting. The hero page shows more than two heroes as a grid (desktop) and saves nothing

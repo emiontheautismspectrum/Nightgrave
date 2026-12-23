@@ -19,10 +19,10 @@ The title lives in ONE constant (`TITLE` in `src/config.ts`); it must be trivial
     Double Score); no multiplier step, no reset-timer refresh, not a parry.
   - DARK until the release (`FEATURES.newHeroes`, stage H3; numbers, rules, parity and limits in docs/FEATURES.md): the MAGE (ring 20,
     dash = a 60 px BLINK every 2.2 s, a successful pulse leaves a WARD that takes one parryable shot within 2 s) and the MONK (the PALM:
-    a cone of 90 degrees, radius 38, a slow recovery, no ability). A build knows a hero only through `heroIds(features)` /
+    a cone of 90 degrees, radius 42, a slow recovery, no ability). A build knows a hero only through `heroIds(features)` /
     `isHeroId(v, features)` / `heroDef(id, features)`, never through `HERO_IDS`. Preview: `?flags=newHeroes&hero=mage|monk`.
   - Frozen by the balance pass (`npx vite-node tools/bot/balance.ts 50`): on Hard the median survival and median score
-    of the two heroes (with `NG_FLAGS=newHeroes` of all four) are within +-12%. A test-only `classic` hero (full circle 22, dash 80, no ability) keeps the old
+    of the two heroes (with `NG_FLAGS=newHeroes` of all four) are within +-12%; a hero is judged on 2000 seeds (docs/FEATURES.md). A test-only `classic` hero (full circle 22, dash 80, no ability) keeps the old
     rules for the old golden numbers.
   - FACING (0.10.0, the author's rule: ONLY where the hero goes): `aimX/aimY` in the sim. For every input source
     (cursor, keys, gamepad, stick) the aim becomes this tick's movement intent direction (moveIntent ix, iy) when the

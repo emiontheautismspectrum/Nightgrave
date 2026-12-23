@@ -518,7 +518,7 @@ describe('parry timing per hero (HeroDef.parry.cooldownSeconds / whiffCooldownSe
     }
   });
 
-  it('PERFECT means "let it come close": for the Monk as close as for the Knight, however far his palm reaches', () => {
+  it('PERFECT means "let it come close": for the Monk closer than for the Knight, however far his palm reaches', () => {
     const perfectAt = (hero: HeroId, edge: number): boolean => {
       const sim = fresh(hero);
       const q = put(sim, 'orb_small', 0, 0);
@@ -530,7 +530,8 @@ describe('parry timing per hero (HeroDef.parry.cooldownSeconds / whiffCooldownSe
     const knight = HEROES.knight.parry.radius * TUNING.parry.closeFraction;
     expect([perfectAt('knight', knight - 0.01), perfectAt('knight', knight + 0.01)]).toEqual([true, false]);
     const monk = MONK.parry.perfectRadius!;
-    expect(Math.abs(monk - knight)).toBeLessThan(1);
+    expect(monk).toBeLessThan(knight);
+    expect(MONK.parry.radius).toBeGreaterThan(HEROES.knight.parry.radius);
     expect([perfectAt('monk', monk - 0.01), perfectAt('monk', monk + 0.01), perfectAt('monk', MONK.parry.radius * TUNING.parry.closeFraction - 0.01)]).toEqual([true, false, false]);
     // a hero without the number keeps the share of his own radius
     expect(MAGE.parry.perfectRadius).toBeUndefined();

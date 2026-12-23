@@ -3,6 +3,8 @@
  * looks where she lands) and the same player never parrying, N seeds per difficulty. 'classic' = the old cosmetic heroes
  * (the pre-heroes rules, test-only) for the before / after comparison. Also: the best observed score / maxPossibleScore
  * ratio per hero, and how far apart the heroes are (the gate: Hard, median survival and median score within +-12%).
+ * On Hard hardly anyone dies in the calm after the first boss (70-80 s), and every median lies at its edge: on a few
+ * hundred seeds it jumps by 10 s. Read the means too, and judge a new hero on 2000 seeds (NG_DODGE=0: about two minutes).
  * Run: npx vite-node tools/bot/balance.ts [seeds] [difficulty]
  *   NG_FLAGS=newHeroes                      the run's flags (default: production), as in bosses_report.ts
  *   NG_HEROES='{"mage":{"dashDistance":55}}'  deep-merges into the HeroDefs of FEATURES.newHeroes (tuning only)
@@ -32,10 +34,10 @@ const q = (a: number[], f: number) => {
 };
 const mean = (a: number[]) => a.reduce((x, y) => x + y, 0) / (a.length || 1);
 
-console.log('difficulty hero    | survival s median (p25-p75) | parries/run | max mult avg / max | score median (mean) | guard breaks / trail kills / ward kills per run | bound ratio | dodge-only median s');
+console.log('difficulty hero    | survival s median (p25-p75) mean | parries/run | max mult avg / max | score median (mean) | guard breaks / trail kills / ward kills per run | bound ratio | dodge-only median s');
 for (const d of ['easy', 'medium', 'hard'] as Difficulty[]) {
   if (ONLY && d !== ONLY) continue;
-  const med: { hero: AnyHeroId; surv: number; score: number }[] = [];
+  const med: { hero: AnyHeroId; surv: number; score: number; meanSurv: number; meanScore: number }[] = [];
   for (const hero of HEROES) {
     const surv: number[] = [];
     const score: number[] = [];
@@ -70,18 +72,18 @@ for (const d of ['easy', 'medium', 'hard'] as Difficulty[]) {
       while (dsim.state.alive && dsim.state.tick < CAP[d]) dsim.step(dbot.input(dsim));
       dodge.push(dsim.state.survivalTicks / 60);
     }
-    med.push({ hero, surv: q(surv, 0.5), score: q(score, 0.5) });
+    med.push({ hero, surv: q(surv, 0.5), score: q(score, 0.5), meanSurv: mean(surv), meanScore: mean(score) });
     console.log(
-      `${d.padEnd(6)} ${hero.padEnd(8)} | ${q(surv, 0.5).toFixed(0).padStart(4)} (${q(surv, 0.25).toFixed(0)}-${q(surv, 0.75).toFixed(0)}) | ` +
+      `${d.padEnd(6)} ${hero.padEnd(8)} | ${q(surv, 0.5).toFixed(0).padStart(4)} (${q(surv, 0.25).toFixed(0)}-${q(surv, 0.75).toFixed(0)}) ${mean(surv).toFixed(0)} | ` +
         `${mean(parries).toFixed(1)} | ${mean(maxMult).toFixed(2)} / ${Math.max(...maxMult).toFixed(2)} | ` +
         `${q(score, 0.5).toFixed(0)} (${mean(score).toFixed(0)}) | ${(breaks / N).toFixed(2)} / ${(trail / N).toFixed(1)} / ${(ward / N).toFixed(1)} | ` +
         `${ratio.toFixed(3)} | ${DODGE ? q(dodge, 0.5).toFixed(0) : '-'}`,
     );
   }
   const real = med.filter((m) => m.hero !== 'classic');
-  const spread = (k: 'surv' | 'score'): string => {
+  const spread = (k: 'surv' | 'score' | 'meanSurv' | 'meanScore'): string => {
     const v = real.map((m) => m[k]);
     return `${((1 - Math.min(...v) / Math.max(...v)) * 100).toFixed(1)}%`;
   };
-  if (real.length > 1) console.log(`${d.padEnd(6)} parity: the weakest hero is ${spread('surv')} below the strongest in median survival, ${spread('score')} in median score (${N} seeds)`);
+  if (real.length > 1) console.log(`${d.padEnd(6)} parity: the weakest hero is ${spread('surv')} below the strongest in median survival, ${spread('score')} in median score, ${spread('meanSurv')} / ${spread('meanScore')} in the means (${N} seeds)`);
 }

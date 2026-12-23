@@ -350,11 +350,12 @@ export interface LichMoves {
  * lookups of src/data/heroes.ts do not know them (menus, saves, board, Worker, replay codec, score bound), and the hashed
  * hero table stays the one of the two shipped heroes. Their place in the replay byte order is reserved in HERO_IDS.
  *
- * FROZEN after the balance pass (NG_FLAGS=newHeroes npx vite-node tools/bot/balance.ts 150 hard; tests/new_heroes_balance):
- * the weakest of the four heroes is 9.6% below the strongest in median survival and 11.9% / 11.0% in median score on seeds
- * 1-50 / 1-150 (Hard). The start values were far off: Mage (recovery 0.9 / 1.4 s, ward radius 12) survival x1.5, because the
- * ward covers exactly the gap in which the others die; Monk (reach 30, 0.9 / 1.4 s) x0.6. Hence her slow recovery, and his
- * long reach with a slow palm. His PERFECT needs the Knight's closeness (17 px), or every palm at that reach would be one.
+ * FROZEN after the balance pass (Hard; NG_FLAGS=newHeroes npx vite-node tools/bot/balance.ts 50 | 150 | 2000 hard;
+ * tests/new_heroes_balance): the weakest of the four is 9.6% below the strongest in median survival and 11.9% / 11.0% in
+ * median score on seeds 1-50 / 1-150, and on seeds 1-2000 11.4% / 11.9% in the medians and 10.1% / 11.6% in the means. The
+ * start values were far off: Mage (recovery 0.9 / 1.4 s, ward radius 12) survival x1.5, because the ward covers exactly the
+ * gap in which the others die; Monk (reach 30, 0.9 / 1.4 s) x0.6. Hence her slow recovery, and his long reach with a slow
+ * palm. His PERFECT has a distance of its own (14 px), or nearly every palm at that reach would be one.
  */
 export interface NewHeroes {
   readonly enabled: boolean;
@@ -478,7 +479,7 @@ export const FEATURES: Features = deepFreeze({
       id: 'monk',
       name: 'MONK',
       lines: ['LONG NARROW PALM', 'SWATS ALL IN FRONT'],
-      parry: { radius: 38, arcDegrees: 90, maxKillsPerPulse: 8, cooldownSeconds: 1.85, whiffCooldownSeconds: 2, perfectRadius: 17 },
+      parry: { radius: 42, arcDegrees: 90, maxKillsPerPulse: 8, cooldownSeconds: 1.85, whiffCooldownSeconds: 2, perfectRadius: 14 },
       dashDistance: 80,
       ability: { kind: 'none' },
     },

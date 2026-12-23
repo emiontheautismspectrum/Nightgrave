@@ -124,7 +124,7 @@ async function blinkRow(browser, url) {
   return { cells, errors: t.errors };
 }
 
-/** Rows of cut-outs, 96 x 74 game px round the given centre, 3x, with captions. */
+/** Rows of cut-outs, 96 x 96 game px round the given centre (the palm reaches 42 px), 3x, with captions. */
 async function sheet(browser, name, rows) {
   const page = await browser.newPage({ viewport: { width: 200, height: 200 } });
   await page.setContent('<style>body{margin:0;color:#d9d2c0;font:12px sans-serif}main{display:inline-block;padding:6px 6px 0;background:#0b0d12}div{display:flex;gap:6px}figure{margin:0 0 6px}canvas{display:block;margin-top:2px}</style><main></main>');
@@ -136,11 +136,11 @@ async function sheet(browser, name, rows) {
         const im = new Image();
         im.src = `data:image/png;base64,${c.png}`;
         await im.decode();
-        const cv = Object.assign(document.createElement('canvas'), { width: 288, height: 222 });
+        const cv = Object.assign(document.createElement('canvas'), { width: 288, height: 288 });
         const g = cv.getContext('2d');
         g.imageSmoothingEnabled = false;
         const k = im.width / 480;
-        g.drawImage(im, (c.x - 48) * k, (c.y - 40) * k, 96 * k, 74 * k, 0, 0, 288, 222);
+        g.drawImage(im, (c.x - 48) * k, (c.y - 48) * k, 96 * k, 96 * k, 0, 0, 288, 288);
         const f = document.createElement('figure');
         f.append(c.caption, cv);
         div.append(f);

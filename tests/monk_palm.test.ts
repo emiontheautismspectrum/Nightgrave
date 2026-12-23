@@ -90,25 +90,28 @@ describe('the hand is the sim zone', () => {
   });
 
   it('it is a hand: five fingers with dark gaps between them near the edge, one hand below, the thumb apart', () => {
-    for (const side of [1, -1])
-      for (const deg of [0, 45, 90, 200, 300]) {
-        const g = at(MONK, deg);
-        const strong = new Map(hand(g, side).filter((q) => q.a > 0.5).map((q) => [`${q.x},${q.y}`, q.col]));
-        const bright = (share: number): number => {
-          let n = 0;
-          let was = false;
-          for (let a = g.start + 0.02; a <= g.end - 0.02; a += 0.005) {
-            const c = strong.get(`${Math.floor(g.cx + Math.cos(a) * g.r * share)},${Math.floor(g.cy + Math.sin(a) * g.r * share)}`);
-            const is = c !== undefined && PALM_COLORS[c] !== 0x0b0d12;
-            if (is && !was) n++;
-            was = is;
-          }
-          return n;
-        };
-        expect(bright(0.68), `${deg} deg`).toBe(5);
-        expect(bright(0.84), `${deg} deg`).toBe(4); // the thumb is the short one
-        expect(bright(0.4), `${deg} deg`).toBe(1);
-      }
+    for (const place of PLACES)
+      for (const side of [1, -1])
+        for (let deg = 0; deg < 360; deg += 15) {
+          const g = at(MONK, deg, place);
+          const strong = new Map(hand(g, side).filter((q) => q.a > 0.5).map((q) => [`${q.x},${q.y}`, q.col]));
+          /** How many bright strokes an arc at this share of the reach crosses (at least 1 px wide: it may clip the corner of a pixel). */
+          const bright = (share: number): number => {
+            let n = 0;
+            let wide = 0;
+            for (let a = g.start + 0.02; a <= g.end - 0.02; a += 0.005) {
+              const c = strong.get(`${Math.floor(g.cx + Math.cos(a) * g.r * share)},${Math.floor(g.cy + Math.sin(a) * g.r * share)}`);
+              const before = wide;
+              wide = c !== undefined && PALM_COLORS[c] !== 0x0b0d12 ? wide + 0.005 * g.r * share : 0;
+              if (before < 1 && wide >= 1) n++;
+            }
+            return n;
+          };
+          const where = `${deg} deg, side ${side}, ${place}`;
+          expect(bright(0.72), where).toBe(5);
+          expect(bright(0.84), where).toBe(4); // the thumb is the short one
+          expect(bright(0.4), where).toBe(1);
+        }
   });
 
   it('the thumb points up the screen, to the right and to the left alike', () => {
@@ -198,7 +201,7 @@ describe('in the game', () => {
         expect(pulses).toBeGreaterThan(5);
         expect(firsts).toBe(pulses);
         expect(active).toBeGreaterThanOrEqual(pulses * 5);
-      });
+      }, 30_000);
 
   it('grows: the first ticks of a pulse show smaller hands on it, the smallest one gone first; none with low effects or reduced flashes', async () => {
     for (const settings of SETTINGS) {

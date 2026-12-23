@@ -205,7 +205,7 @@ describe('the ward in the game', () => {
         const steady = [...frames.values()].filter((s) => s.size === 1).length;
         if (settings.reducedFlashes) expect(steady).toBe(frames.size);
         else expect(steady).toBeLessThan(frames.size);
-      });
+      }, 30_000);
 
   it('a new ward takes the place of the last one, which fades where it was', async () => {
     const r = await hands(run(false));

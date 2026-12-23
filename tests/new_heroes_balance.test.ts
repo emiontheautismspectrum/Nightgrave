@@ -1,8 +1,10 @@
 /**
  * The balance gates of the new heroes (FEATURES.newHeroes, stage H3), frozen: the reference player (tests/skilled.ts, the
- * same for every hero) on the seeds the numbers were tuned on. The long version, with seeds 1-150 and every difficulty:
- * NG_FLAGS=newHeroes npx vite-node tools/bot/balance.ts 150 hard. A rules change that moves these on purpose re-tunes the
- * NEW heroes' numbers only (src/data/features.ts), never the Knight or the Wisp.
+ * same for every hero) on the author's seeds, 1-50 and 1-150. They pin the numbers; they do NOT prove parity: hardly anyone
+ * dies in the calm after the first boss (70-80 s), the medians lie at its edge, and on a few hundred seeds they jump. The
+ * evidence is the long run, seeds 1-2000 (medians and means, docs/FEATURES.md `newHeroes`):
+ * NG_FLAGS=newHeroes NG_DODGE=0 npx vite-node tools/bot/balance.ts 2000 hard. A rules change that moves these on purpose
+ * re-tunes the NEW heroes' numbers only (src/data/features.ts), never the Knight or the Wisp.
  */
 import { describe, expect, it } from 'vitest';
 import { withFeatures } from '../src/data/features';
@@ -13,25 +15,26 @@ import { SkilledBot } from './skilled';
 const median = (a: number[]): number => [...a].sort((x, y) => x - y)[Math.floor((a.length - 1) / 2 + 0.5)]!;
 
 describe('balance gates of the four heroes', () => {
-  it('Hard, seeds 1-50: the weakest hero is at most 12% below the strongest in median survival and in median score', () => {
+  it('Hard, seeds 1-50 and 1-150: the weakest hero is at most 12% below the strongest in median survival and in median score', () => {
     const F = withFeatures('newHeroes');
     const rows = heroIds(F).map((hero) => {
       const surv: number[] = [];
       const score: number[] = [];
-      for (let seed = 1; seed <= 50; seed++) {
+      for (let seed = 1; seed <= 150; seed++) {
         const sim = new Sim(seed * 7919, 'hard', { hero, features: F });
         const bot = new SkilledBot(seed);
         while (sim.state.alive && sim.state.tick < 60 * 270) sim.step(bot.input(sim));
         surv.push(sim.state.survivalTicks / 60);
         score.push(sim.score);
       }
-      return { hero, surv: median(surv), score: median(score) };
+      return { hero, surv, score };
     });
     expect(rows.map((r) => r.hero)).toEqual(['knight', 'wisp', 'mage', 'monk']);
-    for (const k of ['surv', 'score'] as const) {
-      const v = rows.map((r) => r[k]);
-      expect(Math.min(...v) / Math.max(...v), `${k} ${JSON.stringify(rows)}`).toBeGreaterThanOrEqual(0.88);
-    }
+    for (const seeds of [50, 150])
+      for (const k of ['surv', 'score'] as const) {
+        const v = rows.map((r) => median(r[k].slice(0, seeds)));
+        expect(Math.min(...v) / Math.max(...v), `${k}, seeds 1-${seeds}: ${v}`).toBeGreaterThanOrEqual(0.88);
+      }
   }, 60_000);
 
   it('Easy: each new hero beats each new boss in at least 8 of 10 first encounters, boss moves and hunts on', () => {
