@@ -10,7 +10,7 @@ import math
 import numpy as np
 
 from . import canvas as C
-from . import heroes
+from . import knight
 
 
 def _glow(size, r, layers, ox=0, squash=1.0, h=None):
@@ -131,7 +131,7 @@ def _ghost(src, body, core):
 
 
 def ghost_knight():
-    return _ghost(heroes.knight_dash()[0], "moon", "bone")
+    return _ghost(knight.dash("side")[1], "moon", "bone")
 
 
 def root_tip():

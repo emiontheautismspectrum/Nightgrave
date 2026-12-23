@@ -27,14 +27,14 @@ forest eyes, caster sprites and their spawn effects. No red in decor at all: red
 (violet >= 3.0, blood >= 2.5 against the ground, fog and vignette included) and a calm central zone.
 
 ## Asset list (name: size, frames)
-Heroes (16x16 canvas each today; any even size, three facings, new skins: the contract is
+Heroes (Knight 24x24, Wisp 16x16; any even size, three facings, new skins: the contract is
 [HERO_ART_SPEC.md](HERO_ART_SPEC.md); review sheets `docs/screenshots/hero_<skin>/` by `tools/hero_sheet.py`)
-- knight_idle 4f, knight_run 6f, knight_parry 3f, knight_dash 2f, knight_death 6f
+- knight_* 24x24 (`tools/nglib/knight.py`): idle 6f, run 8f, parry 4f, dash 3f, each also `_dn` / `_up`; death 8f
 - wisp_idle 4f, wisp_pulse 3f, wisp_dash 2f, wisp_death 6f
 - mage_* 16x24 (a skin only, `tools/nglib/mage.py`): idle 6f, run 8f, cast 4f, blink 3f, each also `_dn` / `_up`; death 8f;
   mage_ward 24x24 4f, mage_blink_flash 16x16 3f
 - monk_* 20x20 (a skin only, `tools/nglib/monk.py`): idle 6f, run 8f, parry 4f, dash 3f, each also `_dn` / `_up`; death 8f
-- hero_shadow 12x6 (soft dither ellipse)
+- hero_shadow 12x6, hero_shadow_knight 18x8 (soft dither ellipses)
 
 Threats
 - orb_small 6x6 2f, orb_large 10x10 2f (violet, parryable)
@@ -234,10 +234,10 @@ Shell (the phone-portrait console around the run screen; `tools/nglib/shell.py`,
 4. Atlas + JSON consumed by the game through a single `src/render/assets.ts` loader.
 
 ## Polish part 1: heroes, reach ring, dash chevron, text
-- Knight: idle 4f (breathing: chest rises 1 px on frames 2-3, cape sway, a 1 px amber glint travelling along the visor
-  slit), run 6f (head bob on frames 3 and 6, cape flutter, visor glint), parry pose 3f with a 60 ms render-only hit-stop
-  when it hits. Effects: `knight_bash` 32x32x4 (shield arc flash in the facing direction: bone -> gold with an amber
-  edge, then bone/amber metallic chips), `knight_cloak_trail` 16x16x3 (stone_dark/fog cloak streaks + one bone glint),
+- Knight (redrawn at 24x24, side, front and back: HERO_ART_SPEC.md): great pauldrons, a closed helm with a glowing amber
+  slit and a glint in it, a streaming plume, a torn cloak, the sword in the right hand, the kite shield on the left arm; the
+  parry pose has a 60 ms render-only hit-stop when it hits. Effects: `knight_bash` 32x32x4 (shield arc flash in the facing direction: bone -> gold with an amber
+  edge, then bone/amber metallic chips), `knight_cloak_trail` 24x24x3 (stone_dark/fog cloak streaks + one bone glint),
   `dust_puff` 8x8x4 (stone/fog, render-only on sharp turns). The Wisp keeps `parry_pulse` (flare) and `dash_trail`
   (flame streak).
 - Parry reach ring (both heroes): a 1 px amber circle at 45% alpha, radius = TUNING parry radius (read at runtime, so it
@@ -261,7 +261,7 @@ atlas so that no older frame moves (`ATLAS_FILL`), at most 6% of 512 x 1024 (the
 | `fx_light` | 56x26, 2 (flicker) | earth, dry | pools of light at the lamps |
 | `fx_fog` | 96x16, 2 | fog | ground fog banks |
 | `fx_crack`, `fx_dust` | 14x8x4, 10x6x3 | ground tones | ground details |
-| `fx_ghost_knight` | 16x16, 2 | moon, bone | the Knight's dash afterimages (the Wisp's dash is the game's own: no layer effect) |
+| `fx_ghost_knight` | 24x24, 2 | moon, bone | the Knight's dash afterimages (the Wisp's dash is the game's own: no layer effect) |
 | `fx_root_tip` | 10x14, 4 | root tones | the Thorn Mother's sink and emerge |
 | `fx_vine_side`, `fx_vine_low` | 68x38x4, 48x40x4 | ground greens and browns | the Thorn Mother's vines, 4 stages of growth (boss scene) |
 | `fx_mist` | 100x18, 3 | mist (3: stone) | edge mist; the third is the Lich's cold mist (boss scene) |

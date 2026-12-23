@@ -282,8 +282,8 @@ describe('5. the combat effects reach about a third less far', () => {
   type Pool = { life: Int16Array; x: Float32Array; y: Float32Array; step(): void };
   type Layer = { quiet(): void; onEvent(e: SimEvent, st: SimState): void; parts: Pool; rings: { at: number; x: number; y: number; r0: number; r1: number }[] };
 
-  async function reaches(): Promise<Record<string, number>> {
-    const run = await startScene({ seed: dailySeed('2026-11-25'), hero: 'knight', startWave: 3, preview: { features: flagged, firstBoss: 'toller', fx: true } });
+  async function reaches(skin: 'knight' | 'wisp'): Promise<Record<string, number>> {
+    const run = await startScene({ seed: dailySeed('2026-11-25'), hero: 'knight', startWave: 3, preview: { features: flagged, firstBoss: 'toller', fx: true, skin } });
     while (!run.scene.sim.state.boss) run.tick();
     for (let i = 0; i < 5; i++) run.tick();
     const fx = (run.scene as unknown as { fx2: Layer }).fx2;
@@ -328,10 +328,18 @@ describe('5. the combat effects reach about a third less far', () => {
   }
 
   it('every one of them, measured on the real layer', async () => {
-    const now = await reaches();
+    // (the 16 x 16 body of the Wisp: the Knight of BEFORE had that size)
+    const now = await reaches('wisp');
     expect(Object.keys(now)).toEqual(Object.keys(BEFORE));
     // (not below a half either: an effect has to stay readable)
     for (const [k, v] of Object.entries(now)) expect([v / BEFORE[k]! <= (LIMIT[k] ?? 0.75), v / BEFORE[k]! >= 0.5], `${k}: ${BEFORE[k]} -> ${v}`).toEqual([true, true]);
+  });
+
+  it('the 24 x 24 Knight: only the embers of his death reach further (they start all over a bigger body), still less than before', async () => {
+    const [small, big] = [await reaches('wisp'), await reaches('knight')];
+    const { death, ...rest } = big;
+    expect(rest).toEqual((({ death: _d, ...r }) => r)(small));
+    expect(death! / BEFORE.death!, `death: ${BEFORE.death} -> ${death}`).toBeLessThanOrEqual(0.95);
   });
 
   /** Of the motes alive on each tick, how many the keep-out of the boss and his cue leaves visible. */

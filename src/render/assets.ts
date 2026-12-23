@@ -27,10 +27,10 @@ export const hasSprite = (name: string): boolean => Object.hasOwn(manifest.sprit
 
 /** Animation playback rates (frames per second) and looping. A hero's front / back sets play like its side set (heroRate). */
 const ANIM: Partial<Record<SpriteName, { fps: number; loop: boolean }>> = {
-  knight_idle: { fps: 4, loop: true },
+  knight_idle: { fps: 5, loop: true },
   knight_run: { fps: 12, loop: true },
   knight_parry: { fps: 20, loop: false },
-  knight_dash: { fps: 10, loop: true },
+  knight_dash: { fps: 15, loop: false }, // the whole lunge in one dash (0.2 s)
   knight_death: { fps: 10, loop: false },
   wisp_idle: { fps: 6, loop: true },
   wisp_pulse: { fps: 20, loop: false },

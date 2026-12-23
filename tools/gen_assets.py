@@ -16,7 +16,7 @@ import gen_arena  # noqa: E402
 import numpy as np  # noqa: E402
 from PIL import Image  # noqa: E402
 from nglib import arena_previews as AP  # noqa: E402
-from nglib import board, bosses, bosses2, effects, fx_v2, heroes, lich_king, mage, monk, shell, thorn_queen, threats, toller_fx  # noqa: E402
+from nglib import board, bosses, bosses2, effects, fx_v2, heroes, knight, lich_king, mage, monk, shell, thorn_queen, threats, toller_fx  # noqa: E402
 from nglib import canvas as C  # noqa: E402
 from nglib import spec  # noqa: E402
 from nglib.pack import pack  # noqa: E402
@@ -68,7 +68,7 @@ def save(a, path):
 
 def gameplay_sprites():
     builders = {}
-    for mod in (heroes.SPRITES, mage.SPRITES, monk.SPRITES, threats.SPRITES, effects.SPRITES, bosses.SPRITES, bosses2.SPRITES, thorn_queen.SPRITES,
+    for mod in (heroes.SPRITES, knight.SPRITES, mage.SPRITES, monk.SPRITES, threats.SPRITES, effects.SPRITES, bosses.SPRITES, bosses2.SPRITES, thorn_queen.SPRITES,
                 lich_king.SPRITES, toller_fx.SPRITES, fx_v2.SPRITES):
         builders.update(mod)
     assert set(builders) == set(spec.SPRITES), set(builders) ^ set(spec.SPRITES)
@@ -288,8 +288,8 @@ def heroes_compare(game):
         for n in names:
             fr = game[n]
             h = max(f.shape[0] for f in fr) + 2
-            row = np.full((h, 6 * 34), len(RGB), dtype=np.int16)
-            for i, f in enumerate(fr[:6]):
+            row = np.full((h, 8 * 34), len(RGB), dtype=np.int16)
+            for i, f in enumerate(fr[:8]):
                 row[1:1 + f.shape[0], i * 34 + 1:i * 34 + 1 + f.shape[1]] = np.where(f < 0, len(RGB), f)
             rows.append(row)
         return np.concatenate(rows, 0)

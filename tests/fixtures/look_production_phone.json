@@ -2,7 +2,7 @@
  "knight": {
   "frames": 1500,
   "tick": 1500,
-  "end": "562c14c6",
+  "end": "db8811de",
   "marks": 5026
  },
  "wisp": {
@@ -20,13 +20,13 @@
  "reduced": {
   "frames": 600,
   "tick": 600,
-  "end": "5d9cb30",
+  "end": "2c1215d9",
   "marks": 1752
  },
  "thorn": {
   "frames": 900,
   "tick": 900,
-  "end": "deff10a2",
+  "end": "2d24ac05",
   "marks": 5639
  }
 }

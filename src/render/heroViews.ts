@@ -41,8 +41,8 @@ export interface HeroView {
 
 export const HERO_VIEWS: Record<SkinId, HeroView> = {
   knight: {
-    size: [16, 16], facings: 'dir3', anims: { idle: 'idle', run: 'run', parry: 'parry', dash: 'dash', death: 'death' },
-    shadow: 'hero_shadow', pipsY: -13, labelY: -18, chevronY: -2, menuScale: { row: 2, page: 3 }, hitPause: 60,
+    size: [24, 24], facings: 'dir3', anims: { idle: 'idle', run: 'run', parry: 'parry', dash: 'dash', death: 'death' },
+    shadow: 'hero_shadow_knight', pipsY: -21, labelY: -26, chevronY: -6, menuScale: { row: 1, page: 2 }, hitPause: 60,
     dashTrail: 'knight_cloak_trail', dust: true, ghost: 'fx_ghost_knight', available: true,
   },
   wisp: {

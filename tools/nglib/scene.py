@@ -65,7 +65,10 @@ def hero_actor(sprites, name, f, x, y, flip=False):
     """A hero and his shadow for a hero at (x, y), as GameScene places them (src/render/heroViews.ts): the sprite's bottom
     edge on the feet line y + 4 and centred on x, whatever its size; the shadow's centre at y + 5."""
     h, w = sprites[name][f].shape
-    return [("hero_shadow", 0, x - 6, y + 2, y + 4, False), (name, f, x - w // 2, y + 4 - h, y + 4, flip)]
+    own = "hero_shadow_" + name.split("_")[0]  # a skin may have its own (the Knight)
+    shadow = own if own in sprites else "hero_shadow"
+    sh, sw = sprites[shadow][0].shape
+    return [(shadow, 0, x - sw // 2, y + 5 - sh // 2, y + 4, False), (name, f, x - w // 2, y + 4 - h, y + 4, flip)]
 
 
 def upscale(a, s):

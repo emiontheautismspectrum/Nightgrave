@@ -109,7 +109,7 @@ describe('a run', () => {
     const s = await show(hz, 60, walk);
     expect(s.plays.filter(([t]) => t > 3)).toEqual([[10, 'knight_run']]);
     for (const [t, l] of poses(s)) if (t >= 10) expect(l, `tick ${t}`).toEqual(['knight_run']);
-    expect(frames(s, 'knight_run').slice(0, 7)).toEqual([1, 2, 3, 4, 5, 6, 1]);
+    expect(frames(s, 'knight_run').slice(0, 9)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 1]);
   });
 
   it.each(HIGH)('%i Hz: walking and stopping shows what 60 Hz shows', async (hz) => {
@@ -120,18 +120,18 @@ describe('a run', () => {
 });
 
 describe('a parry pose', () => {
-  // the press is on tick 20, the pulse is active on ticks 20..25; 3 frames at 20 fps = 9 ticks, + 4 for the 60 ms hit pause
+  // the press is on tick 20, the pulse is active on ticks 20..25; 4 frames at 20 fps = 12 ticks, + 4 for the 60 ms hit pause
   const parry = (hit: number | null) => (t: number): Go => ({ mx: 100, buttons: t === 20 ? PARRY : 0, orb: t === hit });
   const CASES: [string, number | null, number][] = [
-    ['no hit', null, 28],
-    ['a hit on the first tick', 20, 32],
-    ['a hit in the middle', 23, 32],
-    ['a hit on the last tick', 25, 32],
+    ['no hit', null, 31],
+    ['a hit on the first tick', 20, 35],
+    ['a hit in the middle', 23, 35],
+    ['a hit on the last tick', 25, 35],
   ];
   for (const hz of [60, ...HIGH])
     it.each(CASES)(`${hz} Hz: %s: every frame is shown, then he runs on`, async (_n, hit, last) => {
       const s = await show(hz, 50, parry(hit));
-      expect(frames(s, 'knight_parry')).toEqual([1, 2, 3]);
+      expect(frames(s, 'knight_parry')).toEqual([1, 2, 3, 4]);
       expect(span(s, 'knight_parry')).toEqual([20, last]);
       expect(s.plays.filter(([t]) => t >= 20)).toEqual([[20, 'knight_parry'], [last + 1, 'knight_run']]);
     });
@@ -155,7 +155,7 @@ describe('every rate, every skin', () => {
       const want = new Map(looks(ref, parry));
       expect(new Set([...want.values()].map((l) => l.length))).toEqual(new Set([1]));
       expect(new Set([...want.values()].flat().map((k) => k.split('#')[0]!.replace(/_(dn|up)$/, ''))).size).toBe(HERO_VIEWS[skin].anims.run ? 4 : 3);
-      const total = skin === 'knight' || skin === 'wisp' ? 3 : 4;
+      const total = skin === 'wisp' ? 3 : 4;
       const press = frames(ref, parry);
       expect(press.slice(0, total)).toEqual(Array.from({ length: total }, (_, i) => i + 1));
       for (const hz of [30, ...HIGH, 240]) {
@@ -215,8 +215,8 @@ describe('moments', () => {
       left = 60;
       const parry = await show(hz, 50, (t) => ({ mx: 100, buttons: t === 20 ? PARRY : 0, orb: t === 25 }), 'knight', undefined, hold(24));
       expect(left).toBe(0);
-      expect(frames(parry, 'knight_parry')).toEqual([1, 2, 3]);
-      expect(span(parry, 'knight_parry')).toEqual([20, 32]);
+      expect(frames(parry, 'knight_parry')).toEqual([1, 2, 3, 4]);
+      expect(span(parry, 'knight_parry')).toEqual([20, 35]);
     }
   });
 
@@ -224,9 +224,9 @@ describe('moments', () => {
     let once = false;
     const s = await show(60, 60, (t) => ({ mx: 100, buttons: t === 20 ? PARRY : 0 }), 'knight', undefined, (t) => (t === 21 && !once ? ((once = true), 60_000) : undefined));
     expect(s.at.has(22)).toBe(false); // (at most five ticks in one frame)
-    expect(span(s, 'knight_parry')).toEqual([20, 28]);
-    expect(frames(s, 'knight_parry')).toEqual([1, 2, 3]);
-    expect(s.plays.at(-1)).toEqual([29, 'knight_run']);
+    expect(span(s, 'knight_parry')).toEqual([20, 31]);
+    expect(frames(s, 'knight_parry')).toEqual([1, 2, 3, 4]);
+    expect(s.plays.at(-1)).toEqual([32, 'knight_run']);
   });
 
   it('a new run starts standing, wherever the last one ended, also in the middle of a parry', async () => {
