@@ -11,9 +11,9 @@ import { GameScene, type RunConfig } from './render/GameScene';
 import { TitleScene, type TitleConfig } from './render/TitleScene';
 import { save } from './storage';
 import { resolveLang, setLang, t } from './i18n';
-import { isHeroId, type HeroId } from './data/heroes';
+import type { HeroId } from './data/heroes';
 import { BoardPanel } from './web/boardPanel';
-import { parseDevPreview, type DevPreview } from './web/devPreview';
+import { parseDevHero, parseDevPreview, type DevPreview } from './web/devPreview';
 import { computeLayout } from './web/layout';
 import { initBoardOverlay } from './web/boardOverlay';
 import { isInRun, onRunChange, setRelayout } from './web/runFlag';
@@ -130,16 +130,17 @@ async function boot(): Promise<void> {
   const q = new URLSearchParams(location.search);
   // dev-only start wave (screenshots of boss fights); never available in a production build, never saved
   const devWave = DEV_PARAMS && q.get('wave') ? Math.max(0, Math.min(99, Number(q.get('wave')) | 0)) : 0;
-  // dev-only hero preview (`npm run dev`, ?hero=knight|wisp): overrides the saved hero for runs, never saved. The whole
-  // branch is dead code in a production build (import.meta.env.DEV is false there; tests/prodbundle.test.ts checks it)
+  // dev-only hero preview (`npm run dev`, ?hero=knight|wisp, with ?flags=newHeroes also mage|monk): overrides the saved hero
+  // for runs, never saved. The whole branch is dead code in a production build (import.meta.env.DEV is false there;
+  // tests/prodbundle.test.ts checks it)
   let devHero: HeroId | null = null;
-  // dev-only preview of dark feature blocks (`npm run dev`, ?flags=bosses,knot,briar,patternPack and ?boss=thorn|toller,
-  // src/web/devPreview.ts): the run is simulated under the variant flags; never saved, never submitted, tagged PREVIEW
+  // dev-only preview of dark feature blocks (`npm run dev`, ?flags=bosses,knot,briar,patternPack,newHeroes and
+  // ?boss=thorn|toller, src/web/devPreview.ts): the run is simulated under the variant flags; never saved, never submitted,
+  // tagged PREVIEW
   let devPreview: DevPreview | null = null;
   if (import.meta.env.DEV) {
-    const h = q.get('hero');
-    if (isHeroId(h)) devHero = h;
     devPreview = parseDevPreview(q);
+    devHero = parseDevHero(q, devPreview?.features);
     if (devPreview) console.info('[dev preview]', devPreview.flags.join(','), devPreview.firstBoss ?? '', devPreview.forceAttack?.pattern ?? '', devPreview.forceAttack?.chain ?? '');
   }
   // smoke builds take ?fx=2 and ?light=1 too: tests-e2e/perf.cjs measures the dark layers on the bundled game (never in production)

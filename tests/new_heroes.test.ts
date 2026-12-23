@@ -3,7 +3,7 @@
  * part of the game knows them: the fingerprint, the replay codec, the verifier, the saved data, the board and the menus
  * behave as before; with it on all four heroes play, record and replay. (Their rules: tests/new_heroes_sim.test.ts.)
  */
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { FEATURES, flagOn, withFeatures, type Features } from '../src/data/features';
 import { heroDef, heroIds, HERO_IDS, HERO_RULES, HEROES, isHeroId, type HeroId } from '../src/data/heroes';
 import { TUNING } from '../src/data/tuning';
@@ -18,7 +18,7 @@ import { decodeReplay, encodeReplay, playReplay, replayOf, tuningHash } from '..
 import { Sim } from '../src/sim/sim';
 import { defaultSave, HEROES as SAVED_HEROES, loadSave, recordRun, validateSave, validEntry, writeSave, type KV } from '../src/storage';
 import { verifyItem, type PendingItem } from '../tools/verify/core';
-import { parseDevPreview } from '../src/web/devPreview';
+import { parseDevHero, parseDevPreview } from '../src/web/devPreview';
 import { SkilledBot } from './skilled';
 import { mulberryInputs } from './scripted';
 
@@ -210,5 +210,18 @@ describe('the new heroes, enabled (bots, tests, the dev preview)', () => {
   it('the dev preview: ?flags=newHeroes', () => {
     expect(parseDevPreview(new URLSearchParams('flags=newHeroes&hero=mage'))?.features.newHeroes.enabled).toBe(true);
     expect(heroIds(parseDevPreview(new URLSearchParams('flags=knot,bosses'))!.features)).toEqual(['knight', 'wisp']);
+  });
+
+  it('?hero= takes a hero of the build under the flags of the URL, and nothing else', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const hero = (q: string): HeroId | null => {
+      const u = new URLSearchParams(q);
+      return parseDevHero(u, parseDevPreview(u)?.features);
+    };
+    expect(['flags=newHeroes&hero=mage', 'flags=newHeroes&hero=monk', 'flags=newHeroes&hero=wisp', 'hero=wisp', 'hero=knight', 'flags=newHeroes', ''].map(hero)).toEqual(['mage', 'monk', 'wisp', 'wisp', 'knight', null, null]);
+    expect(warn).not.toHaveBeenCalled();
+    expect(['hero=mage', 'flags=knot&hero=monk', 'flags=newHeroes&hero=classic', 'hero=', 'flags=newHeroes&hero=__proto__'].map(hero)).toEqual([null, null, null, null, null]);
+    expect(warn).toHaveBeenCalledTimes(5);
+    warn.mockRestore();
   });
 });

@@ -7,6 +7,7 @@
  * within overlapPx of the hero), so a shot touching the drawn arc always counts.
  */
 import type { HeroDef } from '../data/heroes';
+import type { SimParams } from '../sim/params';
 
 export interface ArcGeom {
   cx: number;
@@ -23,11 +24,19 @@ export interface ArcGeom {
  */
 export function arcGeom(def: HeroDef, x: number, y: number, aimX: number, aimY: number, out: ArcGeom = { cx: 0, cy: 0, r: 0, start: 0, end: 0 }): ArcGeom | null {
   if (def.parry.arcDegrees >= 360) return null;
+  return span(def.parry.radius, (def.parry.arcDegrees / 2) * (Math.PI / 180), x, y, aimX, aimY, out);
+}
+
+/** The same from the rules of a run (its SimParams know the hero of any build, also a dark one). */
+export function zoneGeom(p: Pick<SimParams, 'parryRadius' | 'parryFull' | 'parryHalfCos'>, x: number, y: number, aimX: number, aimY: number, out: ArcGeom = { cx: 0, cy: 0, r: 0, start: 0, end: 0 }): ArcGeom | null {
+  return p.parryFull ? null : span(p.parryRadius, Math.acos(p.parryHalfCos), x, y, aimX, aimY, out);
+}
+
+function span(r: number, half: number, x: number, y: number, aimX: number, aimY: number, out: ArcGeom): ArcGeom {
   const aim = Math.atan2(aimY, aimX);
-  const half = (def.parry.arcDegrees / 2) * (Math.PI / 180);
   out.cx = x;
   out.cy = y;
-  out.r = def.parry.radius;
+  out.r = r;
   out.start = aim - half;
   out.end = aim + half;
   return out;

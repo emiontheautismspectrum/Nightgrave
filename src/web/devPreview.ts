@@ -1,9 +1,9 @@
 /**
  * DEV PREVIEW of dark feature blocks (docs/FEATURES.md "Dev preview"): `npm run dev` ONLY. main.ts calls this inside
  * `if (import.meta.env.DEV)`, so in a production build the call and this module are dead code (tests/prodbundle.test.ts
- * checks it). `?flags=bosses,knot,briar,patternPack,bossOrder,bossMotion,bossMoves` (any subset by name; `thorn` /
+ * checks it). `?flags=bosses,knot,briar,patternPack,bossOrder,bossMotion,bossMoves,newHeroes` (any subset by name; `thorn` /
  * `toller` one boss each) builds the
- * run's Sim with `withFeatures(...)`, `?boss=thorn|toller|eye|lich` forces the first boss (an unrecorded option, like
+ * run's Sim with `withFeatures(...)`, `?hero=knight|wisp` (with `flags=newHeroes` also `mage|monk`) picks the hero of every run without saving it, `?boss=thorn|toller|eye|lich` forces the first boss (an unrecorded option, like
  * `?wave=`), and `?attack=<pattern>` (with `&chain=iron|break` for the chains) every attack of that boss. A preview run is never saved, never submitted, never counts as a best and shows a PREVIEW tag.
  * `?fx=2` (alone or with the others) draws the dark effects of src/render/fxV2.ts; it changes nothing in the Sim.
  * `?relief=1` (with a boss: any of the above) gives every boss two attacks only, so that its end is soon to be seen.
@@ -13,6 +13,7 @@
  */
 import manifest from '../../assets/atlas/manifest.json';
 import { FEATURE_FLAGS, withFeatures, type FeatureFlag, type Features } from '../data/features';
+import { isHeroId, type HeroId } from '../data/heroes';
 import { resolveKey, SKIN_IDS, type SkinId } from '../render/heroViews';
 import type { ForceAttack } from '../sim/boss';
 import type { BossKind, BossPattern } from '../sim/state';
@@ -76,6 +77,14 @@ function parseSkin(q: URLSearchParams): SkinId | undefined {
   if (!skin) return ignored(`unknown skin "${s}"`);
   const has = (key: string): boolean => Object.hasOwn(manifest.sprites, key);
   return has(resolveKey(skin, 'idle', 'side', has)) ? skin : ignored(`skin "${s}" has no idle frames in the atlas yet`);
+}
+
+/** `?hero=`: a hero of the build under the flags of the URL (a dark one needs his flag); anything else is ignored with a warning. */
+export function parseDevHero(q: URLSearchParams, features?: Features): HeroId | null {
+  const h = q.get('hero');
+  if (h === null || isHeroId(h, features)) return h;
+  ignored(`hero "${h}" is not a hero of this build (mage and monk need flags=newHeroes)`);
+  return null;
 }
 
 /** Parse the preview parameters; null when the URL asks for none (then the run is an ordinary dev run). */

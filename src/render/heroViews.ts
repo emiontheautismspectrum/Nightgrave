@@ -7,10 +7,10 @@
  * Frame names: side = `<skin>_<anim>`, front = `<skin>_<anim>_dn`, back = `<skin>_<anim>_up`. A death is side-only, an
  * `omni` skin has the side set only, and a missing front / back set falls back to the side set.
  */
-import type { HeroId } from '../data/heroes';
+import type { AnyHeroId, HeroId } from '../data/heroes';
 
-/** `mage` and `monk` are looks only, NOT heroes: HERO_IDS (the replay byte order) does not know them. */
-export type SkinId = HeroId | 'mage' | 'monk';
+/** Every hero has the skin of his name; the dev preview `?skin=` may put any of them over any hero. */
+export type SkinId = HeroId;
 export type HeroAnim = 'idle' | 'run' | 'parry' | 'dash' | 'death';
 export type Facing = 'side' | 'down' | 'up';
 
@@ -33,8 +33,13 @@ export interface HeroView {
   /** The effect sprite left behind at a dash's start, and small dust puffs on sharp turns. */
   dashTrail: string;
   dust: boolean;
-  /** Effects v2 (dark): the afterimage of a dash; null = the layer adds nothing to it (the Wisp's flame is enough). */
+  /** Effects v2 (dark): the afterimage of a dash; null = the layer adds nothing to it (the Wisp's flame and the Mage's two flashes are enough). */
   ghost: 'fx_ghost_knight' | null;
+  /**
+   * How the hero's PARRY is shown. This one goes by the hero of the run, never by a borrowed skin: it is the way to read
+   * his rules. 'shield' = the arc (with effects v2 the golden shield), 'ring' = the round flare, 'palm' = the golden hand.
+   */
+  parryLook: 'shield' | 'ring' | 'palm';
   /** Its frames are in the atlas (tests compare it with the manifest). */
   available: boolean;
 }
@@ -43,25 +48,27 @@ export const HERO_VIEWS: Record<SkinId, HeroView> = {
   knight: {
     size: [24, 24], facings: 'dir3', anims: { idle: 'idle', run: 'run', parry: 'parry', dash: 'dash', death: 'death' },
     shadow: 'hero_shadow_knight', pipsY: -21, labelY: -26, chevronY: -6, menuScale: { row: 1, page: 2 }, hitPause: 60,
-    dashTrail: 'knight_cloak_trail', dust: true, ghost: 'fx_ghost_knight', available: true,
+    dashTrail: 'knight_cloak_trail', dust: true, ghost: 'fx_ghost_knight', parryLook: 'shield', available: true,
   },
   wisp: {
     size: [16, 18], facings: 'omni', anims: { idle: 'idle', parry: 'pulse', dash: 'dash', death: 'death' },
     shadow: 'hero_shadow', pipsY: -15, labelY: -20, chevronY: -5, menuScale: { row: 1, page: 2 }, hitPause: 0,
-    dashTrail: 'dash_trail', dust: false, ghost: null, available: true,
+    dashTrail: 'dash_trail', dust: false, ghost: null, parryLook: 'ring', available: true,
   },
   mage: {
     size: [16, 24], facings: 'dir3', anims: { idle: 'idle', run: 'run', parry: 'cast', dash: 'blink', death: 'death' },
     shadow: 'hero_shadow', pipsY: -21, labelY: -26, chevronY: -6, menuScale: { row: 1, page: 2 }, hitPause: 0,
-    dashTrail: 'mage_blink_flash', dust: false, ghost: 'fx_ghost_knight', available: true,
+    dashTrail: 'mage_blink_flash', dust: false, ghost: null, parryLook: 'ring', available: true,
   },
   monk: {
     size: [20, 20], facings: 'dir3', anims: { idle: 'idle', run: 'run', parry: 'parry', dash: 'dash', death: 'death' },
     shadow: 'hero_shadow', pipsY: -17, labelY: -22, chevronY: -4, menuScale: { row: 1, page: 2 }, hitPause: 60,
-    dashTrail: 'knight_cloak_trail', dust: true, ghost: 'fx_ghost_knight', available: true,
+    dashTrail: 'knight_cloak_trail', dust: true, ghost: 'fx_ghost_knight', parryLook: 'palm', available: true,
   },
 };
 export const SKIN_IDS = Object.keys(HERO_VIEWS) as SkinId[];
+/** The look a run's hero has of his own, whatever skin he wears (the test-only hero: a round one). */
+export const ownView = (id: AnyHeroId): HeroView => HERO_VIEWS[id === 'classic' ? 'wisp' : id];
 const ANIMS: readonly HeroAnim[] = ['idle', 'run', 'parry', 'dash', 'death'];
 
 // ---------------------------------------------------------------- where it is drawn

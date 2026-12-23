@@ -12,10 +12,9 @@ import type { SimParams } from '../sim/params';
 import type { SimEvent, SimState } from '../sim/state';
 import type { LabelBounds } from './multFeedback';
 import { RUNES } from '../data/arena';
-import { heroDef } from '../data/heroes';
 import { ARENA_PROPS, ATLAS, frame, type SpriteName } from './assets';
 import { bossLook, useNewBossArt } from './bossArt';
-import { FEET_Y, type HeroView } from './heroViews';
+import { FEET_Y, ownView, type HeroView } from './heroViews';
 import {
   FX, FX_COL, FX_DEPTH, FxDice, fogLane, fxModes, glowFrame, KeepOut, nearMiss, Particles, P_FADE, P_FALL, P_AIR, P_MOTE, P_TOP, PICKUP_DEPTH, pulseShape,
   spriteHalf, stampThreats, type FxControls, type FxModes,
@@ -198,8 +197,8 @@ export class FxView {
         if (m.parry === 'full') this.ring(h.x, h.y - 2, 8, 16, 16, FX_COL.bone);
         break;
       case 'dash_start':
-        // (never for a hero with a burning trail, whatever his skin, nor for the skin of one: that dash is the game's own)
-        if (heroDef(st.heroId).ability.kind !== 'trail' && this.host.hero().ghost) this.dash = { x: h.x, y: h.y, at: this.now, end: -1, flip: e.dirX < 0 };
+        // (never for a hero whose own dash is enough, whatever his skin, nor for the skin of one)
+        if (ownView(st.heroId).ghost && this.host.hero().ghost) this.dash = { x: h.x, y: h.y, at: this.now, end: -1, flip: e.dirX < 0 };
         break;
       case 'death':
         if (m.death !== 'off') this.dissolve(e.x, e.y, m.death === 'full' ? 34 : 10);

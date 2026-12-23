@@ -8,9 +8,12 @@
  * parry and the two ticks at rest cannot disagree with it.
  */
 import type { SimParams } from '../sim/params';
-import { parryActiveTicks, parryCooldownLeft, parryCooldownOf } from '../sim/sim';
+import { parryCooldownLeft, parryCooldownOf } from '../sim/sim';
 import type { SimState } from '../sim/state';
+import { collapseShare, endTick, parryPhase, PixelBuf, type ParryPhase } from './heroPixels';
 import type { ArcGeom } from './knightArc';
+
+export { PixelBuf };
 
 /** Look numbers (not `as const`: tests-e2e/shield_shots.cjs puts three opacities side by side). */
 export const SHIELD = {
@@ -223,19 +226,14 @@ export class ShieldPose {
 
 // ---------------------------------------------------------------- when
 
-export type ShieldPhase = 'idle' | 'pulse' | 'collapse';
-const parryAge = (st: SimState): number => st.tick - st.hero.parryStart;
+export type ShieldPhase = ParryPhase;
 
 /** The band is there exactly while the sim's own `isParryActive` holds; then it shrinks for `collapseTicks`. */
-export function shieldPhase(st: SimState, p: SimParams): ShieldPhase {
-  const over = parryAge(st) - parryActiveTicks(st, p);
-  // (a pulse that only cracked a shell is ready again before the band is gone: ready = the full shield, at once)
-  return over < 0 ? 'pulse' : over < SHIELD.collapseTicks && parryCooldownLeft(st, p) > 0 ? 'collapse' : 'idle';
-}
+export const shieldPhase = (st: SimState, p: SimParams): ShieldPhase => parryPhase(st, p, SHIELD.collapseTicks);
 /** How far it has shrunk: 0 < k < 1 during the collapse. */
-export const collapseK = (st: SimState, p: SimParams): number => (parryAge(st) - parryActiveTicks(st, p) + 1) / (SHIELD.collapseTicks + 1);
+export const collapseK = (st: SimState, p: SimParams): number => collapseShare(st, p, SHIELD.collapseTicks);
 /** Is the band lit up (the first ticks of a pulse)? */
-export const flashing = (st: SimState): boolean => parryAge(st) <= SHIELD.flashTicks;
+export const flashing = (st: SimState): boolean => st.tick - st.hero.parryStart <= SHIELD.flashTicks;
 
 /** How much of the shield is recharged: 0..1, exactly 1 when the parry is ready. */
 export function shieldFill(st: SimState, p: SimParams): number {
@@ -245,23 +243,6 @@ export function shieldFill(st: SimState, p: SimParams): number {
 export const shieldBob = (tick: number, still: boolean): number => (!still && tick % SHIELD.bobTicks >= SHIELD.bobTicks / 2 ? 1 : 0);
 
 // ---------------------------------------------------------------- pixels
-
-/** A fixed list of pixels (no garbage per frame); over its cap a pixel is simply missing. */
-export class PixelBuf {
-  static readonly CAP = 4096;
-  readonly x = new Int16Array(PixelBuf.CAP);
-  readonly y = new Int16Array(PixelBuf.CAP);
-  readonly col = new Uint8Array(PixelBuf.CAP);
-  readonly a = new Float32Array(PixelBuf.CAP);
-  n = 0;
-  add(x: number, y: number, col: number, a: number): void {
-    if (this.n >= PixelBuf.CAP) return;
-    this.x[this.n] = x;
-    this.y[this.n] = y;
-    this.col[this.n] = col;
-    this.a[this.n++] = a;
-  }
-}
 
 /** The floating shield centred on the whole pixel (cx, cy): its lower `fill` share at `alpha`, the rest dim. */
 export function shieldPixels(out: PixelBuf, art: ShieldArt, cx: number, cy: number, fill: number, alpha: number): void {
@@ -304,17 +285,7 @@ export function bandPixels(out: PixelBuf, g: ArcGeom, half: number, r: number, a
 }
 
 /** A tick at one end of the zone (`a` = g.start or g.end): 1 px wide, from the zone's edge inwards. */
-export function tickPixels(out: PixelBuf, g: ArcGeom, a: number, alpha: number): void {
-  let lx = NaN;
-  let ly = NaN;
-  for (let i = 0; i < SHIELD.tickPx; i++) {
-    const x = Math.floor(g.cx + Math.cos(a) * (g.r - 0.5 - i));
-    const y = Math.floor(g.cy + Math.sin(a) * (g.r - 0.5 - i));
-    if (x !== lx || y !== ly) out.add(x, y, COL.gold, alpha);
-    lx = x;
-    ly = y;
-  }
-}
+export const tickPixels = (out: PixelBuf, g: ArcGeom, a: number, alpha: number): void => endTick(out, g, a, SHIELD.tickPx, COL.gold, alpha);
 
 /**
  * The bash: `knight_bash` (tools/nglib/effects.py) drawn in code, pixel by pixel at any angle, because the sprite faces

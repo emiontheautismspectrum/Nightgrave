@@ -13,7 +13,7 @@ import { drawHeroFx } from './heroView';
 import { arcGeom, arcPixels, type ArcGeom } from './knightArc';
 import { heroDef } from '../data/heroes';
 import { HeroPose, ticksOf, wantPose } from './heroPose';
-import { flipSide, heroAnchor, heroBox, HERO_VIEWS, pickFacing, poseKeys, ringPixels, type Facing, type HeroAnim, type HeroView, type PoseKeys, type SkinId } from './heroViews';
+import { flipSide, heroAnchor, heroBox, HERO_VIEWS, ownView, pickFacing, poseKeys, ringPixels, type Facing, type HeroAnim, type HeroView, type PoseKeys, type SkinId } from './heroViews';
 import { HOLLOWS, RUNES } from '../data/arena';
 import type { BossKind, SimEvent } from '../sim/state';
 import type { ForceAttack } from '../sim/boss';
@@ -37,6 +37,7 @@ import { getScreen, onScreenChange } from '../web/screen';
 import { textFieldFocused } from '../web/textFocus';
 import { edgeMarkers, type EdgeMarker } from './edgeMarkers';
 import { huntSprites } from './huntsView';
+import { PalmView } from './palmView';
 import { FX_BUILD, FX_V2 } from './fxV2';
 import { FxView } from './fxView';
 import { LIGHT_BUILD, LIGHT_V2 } from './lightV2';
@@ -133,6 +134,8 @@ export class GameScene extends Phaser.Scene {
   private arcGfx!: Phaser.GameObjects.Graphics;
   private arcPx: number[] = [];
   private arcKey = { x: NaN, y: NaN, ax: NaN, ay: NaN, pulse: false, reduced: false, on: false };
+  /** The Monk's palm (src/render/palmView.ts); null for every other hero. */
+  private palm: PalmView | null = null;
   private touchIcons: Phaser.GameObjects.Image[] = [];
   /** The phone-portrait console shell (src/render/shellView.ts); visible only while the zoomed view has a shell. */
   private shellView!: ShellView;
@@ -220,6 +223,7 @@ export class GameScene extends Phaser.Scene {
   create(): void {
     createAnimations(this);
     this.uiCam = null; // the camera manager destroyed the old one on shutdown (a scene restart reuses this instance)
+    this.palm = null; // (likewise)
     this.zoomed = false;
     // the world / HUD camera split is assigned right before every render (objects created anywhere this frame too)
     this.events.on(Phaser.Scenes.Events.PRE_RENDER, this.filterCameras, this);
@@ -534,7 +538,7 @@ export class GameScene extends Phaser.Scene {
       this.shellKey = '';
       return;
     }
-    const o = { lamps: heroLamps(heroDef(this.cfg.hero).ability), stick: !!this.input2.touch.opts.stick, title: TITLE };
+    const o = { lamps: heroLamps(heroDef(this.cfg.hero, this.cfg.preview?.features).ability), stick: !!this.input2.touch.opts.stick, title: TITLE };
     const key = JSON.stringify([this.pl, o]);
     if (!force && key === this.shellKey && this.shellView.visible) return;
     this.shellKey = key;
@@ -860,6 +864,7 @@ export class GameScene extends Phaser.Scene {
     this.sounds.reset();
     this.bossView.reset();
     if (FX_BUILD) this.fx2?.reset(run.seed);
+    this.heroLooks();
     this.runLabel = run.label;
     this.runDate = run.date ?? utcDateKey(new Date());
     this.runSeed = run.seed;
@@ -890,6 +895,15 @@ export class GameScene extends Phaser.Scene {
     this.timing = new HeroPose(this.sim.state.hero.x, this.sim.state.hero.y);
     this.playHero('idle');
     this.shadow.setVisible(true).setFrame(frame(this.view.shadow as SpriteName));
+  }
+
+  /** What only some heroes have drawn on the floor (it is how their rules are read): made for a run with such a hero. */
+  private heroLooks(): void {
+    if (ownView(this.sim.state.heroId).parryLook === 'palm') (this.palm ??= new PalmView(this)).reset();
+    else {
+      this.palm?.destroy();
+      this.palm = null;
+    }
   }
 
   /** The look for this run: the hero's own skin (dev preview only: `?skin=` puts another one over the same sim hero). */
@@ -1248,6 +1262,7 @@ export class GameScene extends Phaser.Scene {
     this.bossView.draw(st, p, !(this.lowFx() || this.reducedFx()));
     this.drawChevron();
     this.drawKnightArc();
+    this.palm?.draw(st, p, this.reducedFx(), this.lowFx());
     if (st.alive && this.driver.paused && this.pose === 'run') {
       this.timing.stand(); // no tick comes
       this.playHero('idle');
@@ -1409,7 +1424,7 @@ export class GameScene extends Phaser.Scene {
     const st = this.sim.state;
     const p = this.sim.params;
     const h = st.hero;
-    const geom = st.alive ? arcGeom(heroDef(st.heroId), h.x, h.y, h.aimX, h.aimY) : null;
+    const geom = st.alive && ownView(st.heroId).parryLook === 'shield' ? arcGeom(heroDef(st.heroId), h.x, h.y, h.aimX, h.aimY) : null;
     const pulse = !!geom && isParryActive(st, p);
     const reduced = this.reducedFx();
     const k = this.arcKey;
@@ -1692,8 +1707,8 @@ export class GameScene extends Phaser.Scene {
     const bb = this.bossView.box(st, this.sim.params);
     if (bb) boxes.push(bb);
     if (st.pickup) boxes.push([st.pickup.x - 7, st.pickup.y - 7, st.pickup.x + 7, st.pickup.y + 7, st.pickup.y + 6]);
-    // the magic shield and the band of its parry lie on the floor: every prop over them is in front of them
-    const sb = FX_BUILD ? this.fx2?.shield.propBox() : null;
+    // the magic shield and the band of its parry lie on the floor: every prop over them is in front of them; so does the palm
+    const sb = (FX_BUILD ? this.fx2?.shield.propBox() : null) ?? this.palm?.propBox();
     if (sb) boxes.push(sb);
     const dt = this.game.loop.delta;
     // overhang: fade while any actor box comes within (overhang depth + pad) of the arena rectangle's edge
