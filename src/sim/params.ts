@@ -43,7 +43,8 @@ export interface SimParams {
   parryBuffer: number; // ticks a press waits for the cooldown
   parryMaxKills: number;
   parryCrackCooldown: number; // ticks, after a pulse that only cracked a shell
-  parryCloseFrac: number;
+  /** PERFECT parry: the destroyed projectile's edge is within this distance of the hero (px). */
+  parryPerfect: number;
   dashSpeed: number; // px per tick
   dashTicks: number;
   /** The dash is an instant jump (HeroDef.blink): nothing between its start and its landing counts. */
@@ -181,12 +182,12 @@ export function makeParams(difficulty: Difficulty, hero: AnyHeroId = 'classic', 
     heroRadius: T.hero.radius,
     parryRadius: H.parry.radius,
     parryActive: ticks(active),
-    parryCooldown: ticks(T.parry.cooldownSeconds),
-    parryWhiffCooldown: ticks(T.parry.whiffCooldownSeconds),
+    parryCooldown: ticks(H.parry.cooldownSeconds ?? T.parry.cooldownSeconds),
+    parryWhiffCooldown: ticks(H.parry.whiffCooldownSeconds ?? T.parry.whiffCooldownSeconds),
     parryBuffer: ticks(T.parry.bufferSeconds),
     parryMaxKills: H.parry.maxKillsPerPulse ?? T.parry.maxKillsPerPulse,
     parryCrackCooldown: ticks(T.newThreats.armored.crackCooldownSeconds),
-    parryCloseFrac: T.parry.closeFraction,
+    parryPerfect: H.parry.perfectRadius ?? H.parry.radius * T.parry.closeFraction,
     dashSpeed: H.dashDistance / dashTicks,
     dashTicks,
     blink,

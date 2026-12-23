@@ -326,11 +326,13 @@ describe('WARD (the Mage\'s ability)', () => {
     const kids = sim.state.projectiles.filter((q) => q.crackedBy === sim.state.hero.parryStart);
     expect(kids.length).toBe(sim.params.newThreats.split.children);
     const w = sim.state.ward!;
-    for (let i = 0; i < sim.params.parryWhiffCooldown + 5; i++) {
+    expect(sim.params.parryCooldown).toBeLessThan(WARD_TICKS - 10); // the later whiff below comes while the ward is still up
+    for (let i = 0; i < WARD_TICKS - 3; i++) {
       for (const k of kids) [k.x, k.y] = [w.x, w.y]; // held on the ward, harmless or not
       e.push(...ev(sim, { cursor: false, mx: -100, my: 0, buttons: i === sim.params.parryCooldown ? BTN_PARRY : 0 })); // a later whiff changes nothing
     }
     expect(of(e, 'ward_kill')).toEqual([]);
+    expect(sim.state.ward).toBe(w);
     kids[0]!.crackedBy = sim.state.hero.parryStart - 500; // a piece of another, older pulse
     expect(of(ev(sim, idle()), 'ward_kill').map((k) => k.id)).toEqual([kids[0]!.id]);
   });
@@ -430,6 +432,48 @@ describe('PALM (the Monk\'s parry)', () => {
     sim.step(dash(100, 0));
     for (let i = 1; i < sim.params.dashTicks; i++) sim.step({ cursor: false, mx: 100, my: 0, buttons: 0 });
     expect([sim.state.hero.aimX, sim.state.hero.aimY]).toEqual([0, -1]);
+  });
+});
+
+describe('parry timing per hero (HeroDef.parry.cooldownSeconds / whiffCooldownSeconds / perfectRadius)', () => {
+  /** Ticks from one press to the first tick the next press fires, with the button held (hit = the first one kills). */
+  const recovery = (hero: HeroId, hit: boolean): number => {
+    const sim = fresh(hero);
+    if (hit) put(sim, 'orb_small', 12, 0);
+    expect(of(ev(sim, parry()), 'parry_start')).toHaveLength(1);
+    for (let n = 1; n < 400; n++) if (of(ev(sim, parry()), 'parry_start').length) return n;
+    return Infinity;
+  };
+
+  it('the new heroes recover at their own pace, the Knight and the Wisp at the common one', () => {
+    const t = (s: number): number => Math.round(s * 60);
+    for (const hero of ['knight', 'wisp'] as const) expect([recovery(hero, true), recovery(hero, false)]).toEqual([t(TUNING.parry.cooldownSeconds), t(TUNING.parry.whiffCooldownSeconds)]);
+    for (const def of [MAGE, MONK]) {
+      const P = def.parry;
+      expect(P.cooldownSeconds).toBeGreaterThan(TUNING.parry.cooldownSeconds); // slower than the common pulse
+      expect(P.whiffCooldownSeconds).toBeGreaterThan(P.cooldownSeconds!); // and a whiff still costs more than a hit
+      expect([recovery(def.id as HeroId, true), recovery(def.id as HeroId, false)]).toEqual([t(P.cooldownSeconds!), t(P.whiffCooldownSeconds!)]);
+    }
+  });
+
+  it('PERFECT means "let it come close": for the Monk as close as for the Knight, however far his palm reaches', () => {
+    const perfectAt = (hero: HeroId, edge: number): boolean => {
+      const sim = fresh(hero);
+      const q = put(sim, 'orb_small', 0, 0);
+      q.x += edge + q.radius;
+      const hit = of(ev(sim, parry()), 'parry_hit');
+      expect(hit).toHaveLength(1);
+      return hit[0]!.perfect;
+    };
+    const knight = HEROES.knight.parry.radius * TUNING.parry.closeFraction;
+    expect([perfectAt('knight', knight - 0.01), perfectAt('knight', knight + 0.01)]).toEqual([true, false]);
+    const monk = MONK.parry.perfectRadius!;
+    expect(Math.abs(monk - knight)).toBeLessThan(1);
+    expect([perfectAt('monk', monk - 0.01), perfectAt('monk', monk + 0.01), perfectAt('monk', MONK.parry.radius * TUNING.parry.closeFraction - 0.01)]).toEqual([true, false, false]);
+    // a hero without the number keeps the share of his own radius
+    expect(MAGE.parry.perfectRadius).toBeUndefined();
+    const mage = MAGE.parry.radius * TUNING.parry.closeFraction;
+    expect([perfectAt('mage', mage - 0.01), perfectAt('mage', mage + 0.01)]).toEqual([true, false]);
   });
 });
 

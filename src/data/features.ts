@@ -349,6 +349,12 @@ export interface LichMoves {
  * NEW HEROES (stage H3): the Mage and the Monk. Their HeroDefs live here while they are dark: with the flag off the hero
  * lookups of src/data/heroes.ts do not know them (menus, saves, board, Worker, replay codec, score bound), and the hashed
  * hero table stays the one of the two shipped heroes. Their place in the replay byte order is reserved in HERO_IDS.
+ *
+ * FROZEN after the balance pass (NG_FLAGS=newHeroes npx vite-node tools/bot/balance.ts 150 hard; tests/new_heroes_balance):
+ * the weakest of the four heroes is 9.6% below the strongest in median survival and 11.9% / 11.0% in median score on seeds
+ * 1-50 / 1-150 (Hard). The start values were far off: Mage (recovery 0.9 / 1.4 s, ward radius 12) survival x1.5, because the
+ * ward covers exactly the gap in which the others die; Monk (reach 30, 0.9 / 1.4 s) x0.6. Hence her slow recovery, and his
+ * long reach with a slow palm. His PERFECT needs the Knight's closeness (17 px), or every palm at that reach would be one.
  */
 export interface NewHeroes {
   readonly enabled: boolean;
@@ -462,17 +468,17 @@ export const FEATURES: Features = deepFreeze({
       id: 'mage',
       name: 'MAGE',
       lines: ['PARRY LEAVES A WARD', 'DASH = SHORT BLINK'],
-      parry: { radius: 20, arcDegrees: 360, maxKillsPerPulse: 3 },
+      parry: { radius: 20, arcDegrees: 360, maxKillsPerPulse: 3, cooldownSeconds: 1.3, whiffCooldownSeconds: 2.2 },
       dashDistance: 60,
       blink: true,
       dashCooldownSeconds: 2.2,
-      ability: { kind: 'ward', seconds: 2, radius: 12, killPoints: 10 },
+      ability: { kind: 'ward', seconds: 2, radius: 9, killPoints: 10 },
     },
     monk: {
       id: 'monk',
       name: 'MONK',
       lines: ['LONG NARROW PALM', 'SWATS ALL IN FRONT'],
-      parry: { radius: 30, arcDegrees: 90, maxKillsPerPulse: 8 },
+      parry: { radius: 38, arcDegrees: 90, maxKillsPerPulse: 8, cooldownSeconds: 1.85, whiffCooldownSeconds: 2, perfectRadius: 17 },
       dashDistance: 80,
       ability: { kind: 'none' },
     },

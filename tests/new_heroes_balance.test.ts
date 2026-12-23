@@ -1,0 +1,51 @@
+/**
+ * The balance gates of the new heroes (FEATURES.newHeroes, stage H3), frozen: the reference player (tests/skilled.ts, the
+ * same for every hero) on the seeds the numbers were tuned on. The long version, with seeds 1-150 and every difficulty:
+ * NG_FLAGS=newHeroes npx vite-node tools/bot/balance.ts 150 hard. A rules change that moves these on purpose re-tunes the
+ * NEW heroes' numbers only (src/data/features.ts), never the Knight or the Wisp.
+ */
+import { describe, expect, it } from 'vitest';
+import { withFeatures } from '../src/data/features';
+import { heroIds, type HeroId } from '../src/data/heroes';
+import { Sim } from '../src/sim/sim';
+import { SkilledBot } from './skilled';
+
+const median = (a: number[]): number => [...a].sort((x, y) => x - y)[Math.floor((a.length - 1) / 2 + 0.5)]!;
+
+describe('balance gates of the four heroes', () => {
+  it('Hard, seeds 1-50: the weakest hero is at most 12% below the strongest in median survival and in median score', () => {
+    const F = withFeatures('newHeroes');
+    const rows = heroIds(F).map((hero) => {
+      const surv: number[] = [];
+      const score: number[] = [];
+      for (let seed = 1; seed <= 50; seed++) {
+        const sim = new Sim(seed * 7919, 'hard', { hero, features: F });
+        const bot = new SkilledBot(seed);
+        while (sim.state.alive && sim.state.tick < 60 * 270) sim.step(bot.input(sim));
+        surv.push(sim.state.survivalTicks / 60);
+        score.push(sim.score);
+      }
+      return { hero, surv: median(surv), score: median(score) };
+    });
+    expect(rows.map((r) => r.hero)).toEqual(['knight', 'wisp', 'mage', 'monk']);
+    for (const k of ['surv', 'score'] as const) {
+      const v = rows.map((r) => r[k]);
+      expect(Math.min(...v) / Math.max(...v), `${k} ${JSON.stringify(rows)}`).toBeGreaterThanOrEqual(0.88);
+    }
+  }, 60_000);
+
+  it('Easy: each new hero beats each new boss in at least 8 of 10 first encounters, boss moves and hunts on', () => {
+    const F = withFeatures('newHeroes', 'bosses', 'bossOrder', 'bossMotion', 'bossMoves', 'knot', 'briar');
+    for (const hero of ['mage', 'monk'] as HeroId[])
+      for (const firstBoss of ['thorn', 'toller'] as const) {
+        let won = 0;
+        for (let seed = 1; seed <= 10; seed++) {
+          const sim = new Sim(seed * 7919, 'easy', { hero, features: F, startWave: 3, firstBoss });
+          const bot = new SkilledBot(seed);
+          while (sim.state.alive && sim.state.bossesDefeated === 0 && sim.state.tick < 60 * 120) sim.step(bot.input(sim));
+          won += sim.state.bossesDefeated;
+        }
+        expect(won, `${hero} against ${firstBoss}`).toBeGreaterThanOrEqual(8);
+      }
+  }, 60_000);
+});

@@ -55,6 +55,11 @@ export interface HeroDef {
     arcDegrees: number;
     activeSeconds?: number;
     maxKillsPerPulse?: number;
+    /** Recovery after a pulse that hit / that whiffed. Default: TUNING.parry.cooldownSeconds / whiffCooldownSeconds. */
+    cooldownSeconds?: number;
+    whiffCooldownSeconds?: number;
+    /** PERFECT: the shot's edge is this close (px). Default: radius x TUNING.parry.closeFraction. */
+    perfectRadius?: number;
   };
   dashDistance: number;
   /** The dash is an instant jump: the whole distance on its first tick (default: a glide of TUNING.dash.durationSeconds). */

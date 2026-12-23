@@ -1,6 +1,6 @@
 /**
  * Multiplier fix: every successful pulse steps the multiplier, a PERFECT parry (a destroyed projectile whose edge is
- * within parryRadius * parryCloseFrac) steps it once more; cap, 3 s reset, cracks and whiffs; Double Score; and the
+ * within parryPerfect = radius x closeFraction) steps it once more; cap, 3 s reset, cracks and whiffs; Double Score; and the
  * survival of the bots is exactly what it was before the change (scoring only).
  */
 import { describe, expect, it } from 'vitest';
@@ -40,14 +40,14 @@ describe('multiplier rule', () => {
 
   it('a PERFECT kill (edge within radius * closeFraction) steps twice and says so', () => {
     const { sim, p } = fresh();
-    orbAt(sim, p.parryRadius * p.parryCloseFrac - 0.01);
+    orbAt(sim, p.parryPerfect - 0.01);
     const ev = events(sim, parry());
     expect(sim.state.multiplier).toBe(p.multStart + 2 * p.multStep);
     expect(ev.find((e) => e.type === 'parry_hit')).toMatchObject({ perfect: true, multAfter: 1.5 });
     expect(ev.filter((e) => e.type === 'mult_step')).toEqual([expect.objectContaining({ multiplier: 1.5, perfect: true })]);
     // just outside the perfect edge: one step only
     const b = fresh();
-    orbAt(b.sim, b.p.parryRadius * b.p.parryCloseFrac + 0.01);
+    orbAt(b.sim, b.p.parryPerfect + 0.01);
     b.sim.step(parry());
     expect(b.sim.state.multiplier).toBe(b.p.multStart + b.p.multStep);
   });

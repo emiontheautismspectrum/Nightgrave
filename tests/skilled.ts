@@ -6,7 +6,12 @@
  * - dodges red threats and dashes through them when they are about to hit; walks to pickups when it is quiet;
  * - an ARC hero (Knight) turns to the threat it is about to parry like a human would: for a few ticks around the
  *   press it puts the cursor one step from the hero toward the threat: the aim follows the hero's movement, so it
- *   walks a little toward the threat (the honest cost).
+ *   walks a little toward the threat (the honest cost);
+ * - a LONG reach (the Monk's palm) is used: the press comes when the shot is as deep inside the zone as for the others,
+ *   counted from the zone's edge;
+ * - a BLINK hero (the Mage) looks where she lands (blinkDirection in tests/bot.ts) and then needs the reaction time to
+ *   find herself. All heroes dash for the same reasons (escape = false: only from what cannot be parried).
+ * The Knight, the Wisp and 'classic' are played exactly as before the new heroes.
  * Movement and dashing reuse the heuristic bot (tests/bot.ts) restricted to what it perceives.
  */
 import { BTN_DASH, BTN_PARRY, type InputFrame } from '../src/sim/input';
@@ -18,6 +23,11 @@ export const REACTION_TICKS = 12;
 /** Ticks before a planned parry press at which an arc hero starts turning to the threat. */
 export const TURN_LEAD = 3;
 
+/** A reach beyond this is a long one (the Knight's 23 px and the full rings are not). */
+const LONG_REACH = 24;
+/** Centre distance at which a parry is pressed: half the reach; with a long one, LONG_REACH / 2 inside its edge. */
+export const pressAt = (reach: number): number => (reach > LONG_REACH ? reach - LONG_REACH / 2 : reach * 0.5);
+
 export class SkilledBot {
   private rng: number;
   private parryAt = -1;
@@ -27,8 +37,11 @@ export class SkilledBot {
   /** The timing error of the current ring parry plan (FEATURES.bossMoves only). */
   private ringJitter = 0;
   private jitter = { x: 0, y: 0, until: 0 };
-  /** parry = false: the same human-like player that never parries (the dodge-only comparison). */
-  constructor(seed: number, private parry = true) {
+  /**
+   * parry = false: the same human-like player that never parries (the dodge-only comparison). escape = true: he also dashes
+   * out of a violet shot while the parry is cooling down (BotOptions.escape; not how the balance gate is measured).
+   */
+  constructor(seed: number, private parry = true, private escape = false) {
     this.rng = (seed * 2654435761) >>> 0 || 1;
   }
   private rnd(): number {
@@ -41,6 +54,13 @@ export class SkilledBot {
     const p = sim.params;
     const h = s.hero;
     const t = s.tick;
+    // a BLINK: at once everything is somewhere else, so like for anything new the player first needs the reaction time to
+    // find herself (as long as a glide takes the controls away); until then she neither steers nor parries
+    if (p.blink && t - h.dashStart < REACTION_TICKS) {
+      this.parryAt = -1;
+      this.turnUntil = -1;
+      return { cursor: true, mx: Math.round(h.x), my: Math.round(h.y), buttons: 0 };
+    }
     // perception: only threats seen for >= the reaction time
     const seen = s.projectiles.filter((pr) => t - pr.born >= REACTION_TICKS && !isFading(s, pr));
     const all = s.projectiles;
@@ -52,7 +72,7 @@ export class SkilledBot {
     if (walls) s.walls = walls.filter((w) => t - w.start >= REACTION_TICKS);
     let f: InputFrame;
     try {
-      f = botInput(sim, { parry: false, beamDash: true, ringParry: this.parry });
+      f = botInput(sim, { parry: false, beamDash: true, ringParry: this.parry, escape: this.escape });
     } finally {
       s.projectiles = all;
       if (knots) s.knots = knots;
@@ -68,6 +88,8 @@ export class SkilledBot {
     if (s.pickup && !near && !beam && !(f.buttons & BTN_DASH) && !wallSoon(sim, 240)) f = { cursor: true, mx: Math.round(s.pickup.x), my: Math.round(s.pickup.y), buttons: f.buttons };
 
     // parry: find the first perceived violet threat that will actually reach the hero and when it gets "close"
+    const close = pressAt(p.parryRadius);
+    const deep = p.parryRadius > LONG_REACH ? close + 2.4 : p.parryRadius * 0.6;
     let buttons = f.buttons & ~BTN_PARRY;
     // the Toller's ring (FEATURES.bossMoves only): keep the parry for a ring that arrives within a parry cooldown
     // (the shots are dodged meanwhile), as a careful player would
@@ -85,9 +107,9 @@ export class SkilledBot {
         const cx = rx + pr.vx * tc;
         const cy = ry + pr.vy * tc;
         if (Math.hypot(cx, cy) > p.heroRadius + pr.radius + 4) continue; // it would miss anyway
-        // the tick at which it is inside ~half the parry radius
+        // the tick at which it is inside ~half the parry radius (a long reach: as deep inside its edge)
         const d = Math.hypot(rx, ry);
-        const want = Math.max(0, (d - p.parryRadius * 0.5) / Math.sqrt(v2));
+        const want = Math.max(0, (d - close) / Math.sqrt(v2));
         if (want < best) {
           best = want;
           this.target = pr.id;
@@ -98,7 +120,7 @@ export class SkilledBot {
         if (!pr.parryable) continue;
         const rx = pr.x - h.x;
         const ry = pr.y - h.y;
-        if (Math.hypot(rx, ry) < p.parryRadius * 0.6 + pr.radius && rx * pr.vx + ry * pr.vy < 0 && best > 0) {
+        if (Math.hypot(rx, ry) < deep + pr.radius && rx * pr.vx + ry * pr.vy < 0 && best > 0) {
           best = 0;
           this.target = pr.id;
         }
@@ -130,7 +152,7 @@ export class SkilledBot {
     const ra = s.rings && s.rings.length ? ringAhead(sim) : null;
     if (this.parry && ra && (this.parryAt < 0 || this.target === ra.ring.id) && parryCooldownLeft(s, p) <= ra.ticks) {
       const v = ra.ring.phase === 'grow' ? ra.ring.speed : ra.ring.back;
-      const want = ra.ring.phase === 'hold' ? Infinity : Math.max(0, ra.gap - p.parryRadius * 0.5) / v;
+      const want = ra.ring.phase === 'hold' ? Infinity : Math.max(0, ra.gap - close) / v;
       if (want < 40) {
         if (this.target !== ra.ring.id || this.parryAt < 0) this.ringJitter = Math.round((this.rnd() - 0.5) * 4.999);
         const at = t + Math.max(parryCooldownLeft(s, p), Math.round(want) + this.ringJitter);
