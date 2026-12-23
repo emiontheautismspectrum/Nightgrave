@@ -13,8 +13,9 @@
  */
 import manifest from '../../assets/atlas/manifest.json';
 import { FEATURE_FLAGS, withFeatures, type FeatureFlag, type Features } from '../data/features';
-import { isHeroId, type HeroId } from '../data/heroes';
+import { heroIds, isHeroId, type HeroId } from '../data/heroes';
 import { resolveKey, SKIN_IDS, type SkinId } from '../render/heroViews';
+import type { HeroChoice } from '../render/menus';
 import type { ForceAttack } from '../sim/boss';
 import type { BossKind, BossPattern } from '../sim/state';
 
@@ -85,6 +86,15 @@ export function parseDevHero(q: URLSearchParams, features?: Features): HeroId | 
   if (h === null || isHeroId(h, features)) return h;
   ignored(`hero "${h}" is not a hero of this build (mage and monk need flags=newHeroes)`);
   return null;
+}
+
+/**
+ * The hero of a preview's runs: `?hero=`, else the saved one, until another is picked on the title's hero page, which
+ * offers every hero of the build under the flags of the URL. Nothing of it is ever saved.
+ */
+export function previewHero(q: URLSearchParams, features: Features | undefined, saved: () => HeroId): HeroChoice {
+  let hero = parseDevHero(q, features);
+  return { heroes: heroIds(features), get: () => hero ?? saved(), set: (h) => (hero = h) };
 }
 
 /** Parse the preview parameters; null when the URL asks for none (then the run is an ordinary dev run). */

@@ -104,6 +104,10 @@ export class FakeObject extends Emitter {
     [this.x, this.y] = [x, y];
     return this;
   }
+  setY(y: number): this {
+    this.y = y;
+    return this;
+  }
   setDepth(d: number): this {
     this.depth = d;
     return this;
@@ -146,11 +150,17 @@ export class FakeObject extends Emitter {
     this.drawn = [w, h];
     return this;
   }
+  /** Set by setFontSize() only (the menu's rows on a phone); a text of the game screens counts 8 px per character. */
+  private fontPx = 8;
   setText(s: string): this {
     this.text = s;
-    this.width = s.length * 8;
-    this.height = 8;
+    this.width = s.length * this.fontPx;
+    this.height = this.fontPx;
     return this;
+  }
+  setFontSize(px: number): this {
+    this.fontPx = px;
+    return this.setText(this.text);
   }
   setSize(w: number, h: number): this {
     [this.width, this.height] = [w, h];
@@ -275,7 +285,7 @@ export class FakeScene {
     circle: (x: number, y: number, r: number) => this.put(new FakeObject(this, 'Arc', x, y)).setSize(2 * r, 2 * r),
     zone: (x: number, y: number, w: number, h: number) => this.put(new FakeObject(this, 'Zone', x, y)).setSize(w, h),
     bitmapText: (x: number, y: number, _k: string, s: string) => this.put(new FakeObject(this, 'Text', x, y)).setText(s).setOrigin(0),
-    container: (x: number, y: number, list: FakeObject[]) => {
+    container: (x: number, y: number, list: FakeObject[] = []) => {
       this.take(list);
       const c = this.put(new FakeObject(this, 'Container', x, y));
       c.list = list;
@@ -312,6 +322,7 @@ export class FakeScene {
 
 export const Phaser = {
   Scene: FakeScene,
+  GameObjects: { BitmapText: { [Symbol.hasInstance]: (o: unknown) => o instanceof FakeObject && o.type === 'Text' } },
   Scenes: { Events: { PRE_RENDER: 'prerender', SHUTDOWN: 'shutdown' } },
   Core: { Events: { BLUR: 'blur' } },
   Animations: { Events: { ANIMATION_COMPLETE: 'animationcomplete' } },
@@ -325,7 +336,7 @@ export function fakeBrowser(o: { reducedMotion?: boolean } = {}): void {
   const store = new Map<string, string>();
   const doc = Object.assign(new Emitter(), {
     addEventListener: () => {}, removeEventListener: () => {}, hidden: false, hasFocus: () => true, getElementById: () => null, activeElement: null,
-    body: { classList: { toggle: () => {}, contains: () => false }, style: {} },
+    body: { classList: { toggle: () => {}, contains: () => false }, style: {} }, documentElement: { lang: 'en' },
   });
   g.document = doc;
   g.window = Object.assign(g.window ?? {}, { innerWidth: 1280, innerHeight: 720, devicePixelRatio: 1, addEventListener: () => {}, removeEventListener: () => {} });

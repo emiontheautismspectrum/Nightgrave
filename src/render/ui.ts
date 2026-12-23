@@ -25,6 +25,8 @@ export interface MenuItem {
   /** Optional fixed position (e.g. heroes side by side); default: the centred vertical list. */
   x?: number;
   y?: number;
+  /** Desktop: the area that takes the mouse (part of the page's content) in place of the label's own. */
+  box?: { x: number; y: number; w: number; h: number };
 }
 
 export interface MenuPage {
@@ -47,6 +49,23 @@ export interface MenuPage {
   /** First row y (default 64) and row spacing (default 14). */
   top?: number;
   gap?: number;
+  /** Desktop: the items stand in this many columns, row by row: the four arrows move between neighbours. */
+  cols?: number;
+}
+
+/**
+ * Where an arrow leads among `n` items that stand in `cols` columns, row by row: to the neighbour, round the end of the
+ * row or the column, over the empty places of the last row.
+ */
+export function gridStep(n: number, cols: number, i: number, dx: number, dy: number): number {
+  const rows = Math.ceil(n / cols);
+  let c = i % cols;
+  let r = Math.floor(i / cols);
+  do {
+    c = (c + dx + cols) % cols;
+    r = (r + dy + rows) % rows;
+  } while (r * cols + c >= n);
+  return r * cols + c;
 }
 
 /**
@@ -458,7 +477,7 @@ export class MenuView {
         } else this.targets.push({ kind: 'row', i, x: g.mx, y, w: g.W - 2 * g.mx, h: g.rowH - 4, scrolls: true });
       } else {
         const b = t.getBounds();
-        this.targets.push({ kind: 'row', i, x: b.x - 8, y: t.y - t.height / 2 - 3, w: t.width + 16, h: 14, scrolls: true });
+        this.targets.push({ kind: 'row', i, ...(it.box ?? { x: b.x - 8, y: t.y - t.height / 2 - 3, w: t.width + 16, h: 14 }), scrolls: true });
       }
     });
     // the footer follows the lines unless it is pinned (portrait)
@@ -616,6 +635,8 @@ export class MenuView {
       x1 = Math.max(x1, b.right);
       y1 = Math.max(y1, b.bottom);
     }
+    if (!this.g.touch)
+      for (const { box: b } of this.page?.items ?? []) if (b) [x0, y0, x1, y1] = [Math.min(x0, b.x), Math.min(y0, b.y), Math.max(x1, b.x + b.w), Math.max(y1, b.y + b.h)];
     this.list.y = dy;
     if (!Number.isFinite(x0)) {
       this.panel.setVisible(false);
@@ -688,14 +709,22 @@ export class MenuView {
     this.refresh();
   }
 
-  private moveFocus(d: number): void {
+  /** The columns of the page shown (0 = a list, as on every phone). */
+  private cols(): number {
+    return this.g?.touch ? 0 : (this.page?.cols ?? 0);
+  }
+
+  /** Up / down the list; between neighbours (`dx`: left / right) on a page with columns. */
+  private moveFocus(d: number, dx = 0): void {
     const items = this.page?.items ?? [];
     if (!items.length) return;
     let i = this.focus;
-    for (let k = 0; k < items.length; k++) {
-      i = (i + d + items.length) % items.length;
-      if (!items[i]?.disabled) break;
-    }
+    if (this.cols()) i = gridStep(items.length, this.cols(), i, dx, d);
+    else
+      for (let k = 0; k < items.length; k++) {
+        i = (i + d + items.length) % items.length;
+        if (!items[i]?.disabled) break;
+      }
     this.focus = i;
     emitAudioEvent('ui_click');
     this.refresh();
@@ -719,7 +748,7 @@ export class MenuView {
       emitAudioEvent('ui_click');
       it.onLeft();
       this.refresh();
-    }
+    } else if (this.cols()) this.moveFocus(0, -1);
   }
   private right(): void {
     const it = this.current();
@@ -727,7 +756,7 @@ export class MenuView {
       emitAudioEvent('ui_click');
       it.onRight();
       this.refresh();
-    }
+    } else if (this.cols()) this.moveFocus(0, 1);
   }
   back(): void {
     if (!this.page?.onBack) return;

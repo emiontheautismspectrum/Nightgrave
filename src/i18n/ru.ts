@@ -153,6 +153,7 @@ export const ru: Catalog = {
   'link.contact': 'КОНТАКТ',
   'heroPage.title': 'ГЕРОЙ',
   'heroPage.facing': 'ЩИТ СМОТРИТ ТУДА, КУДА ИДЁШЬ',
+  'heroPage.facingAll': 'ГЕРОЙ СМОТРИТ, КУДА ИДЁТ',
 
   // ---- the run
   'hud.wave': 'ВОЛНА {n}',

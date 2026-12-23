@@ -1,5 +1,5 @@
 /**
- * The Monk's palm (FEATURES.newHeroes; docs/ASSETS_SPEC.md "The palm"): the pure half, no Phaser, unit-tested by
+ * The Monk's palm (FEATURES.newHeroes; docs/ASSETS_SPEC.md "The palm and the ward"): the pure half, no Phaser, unit-tested by
  * tests/monk_palm.test.ts. src/render/palmView.ts draws it, with and without the effects v2 layer: it is the only way to
  * read his parry.
  *

@@ -155,6 +155,8 @@ export const en = {
   'link.contact': 'CONTACT',
   'heroPage.title': 'HERO',
   'heroPage.facing': 'THE SHIELD FACES WHERE YOU MOVE',
+  /** The same rule on a page of more than two heroes (FEATURES.newHeroes, dark); one line on every phone (26 characters). */
+  'heroPage.facingAll': 'HEROES FACE WHERE YOU MOVE',
 
   // ---- the run
   'hud.wave': 'WAVE {n}',
