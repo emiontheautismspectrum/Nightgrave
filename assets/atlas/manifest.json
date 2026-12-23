@@ -1182,6 +1182,84 @@
    "h": 24,
    "w": 24
   },
+  "monk_dash": {
+   "frames": 3,
+   "group": "gameplay",
+   "h": 20,
+   "w": 20
+  },
+  "monk_dash_dn": {
+   "frames": 3,
+   "group": "gameplay",
+   "h": 20,
+   "w": 20
+  },
+  "monk_dash_up": {
+   "frames": 3,
+   "group": "gameplay",
+   "h": 20,
+   "w": 20
+  },
+  "monk_death": {
+   "frames": 8,
+   "group": "gameplay",
+   "h": 20,
+   "w": 20
+  },
+  "monk_idle": {
+   "frames": 6,
+   "group": "gameplay",
+   "h": 20,
+   "w": 20
+  },
+  "monk_idle_dn": {
+   "frames": 6,
+   "group": "gameplay",
+   "h": 20,
+   "w": 20
+  },
+  "monk_idle_up": {
+   "frames": 6,
+   "group": "gameplay",
+   "h": 20,
+   "w": 20
+  },
+  "monk_parry": {
+   "frames": 4,
+   "group": "gameplay",
+   "h": 20,
+   "w": 20
+  },
+  "monk_parry_dn": {
+   "frames": 4,
+   "group": "gameplay",
+   "h": 20,
+   "w": 20
+  },
+  "monk_parry_up": {
+   "frames": 4,
+   "group": "gameplay",
+   "h": 20,
+   "w": 20
+  },
+  "monk_run": {
+   "frames": 8,
+   "group": "gameplay",
+   "h": 20,
+   "w": 20
+  },
+  "monk_run_dn": {
+   "frames": 8,
+   "group": "gameplay",
+   "h": 20,
+   "w": 20
+  },
+  "monk_run_up": {
+   "frames": 8,
+   "group": "gameplay",
+   "h": 20,
+   "w": 20
+  },
   "mushroom_0": {
    "frames": 2,
    "group": "arena",

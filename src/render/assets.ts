@@ -43,6 +43,11 @@ const ANIM: Partial<Record<SpriteName, { fps: number; loop: boolean }>> = {
   mage_death: { fps: 10, loop: false },
   mage_ward: { fps: 6, loop: true },
   mage_blink_flash: { fps: 15, loop: false },
+  monk_idle: { fps: 6, loop: true },
+  monk_run: { fps: 14, loop: true }, // a light quick step
+  monk_parry: { fps: 20, loop: false },
+  monk_dash: { fps: 15, loop: false }, // the whole mist-step in one dash (0.2 s)
+  monk_death: { fps: 10, loop: false },
   orb_small: { fps: 6, loop: true },
   orb_large: { fps: 4, loop: true },
   orb_armored: { fps: 4, loop: true },
