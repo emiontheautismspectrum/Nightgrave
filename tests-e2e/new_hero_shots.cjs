@@ -1,9 +1,11 @@
 /**
- * Review pictures of the Mage and the Monk (FEATURES.newHeroes, dark): docs/screenshots/h3_heroes/ palm.png, ward.png and
- * hero_page.png. Staged on the lab of tests-e2e/fx_lab.cjs (a fixed seed, clock and dice): the hero stands on a chosen
- * spot, the director is silenced and the threats are put where they are wanted. Run: node tests-e2e/new_hero_shots.cjs
+ * Review pictures of the Mage and the Monk (FEATURES.newHeroes, dark): docs/screenshots/h3_heroes/ palm.png, palm.gif,
+ * ward.png and hero_page.png. Staged on the lab of tests-e2e/fx_lab.cjs (a fixed seed, clock and dice): the hero stands on
+ * a chosen spot, the director is silenced and the threats are put where they are wanted.
+ * Run: node tests-e2e/new_hero_shots.cjs [palm|ward|page ...] (default: all of them)
  */
 const fs = require('node:fs');
+const os = require('node:os');
 const path = require('node:path');
 const { execFileSync } = require('node:child_process');
 const L = require('./fx_lab.cjs');
@@ -59,26 +61,42 @@ async function open(browser, url, hero, o = {}) {
     },
     put: (...a) => p.page.evaluate((q) => window.__stage.put(...q), a),
     press: (buttons) => p.page.evaluate((b) => (window.__stage.in.buttons = b), buttons),
+    /** Exactly `n` ticks (a pumped frame may hold none or two); from the first call on the stage moves only this way. */
+    step: (n) => p.page.evaluate((m) => {
+      window.__ngManual = true;
+      for (let i = 0; i < m; i++) {
+        window.__ngDebug.step(1);
+        window.__pump(1000 / 60); // (sparks and labels go by the clock)
+      }
+    }, n),
     cell: async (caption, c = at) => ({ caption, png: (await L.shot(p.page)).png.toString('base64'), x: c.x, y: c.y }),
   };
   await ticks(5);
   return t;
 }
 
+/** The Monk's palm: which ticks after the press the sheet shows; the film has all of them up to FILM. */
+const PALM_TICKS = [[1, 'tick 1'], [2, 'tick 2'], [3, 'tick 3'], [4, 'tick 4: the strike'], [8, 'tick 8: it dissolves'], [30, 'recovering']];
+const FILM = 15;
 async function palmRow(browser, url, label, deg, o = {}, threats = []) {
   const t = await open(browser, url, 'monk', o);
-  const cells = [];
+  const film = [];
   await t.aim(deg);
   for (const q of threats) await t.put(...q);
   await t.ticks(SHOWN);
-  cells.push(await t.cell(`${label}: at rest`));
+  const cells = [await t.cell(`${label}: at rest`)];
+  film.push(cells[0]);
   await t.press(1);
-  for (const [n, name] of [[1, 'pulse, tick 1'], [2, 'tick 3'], [4, 'tick 7: over'], [20, 'recovering']]) {
-    await t.ticks(n);
-    cells.push(await t.cell(name));
+  for (let k = 1; k <= PALM_TICKS.at(-1)[0]; k++) {
+    await t.step(1);
+    const name = PALM_TICKS.find(([n]) => n === k)?.[1];
+    if (!name && k > FILM) continue;
+    const c = await t.cell(name ?? '');
+    if (name) cells.push(c);
+    if (k <= FILM) film.push(c);
   }
   await t.close();
-  return { cells, errors: t.errors };
+  return { cells, film, errors: t.errors };
 }
 
 /** Wards of four ages on four kinds of ground (the ward is put there: a real one stands where she parried). */
@@ -124,11 +142,11 @@ async function blinkRow(browser, url) {
   return { cells, errors: t.errors };
 }
 
-/** Rows of cut-outs, 96 x 96 game px round the given centre (the palm reaches 42 px), 3x, with captions. */
-async function sheet(browser, name, rows) {
+/** Rows of cut-outs, `size` x `size` game px round the given centre, `zoom` times as big, with captions. */
+async function sheet(browser, name, rows, size = 96, zoom = 3) {
   const page = await browser.newPage({ viewport: { width: 200, height: 200 } });
   await page.setContent('<style>body{margin:0;color:#d9d2c0;font:12px sans-serif}main{display:inline-block;padding:6px 6px 0;background:#0b0d12}div{display:flex;gap:6px}figure{margin:0 0 6px}canvas{display:block;margin-top:2px}</style><main></main>');
-  await page.evaluate(async (rs) => {
+  await page.evaluate(async ([rs, px, z]) => {
     for (const r of rs) {
       const div = document.createElement('div');
       document.querySelector('main').append(div);
@@ -136,19 +154,63 @@ async function sheet(browser, name, rows) {
         const im = new Image();
         im.src = `data:image/png;base64,${c.png}`;
         await im.decode();
-        const cv = Object.assign(document.createElement('canvas'), { width: 288, height: 288 });
+        const cv = Object.assign(document.createElement('canvas'), { width: px * z, height: px * z });
         const g = cv.getContext('2d');
         g.imageSmoothingEnabled = false;
         const k = im.width / 480;
-        g.drawImage(im, (c.x - 48) * k, (c.y - 48) * k, 96 * k, 96 * k, 0, 0, 288, 288);
+        g.drawImage(im, (c.x - px / 2) * k, (c.y - px / 2) * k, px * k, px * k, 0, 0, px * z, px * z);
         const f = document.createElement('figure');
         f.append(c.caption, cv);
         div.append(f);
       }
     }
-  }, rows);
+  }, [rows, size, zoom]);
   await (await page.$('main')).screenshot({ path: path.join(OUT, `${name}.png`) });
   await page.close();
+}
+
+/**
+ * The films of all directions side by side as one looping GIF: once at 5/6 of the real speed (a GIF frame lasts 20 ms at
+ * least, a tick 16.7), then slowly. Four in a row, `size` game px each, twice as big.
+ */
+async function film(browser, name, films, size = 112, zoom = 2) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'palm-'));
+  const page = await browser.newPage({ viewport: { width: 200, height: 200 } });
+  try {
+    const frames = await page.evaluate(async ([fs2, px, z]) => {
+      const out = [];
+      for (let i = 0; i < fs2[0].length; i++) {
+        const cv = Object.assign(document.createElement('canvas'), { width: 4 * px * z, height: Math.ceil(fs2.length / 4) * px * z });
+        const g = cv.getContext('2d');
+        g.imageSmoothingEnabled = false;
+        for (const [n, f] of fs2.entries()) {
+          const im = new Image();
+          im.src = `data:image/png;base64,${f[i].png}`;
+          await im.decode();
+          const k = im.width / 480;
+          g.drawImage(im, (f[i].x - px / 2) * k, (f[i].y - px / 2) * k, px * k, px * k, (n % 4) * px * z, Math.floor(n / 4) * px * z, px * z, px * z);
+        }
+        out.push(cv.toDataURL('image/png').split(',')[1]);
+      }
+      return out;
+    }, [films, size, zoom]);
+    frames.forEach((f, i) => fs.writeFileSync(path.join(dir, `${String(i).padStart(2, '0')}.png`), Buffer.from(f, 'base64')));
+    execFileSync('python3', ['-c', `
+import sys, glob
+from PIL import Image
+f = [Image.open(p).convert('RGB') for p in sorted(glob.glob(sys.argv[1] + '/*.png'))]
+strip = Image.new('RGB', (f[0].width, f[0].height * len(f)))
+for i, p in enumerate(f): strip.paste(p, (0, i * p.height))
+pal = strip.quantize(64)
+q = [p.quantize(palette=pal, dither=Image.Dither.NONE) for p in f]
+n = len(q) - 1
+play = [(0, 600)] + [(i, 20) for i in range(1, n + 1)] + [(0, 900)] + [(i, 140) for i in range(1, n + 1)]
+q[0].save(sys.argv[2], save_all=True, append_images=[q[i] for i, _ in play[1:]], duration=[t for _, t in play], loop=0, optimize=False, disposal=1)
+`, dir, path.join(OUT, `${name}.gif`)]);
+  } finally {
+    await page.close();
+    fs.rmSync(dir, { recursive: true });
+  }
 }
 
 /** Smaller files: 256 colours are plenty for pixel art. */
@@ -187,22 +249,40 @@ async function heroPages(browser, url) {
 
 (async () => {
   fs.mkdirSync(OUT, { recursive: true });
+  const only = process.argv.slice(2);
+  const wanted = (what) => !only.length || only.includes(what);
   const srv = await L.serve(L.ROOT, 4318);
   const browser = await L.chromium.launch();
   const errors = [];
+  const note = (rows) => errors.push(...rows.flatMap((r) => r.errors ?? []));
   try {
     const still = { settings: { reducedFlashes: true, effects: 'low' } };
-    const threats = [['orb_small', 34, -8], ['blade', 30, 16]];
-    const palm = await Promise.all([
-      palmRow(browser, srv.url, 'right, with a violet and a red threat', 0, {}, threats),
-      palmRow(browser, srv.url, 'up-left, effects v2', 215, { query: '&fx=2' }),
-      palmRow(browser, srv.url, 'down, low effects + reduced flashes', 90, still),
-    ]);
-    const mage = await Promise.all([wardRow(browser, srv.url, ''), wardRow(browser, srv.url, 'fx v2', { query: '&fx=2' }), wardRow(browser, srv.url, 'low + reduced', still), blinkRow(browser, srv.url)]);
-    await sheet(browser, 'palm', palm.map((r) => r.cells));
-    await sheet(browser, 'ward', mage.map((r) => r.cells));
-    errors.push(...[...palm, ...mage].flatMap((r) => r.errors ?? []), ...(await heroPages(browser, srv.url)));
-    shrink('palm', 'ward', 'hero_page');
+    if (wanted('palm')) {
+      const eight = [['right', 0], ['down-right', 45], ['down', 90], ['down-left', 135], ['left', 180], ['up-left', 225], ['up', 270], ['up-right', 315]];
+      const row = (label, deg, ...a) => () => palmRow(browser, srv.url, label, deg, ...a);
+      const jobs = [
+        ...eight.map(([label, deg]) => row(label, deg)),
+        row('right, a violet and a red threat', 0, {}, [['orb_small', 34, -8], ['blade', 24, 12]]),
+        row('up-left, effects v2', 215, { query: '&fx=2' }, [['orb_small', -24, -26]]),
+        row('down, low fx, reduced flashes', 90, still),
+      ];
+      const palm = [];
+      while (jobs.length) palm.push(...(await Promise.all(jobs.splice(0, 4).map((f) => f()))));
+      note(palm);
+      await sheet(browser, 'palm', palm.map((r) => r.cells), 112, 2);
+      await film(browser, 'palm', palm.slice(0, eight.length).map((r) => r.film));
+      shrink('palm');
+    }
+    if (wanted('ward')) {
+      const mage = await Promise.all([wardRow(browser, srv.url, ''), wardRow(browser, srv.url, 'fx v2', { query: '&fx=2' }), wardRow(browser, srv.url, 'low + reduced', still), blinkRow(browser, srv.url)]);
+      note(mage);
+      await sheet(browser, 'ward', mage.map((r) => r.cells));
+      shrink('ward');
+    }
+    if (wanted('page')) {
+      errors.push(...(await heroPages(browser, srv.url)));
+      shrink('hero_page');
+    }
   } finally {
     await browser.close();
     srv.stop();
