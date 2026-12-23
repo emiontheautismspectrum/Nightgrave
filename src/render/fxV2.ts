@@ -57,6 +57,8 @@ export const FX_RULES = {
   pickupCue: { low: 'off', flashes: 'quiet', motion: 'off' },
   /** Parry shockwave and sparks. Quiet: a few sparks, no ring. */
   parry: { low: 'off', flashes: 'quiet', motion: 'off' },
+  /** The flash of a shield parry (`knight_bash`; the shield and its band are information and no effect: knightShield.ts). */
+  bash: { low: 'off', flashes: 'off', motion: 'quiet' },
   /** The Knight's dash: afterimages and a streak (never the Wisp's: hers is the game's own). Quiet: one afterimage, no streak. */
   dash: { low: 'off', flashes: 'quiet', motion: 'off' },
   /** The hero's death: embers. Quiet: a few. */
@@ -102,7 +104,7 @@ export const fxModes = (c: FxControls): FxModes => MODES[(c.low ? 1 : 0) | (c.fl
 // ------------------------------------------------------------------ numbers
 
 /** Draw order of the layer: all below the ground telegraphs (GameScene D_GROUND_TELE = 3). */
-export const FX_DEPTH = { detail: 2, light: 2.1, fog: 2.2, edge: 2.4, hero: 2.5, glow: 2.6, ghost: 2.7, parts: 2.8 } as const;
+export const FX_DEPTH = { detail: 2, light: 2.1, fog: 2.2, edge: 2.4, hero: 2.5, glow: 2.6, ghost: 2.7, parts: 2.8, shield: 2.95 } as const;
 /** The pickup, raised above every y-sorted prop; a threat or the hero near it is raised above it in turn. */
 export const PICKUP_DEPTH = 997;
 
@@ -305,14 +307,15 @@ export const glowFrame = (kind: Projectile['kind']): number => (kind === 'wraith
 
 /**
  * Mark every threat and every telegraph of the current state: projectiles, runes, casters, sigils, knots, walls, beams,
- * the Toller's rings and chain, and the boss with its wind-up cues.
+ * the Toller's rings and chain, and the boss with its wind-up cues. `bodies` = false: only what lies on the ground or is
+ * drawn as a line (no projectiles, no casters).
  */
-export function stampThreats(g: KeepOut, st: SimState, p: SimParams, bossBox: readonly [number, number, number, number] | null): void {
+export function stampThreats(g: KeepOut, st: SimState, p: SimParams, bossBox: readonly [number, number, number, number] | null, bodies = true): void {
   const K = FX.keepOut;
   g.clear();
-  for (const pr of st.projectiles) g.spot(Math.round(pr.x), Math.round(pr.y), spriteHalf(pr.kind) + K);
+  if (bodies) for (const pr of st.projectiles) g.spot(Math.round(pr.x), Math.round(pr.y), spriteHalf(pr.kind) + K);
   for (const t of st.telegraphs) g.spot(t.x, t.y, 6 + K);
-  for (const c of st.casters) g.box(c.x - 10 - K, c.y - 22 - K, c.x + 10 + K, c.y + 5 + K);
+  if (bodies) for (const c of st.casters) g.box(c.x - 10 - K, c.y - 22 - K, c.x + 10 + K, c.y + 5 + K);
   for (const s of st.sigils) g.spot(s.x, s.y, 16 + K);
   if (st.knots) for (const k of st.knots) g.spot(k.x, k.y, 6 + K);
   if (st.walls)

@@ -221,6 +221,10 @@ The title lives in ONE constant (`TITLE` in `src/config.ts`); it must be trivial
   again, the floor darkens, the crows leave, the fog gathers at the edges, one signature per boss (vines, ripples, cold mist,
   eyes). Mood, never information: it knows of no wind-up; no red, no violet, teal only for the Lich King. `&relief=1` (preview)
   leaves a boss two attacks.
+- The magic shield (stage H2, part of effects v2, so DARK with `FX_V2`; docs/ASSETS_SPEC.md): with the layer on, the arc of every
+  ARC hero is replaced by a golden translucent copy of his shield in front of him (`src/render/knightShield.ts` pure,
+  `knightShieldView.ts`); a pulse turns it into a band that IS `arcGeom`, only while the sim parries; dim = the parry is not
+  ready. Under every threat, telegraph and pickup, and dark round them. With the layer off the old arc is drawn as ever.
 - Light v2 (an experiment, DARK; docs/LIGHT_V2.md): smooth light on the floor (beams, pools at lamps, hero and boss), `LIGHT_V2`
   in `src/render/lightV2.ts`, dev preview `?light=1`. Everything it draws stays below depth 3 (under every telegraph); after
   changing a number run `tools/check_readability.py` and `LOOK=light=1 node tests-e2e/fx_audit.cjs`.

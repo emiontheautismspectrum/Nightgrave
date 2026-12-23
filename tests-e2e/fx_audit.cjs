@@ -8,6 +8,8 @@
  *    tools/check_readability.py: on >= its threshold
  *    (violet 3.0, red 2.5) or within 5% of the old look at the line; where the old look is already below it (over a prop)
  *    it may lose at most 15%, and the share of threats below the threshold stays under the tool's goal (violet 10%, red 25%).
+ * What a prop covers that is more translucent now (it lies over the golden shield) may only become truer too.
+ * The pixels under the Knight's old arc (drawn over everything) are left out: the golden shield took its place.
  * Run: node tests-e2e/fx_audit.cjs [names]   (starts its own dev server; writes nothing)
  * The light layer (docs/LIGHT_V2.md) instead of the effects: LOOK=light=1, both together: LOOK='light=1&fx=2'.
  */
@@ -67,7 +69,12 @@ function look() {
   if (A && S.tick >= A.windStart && S.tick <= A.fire && /^(beam|pendulum|lash)$/.test(A.pattern)) for (let d = 30; d < 130; d += 2) at(S.boss.x + A.dirX * d, S.boss.y + A.dirY * d);
   const labels = s.children.list.filter((q) => q.type === 'BitmapText' && q.visible && q.depth === 1007).map((q) => { const b = q.getBounds(); return [b.x - 1, b.y - 1, b.right + 1, b.bottom + 1]; });
   const st = s.sim.state;
-  return { tick: st.tick, alive: st.alive, w: o.width, h: o.height, px: (() => { const d = cx.getImageData(0, 0, o.width, o.height).data; let b = ''; for (let i = 0; i < d.length; i += 0x8000) b += String.fromCharCode(...d.subarray(i, i + 0x8000)); return btoa(b); })(), items, lines, labels, masks: Object.fromEntries(items.map((i) => [i.m, masks[i.m]])),
+  // the old look lays the violet arc of the Knight OVER everything, the golden shield of the layer lies under it: where
+  // the old arc covered a pixel the two looks cannot be equal (window.__nightgrave.arc: the arc as drawn)
+  const drawn = window.__nightgrave?.arc;
+  const arc = drawn && !drawn.shield ? s.arcPx.slice(0, drawn.pixels * 2) : [];
+  return { arc, tick: st.tick, alive: st.alive, w: o.width, h: o.height, px: (() => { const d = cx.getImageData(0, 0, o.width, o.height).data; let b = ''; for (let i = 0; i < d.length; i += 0x8000) b += String.fromCharCode(...d.subarray(i, i + 0x8000)); return btoa(b); })(), items, lines, labels, masks: Object.fromEntries(items.map((i) => [i.m, masks[i.m]])),
+    props: s.props.map((q) => [q.x0, q.y0, q.x1, q.y1, q.s.alpha]),
     crows: s.children.list.filter((q) => q.frame && /^crow_/.test(q.frame.name)).map((q) => [q.x, q.y]),
     pickup: st.pickup && [st.pickup.x, st.pickup.y], score: st.score };
 }
@@ -90,10 +97,12 @@ const HUE = { violet: 0x9b6bff, red: 0xd12b3a };
     if (off.tick !== on.tick || off.score !== on.score) return void bad.push(`${at}: the runs differ (${off.tick} / ${on.tick})`);
     const { w, h } = on;
     const covered = (x, y) => [...off.labels, ...on.labels].some((b) => x >= b[0] && x < b[2] && y >= b[1] && y < b[3]);
+    const arced = new Uint8Array(w * h);
+    if (!on.arc.length) for (let i = 0; i < off.arc.length; i += 2) if (off.arc[i] >= 0 && off.arc[i] < w && off.arc[i + 1] >= 0 && off.arc[i + 1] < h) arced[off.arc[i + 1] * w + off.arc[i]] = 1;
     const whole = new Uint8Array(w * h);
     for (const it of on.items) for (const [mx, my] of on.masks[it.m]) if (it.x + mx >= 0 && it.x + mx < w && it.y + my >= 0 && it.y + my < h) whole[(it.y + my) * w + it.x + mx] = 1;
     for (const [x, y] of on.lines) {
-      if (x < 0 || y < 18 || x >= w || y >= h || covered(x, y)) continue;
+      if (x < 0 || y < 18 || x >= w || y >= h || covered(x, y) || arced[y * w + x]) continue;
       const [a, z] = [on.px[y * w + x], off.px[y * w + x]];
       if ((z & 255) < 90 || (z & 255) < 2 * ((z >> 8) & 255)) continue; // not red here (under a prop, between two dots)
       sum.lines++;
@@ -111,7 +120,7 @@ const HUE = { violet: 0x9b6bff, red: 0xd12b3a };
       for (const [mx, my, r, g, b] of mask) {
         const [x, y] = [it.x + mx, it.y + my];
         own.add(y * w + x);
-        if (x < 0 || y < 18 || x >= w || y >= h || covered(x, y)) continue;
+        if (x < 0 || y < 18 || x >= w || y >= h || covered(x, y) || arced[y * w + x]) continue;
         const [a, z] = [on.px[y * w + x], off.px[y * w + x]];
         seen++;
         if (a !== z) diff++;
@@ -131,7 +140,9 @@ const HUE = { violet: 0x9b6bff, red: 0xd12b3a };
       if (near) sum.near++;
       // the crows of the gallows leave when a boss comes (the boss scene): what they covered may only become truer
       const crow = off.crows.some(([x, y]) => x < it.x + it.fw && x + 8 > it.x && y < it.y + it.fh && y + 6 > it.y);
-      if (near ? errOn > errOff * 1.02 + 6 * seen : crow ? errOn > errOff : diff) bad.push(`${at}: ${it.n} at ${it.x},${it.y}: ${diff} of ${seen} own pixels changed`);
+      // a prop over the golden shield is translucent, as one over the hero: what it covered may only become truer
+      const bared = on.props.some(([x0, y0, x1, y1, a], i) => a < off.props[i][4] && x0 < it.x + it.fw && x1 > it.x && y0 < it.y + it.fh && y1 > it.y);
+      if (near ? errOn > errOff * 1.02 + 6 * seen : crow || bared ? errOn > errOff : diff) bad.push(`${at}: ${it.n} at ${it.x},${it.y}: ${diff} of ${seen} own pixels changed`);
       if ((it.kind !== 'violet' && it.kind !== 'red') || !body[2]) continue;
       // the ring: 3 px round the silhouette, without other objects and popups
       const ring = new Set();
@@ -139,7 +150,7 @@ const HUE = { violet: 0x9b6bff, red: 0xd12b3a };
       const sums = [0, 0, 0];
       for (const i of ring) {
         const [x, y] = [((i % w) + w) % w, Math.floor(i / w)];
-        if (own.has(i) || y < 18 || y >= h || whole[i] || covered(x, y)) continue;
+        if (own.has(i) || y < 18 || y >= h || whole[i] || covered(x, y) || arced[i]) continue;
         sums[0] += lum(on.px[i]);
         sums[1] += lum(off.px[i]);
         sums[2]++;

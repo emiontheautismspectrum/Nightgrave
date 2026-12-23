@@ -38,6 +38,12 @@ describe('production bundle', () => {
         expect(bossScene).toContain(`${name}:`);
         expect(js).not.toContain(name);
       }
+      // the golden shield of the arc heroes (src/render/knightShield.ts): the old arc is what production draws
+      const shield = readFileSync(join(__dirname, '../src/render/knightShield.ts'), 'utf8');
+      for (const name of ['bandMiddle', 'collapseSoft', 'bashTicks']) {
+        expect(shield).toContain(`${name}:`);
+        expect(js).not.toContain(name);
+      }
       // the LIGHT_V2 layer (?light=1, src/render/lightV2.ts) likewise: its textures' names, its parameter, its debug object
       expect(js).not.toMatch(/get\(["'`]light["'`]\)/);
       expect(js).not.toMatch(/light_v2|__ngLight|swayTicks/);

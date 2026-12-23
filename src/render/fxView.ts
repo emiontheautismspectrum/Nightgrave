@@ -21,6 +21,7 @@ import {
   spriteHalf, stampThreats, type FxControls, type FxModes,
 } from './fxV2';
 import { BossSceneView, type SceneHost } from './bossSceneView';
+import { KnightShieldView } from './knightShieldView';
 import type { ViewRect } from './camera';
 import type { EdgeMarker } from './edgeMarkers';
 import { clusterMarkers, drawMarkers, MARKER_RULES, MarkerMemory, type MarkerPen } from './markerView';
@@ -68,6 +69,8 @@ export class FxView {
   private readonly details: Img[] = [];
   /** The arena reacts to a boss (src/render/bossScene.ts). */
   private readonly boss: BossSceneView;
+  /** The golden shield of an arc hero, in place of the old violet arc (src/render/knightShield.ts). */
+  readonly shield: KnightShieldView;
   /** Ticks of the layer's clock since the death that the boss scene has not made yet. */
   private owed = 0;
   /** Live popups: hidden as soon as a threat or the hero comes near them. */
@@ -106,6 +109,7 @@ export class FxView {
     const img = (name: SpriteName, depth: number, x = 0, y = 0): Img => scene.add.image(x, y, ATLAS, frame(name)).setDepth(depth).setVisible(false);
     this.g = scene.add.graphics().setDepth(FX_DEPTH.parts).setName('fx_v2_layer');
     this.edge = scene.add.graphics().setDepth(FX_DEPTH.edge);
+    this.shield = new KnightShieldView(scene);
     this.top = scene.add.graphics().setDepth(PICKUP_DEPTH - 0.1);
     this.pickGlow = img('fx_glow_gold', PICKUP_DEPTH - 0.05);
     this.heroGlow = img('fx_glow_hero', FX_DEPTH.hero);
@@ -155,6 +159,7 @@ export class FxView {
     this.dice.seed(seed);
     this.quiet();
     this.boss.reset();
+    this.shield.reset();
     this.owed = 0;
     this.marks = new MarkerMemory();
     this.now = 0;
@@ -176,6 +181,7 @@ export class FxView {
     const m = this.modes;
     const h = st.hero;
     this.boss.onEvent(e, st);
+    this.shield.onEvent(e, st);
     switch (e.type) {
       case 'parry_hit':
         if (m.parry !== 'off') this.parry(h.x, h.y - 2, e.x, e.y, e.perfect, m.parry === 'full');
@@ -517,6 +523,7 @@ export class FxView {
   tick(st: SimState, p: SimParams): void {
     this.now++;
     this.parts.step();
+    this.shield.tick(st);
     const m = this.modes;
     const d = this.dash;
     if (d && d.end < 0) {
@@ -581,7 +588,8 @@ export class FxView {
   // ---------------------------------------------------------------- drawing
 
   draw(st: SimState, p: SimParams): void {
-    const m = fxModes(this.host.controls());
+    const c = this.host.controls();
+    const m = fxModes(c);
     if (m !== this.modes) this.quiet(); // a control was switched in the middle of a run (or the automatic drop fired)
     this.modes = m;
     for (; this.owed > 0; this.owed--) if (!st.alive) this.boss.step(st, p, m);
@@ -599,6 +607,7 @@ export class FxView {
     this.drawParticles(st);
     this.maskHero = null;
     this.boss.draw(st, p, m, this.now);
+    this.shield.draw(st, p, c, m);
   }
 
   private stamp(st: SimState, p: SimParams): void {

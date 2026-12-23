@@ -25,17 +25,24 @@ async function play(r: LookRun, tick: number, each?: (s: Scene) => void): Promis
 
 describe('light and depth', () => {
   it('the layer changes neither the run nor anything else that is drawn', async () => {
+    const faded: Record<string, number[]> = { true: [], false: [] };
     const lines = async (fx: boolean): Promise<string[]> => {
       const out: string[] = [];
       await play(day('2026-11-02', { preview: { features: FEATURES, fx } }), 700, (s) => {
         if (s.sim.state.tick % 25) return;
-        // (the pickup is raised and popups may be left out: both have their own tests)
-        const rest = s.drawList().filter((o) => !isFx(o) && Math.abs(o.depth - 997) > 0.2 && !/^pickup/.test(o.frame) && o.depth !== 1007);
-        out.push(JSON.stringify(s.sim.state), ...rest.map(describeObject));
+        // (the pickup is raised and popups may be left out: both have their own tests; the golden shield takes the place of
+        // the Knight's old arc, and a prop over it is translucent: tests/knight_shield.test.ts)
+        const arc = (s as unknown as { arcGfx: FakeObject }).arcGfx;
+        const rest = s.drawList().filter((o) => !isFx(o) && Math.abs(o.depth - 997) > 0.2 && !/^pickup/.test(o.frame) && o.depth !== 1007 && o !== arc);
+        const props = new Map((s as unknown as { props: { s: FakeObject }[] }).props.map((q) => [q.s, q.s.alpha]));
+        faded[String(fx)]!.push(...props.values());
+        out.push(JSON.stringify(s.sim.state), ...rest.map((o) => (props.has(o) ? describeObject(o).replace(/ a[\d.]+ /, ' ') : describeObject(o))));
       });
       return out;
     };
     expect(await lines(true)).toEqual(await lines(false));
+    expect(faded.true!.length).toBe(faded.false!.length);
+    expect(faded.true!.every((a, i) => a <= faded.false![i]!), 'a prop may only be more translucent').toBe(true);
   });
 
   it('a violet projectile has a violet glow, a blade a red one, both under every telegraph', async () => {
@@ -221,7 +228,7 @@ describe('guarantees of the layer', () => {
           if (Math.abs(o.depth - FX_DEPTH.edge) < 1e-9) for (const c of fills) expect([c[1], Number(c[2]) <= FX.edge.nearMiss]).toEqual([FX_COL.bg0, true]);
           else
             for (const c of fills) {
-              expect(c[2]).toBe(1);
+              if (o.depth !== FX_DEPTH.shield) expect(c[2]).toBe(1); // (the magic shield is translucent by design)
               expect([FX_COL.violet, FX_COL.violetDark], 'a signal colour without a threat').not.toContain(c[1]);
             }
         }

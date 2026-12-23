@@ -1,5 +1,6 @@
 /**
- * The Knight's shield arc as drawn (pure geometry, no Phaser: unit-tested). It is the NOMINAL sim parry zone: centred
+ * The Knight's shield arc as drawn (pure geometry, no Phaser: unit-tested; with effects v2 the golden shield of
+ * src/render/knightShield.ts takes its place and uses the same `arcGeom`). It is the NOMINAL sim parry zone: centred
  * on the hero's SIM position (hero.x, hero.y: the point src/sim/parryZone.ts measures from, not the sprite), radius =
  * the hero's parry radius, spanning aim +- arcDegrees / 2. Both numbers come from the HeroDef in src/data/heroes.ts.
  * The real hit zone is a little more forgiving (+ projectile radius, + asin(r / d) at the arc ends, and everything
@@ -16,12 +17,20 @@ export interface ArcGeom {
   end: number;
 }
 
-/** The drawn arc for a hero at (x, y) aiming (aimX, aimY), or null for a full-ring hero (no persistent arc). */
-export function arcGeom(def: HeroDef, x: number, y: number, aimX: number, aimY: number): ArcGeom | null {
+/**
+ * The drawn arc for a hero at (x, y) aiming (aimX, aimY), or null for a full-ring hero (no persistent arc); written
+ * into `out` when the caller has one to reuse.
+ */
+export function arcGeom(def: HeroDef, x: number, y: number, aimX: number, aimY: number, out: ArcGeom = { cx: 0, cy: 0, r: 0, start: 0, end: 0 }): ArcGeom | null {
   if (def.parry.arcDegrees >= 360) return null;
   const aim = Math.atan2(aimY, aimX);
   const half = (def.parry.arcDegrees / 2) * (Math.PI / 180);
-  return { cx: x, cy: y, r: def.parry.radius, start: aim - half, end: aim + half };
+  out.cx = x;
+  out.cy = y;
+  out.r = def.parry.radius;
+  out.start = aim - half;
+  out.end = aim + half;
+  return out;
 }
 
 /**
