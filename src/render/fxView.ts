@@ -15,6 +15,7 @@ import { RUNES } from '../data/arena';
 import { ARENA_PROPS, ATLAS, frame, type SpriteName } from './assets';
 import { bossLook, useNewBossArt } from './bossArt';
 import { FEET_Y, ownView, type HeroView } from './heroViews';
+import { WARD_LOOK } from './mageWard';
 import {
   FX, FX_COL, FX_DEPTH, FxDice, fogLane, fxModes, glowFrame, KeepOut, nearMiss, Particles, P_FADE, P_FALL, P_AIR, P_MOTE, P_TOP, PICKUP_DEPTH, pulseShape,
   spriteHalf, stampThreats, type FxControls, type FxModes,
@@ -189,6 +190,7 @@ export class FxView {
         this.waveAt = -1;
         break;
       case 'trail_kill':
+      case 'ward_kill':
         if (m.parry !== 'off') this.sparks(e.x, e.y, m.parry === 'full' ? 4 : 2, FX_COL.gold, FX_COL.amber, 0.95);
         break;
       case 'guard_break':
@@ -612,6 +614,7 @@ export class FxView {
   private stamp(st: SimState, p: SimParams): void {
     const b = st.boss;
     stampThreats(this.keep, st, p, b ? bossLook(b.kind, useNewBossArt(p)).box : null);
+    if (st.ward) this.keep.spot(st.ward.x, st.ward.y, WARD_LOOK.to); // (not a threat, but it must stay as readable)
   }
 
   /**

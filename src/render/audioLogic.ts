@@ -129,6 +129,7 @@ export class SoundDiffer {
           out.push('dash');
           break;
         case 'guard_gain':
+        case 'ward_set': // (the Mage's ward has the sounds of the other two abilities: something is won, something burns)
           out.push('guard_gain');
           break;
         case 'guard_ready':
@@ -138,6 +139,7 @@ export class SoundDiffer {
           out.push('guard_break');
           break;
         case 'trail_kill':
+        case 'ward_kill':
           out.push('trail');
           break;
         case 'death':

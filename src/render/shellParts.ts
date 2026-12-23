@@ -301,13 +301,13 @@ export function shellParts(L: PortraitLayout, o: ShellOptions, S: typeof SHELL =
   return { texW, texH, parts, extras, lamps, ornaments };
 }
 
-/** The lamps of a hero: dash, the ability's lamps (Knight: one per guard charge; Wisp: the trail), slow, double. */
+/** The lamps of a hero: dash, the ability's lamps (Knight: one per guard charge; Wisp: the trail; Mage: the ward), slow, double. */
 export function heroLamps(ability: { kind: string; charges?: number }): LampKind[] {
   const out: LampKind[] = [];
   for (const k of SHELL.lamps) {
     if (k === 'guard') {
       if (ability.kind === 'guard') for (let i = 0; i < (ability.charges ?? 3); i++) out.push('guard');
-      else if (ability.kind === 'trail') out.push('trail');
+      else if (ability.kind === 'trail' || ability.kind === 'ward') out.push(ability.kind);
     } else out.push(k);
   }
   return out.slice(0, SHELL.maxLamps);

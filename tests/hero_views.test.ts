@@ -271,9 +271,11 @@ describe('nothing else moved', () => {
 
   it('the atlas still holds every frame it had before the stage, in the same size (the Knight and the Wisp: in the size of their new art)', () => {
     const old = OLD as unknown as Record<string, [number, number, number]>;
+    // the one sprite that has grown since, at its END (stage H3: the lamp of the Mage's ward, off and on)
+    const grew: Record<string, number> = { shell_lamp: 2 };
     expect(Object.keys(old).length).toBeGreaterThan(150);
     for (const [n, [w, h, frames]] of Object.entries(old)) {
-      expect(SPRITES[n], n).toMatchObject({ w, h, frames });
+      expect(SPRITES[n], n).toMatchObject({ w, h, frames: frames + (grew[n] ?? 0) });
       for (let i = 0; i < frames; i++) expect(FRAMES[`${n}_${i}`]?.sourceSize, `${n}_${i}`).toEqual({ w, h });
     }
   });

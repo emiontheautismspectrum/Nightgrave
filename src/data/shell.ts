@@ -7,7 +7,7 @@
  * place them; colours are palette NAMES (docs/ASSETS_SPEC.md), never red / blood or violet.
  */
 export type ShellColor = 'bg0' | 'bg1' | 'fog' | 'stone_dark' | 'stone' | 'bone' | 'amber' | 'gold' | 'teal';
-export type LampKind = 'dash' | 'guard' | 'trail' | 'slow' | 'double';
+export type LampKind = 'dash' | 'guard' | 'trail' | 'slow' | 'double' | 'ward';
 export type ShellDecor = 'screws' | 'grille' | 'rune';
 
 export const SHELL = {
@@ -25,7 +25,7 @@ export const SHELL = {
   pauseHit: 44,
   /** DASH sits higher than PARRY by this share of PARRY's cap height (more when the stick zone is in the way). */
   stagger: 0.35,
-  /** The lamp row (left to right). `guard` is the Knight's (3 lamps, one per charge), `trail` the Wisp's. */
+  /** The lamp row (left to right). `guard` stands for the hero's own: the Knight's guard (3 lamps, one per charge), the Wisp's `trail`, the Mage's `ward`. */
   lamps: ['dash', 'guard', 'slow', 'double'] as LampKind[],
   /** Lamp row reserved for the widest hero (6 lamps: dash, 3 x guard, slow, double). */
   maxLamps: 6,
@@ -63,5 +63,5 @@ export const SHELL_PALETTE: Record<ShellColor, string> = {
 };
 
 /** Atlas frame order of `shell_lamp` (two frames each: off, on) and `shell_glyph` (tools/nglib/shell.py). */
-export const LAMP_FRAMES: LampKind[] = ['dash', 'guard', 'trail', 'slow', 'double'];
+export const LAMP_FRAMES: LampKind[] = ['dash', 'guard', 'trail', 'slow', 'double', 'ward'];
 export const GLYPH_ORDER = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-';

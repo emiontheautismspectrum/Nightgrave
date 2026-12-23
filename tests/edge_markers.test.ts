@@ -16,6 +16,7 @@ import { PACK_KEYS } from '../src/data/features';
 import { onlyPiece, PACK } from './pack_tools';
 import { COMBOS } from './hunt_tools';
 import { withFeatures } from '../src/data/features';
+import { heroDef } from '../src/data/heroes';
 import { huntSprites } from '../src/render/huntsView';
 
 const FAIR_TICKS = 15;
@@ -257,6 +258,39 @@ describe('phone portrait: fairness edge markers', () => {
       expect(v.y1).toBeLessThanOrEqual(270);
     }
     }
+  });
+});
+
+describe('phone portrait: the new heroes (FEATURES.newHeroes, enabled variant)', () => {
+  const HEROES = withFeatures('newHeroes');
+  for (const hero of ['mage', 'monk'] as const)
+    it(`${hero}: every threat first appearing off-view is marked >= 15 ticks before it can hit, also after a blink`, { timeout: 60_000 }, () => {
+      let checked = 0;
+      const fails: string[] = [];
+      for (const phone of PHONES.slice(0, 3))
+        for (const seed of [7, 42, 1234])
+          for (const w of [1, 6, 12]) {
+            const r = audit(seed, w, seed % 2 === 0, 3600, phone, HEROES, { hero });
+            checked += r.checked;
+            fails.push(...r.fails);
+          }
+      expect(fails).toEqual([]);
+      expect(checked).toBeGreaterThan(150);
+    });
+
+  it('the camera after a blink: the Mage is in the window in the same frame, and the view glides after her instead of jumping', () => {
+    const { dashDistance } = heroDef('mage', HEROES);
+    for (const phone of PHONES)
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
+        const cam = makeCam(phone);
+        cam.reset(240, 135);
+        const from = { x: cam.x, y: cam.y };
+        const [hx, hy] = [240 + dx * dashDistance, 135 + dy * dashDistance];
+        cam.step(1000 / 60, hx, hy, { x: dx, y: dy }, false);
+        const v = cam.rect();
+        expect(hx - v.x0 >= 20 && v.x1 - hx >= 20 && hy - v.y0 >= 20 && v.y1 - hy >= 20, `${phone[0]} ${dx},${dy}`).toBe(true);
+        expect(Math.hypot(cam.x - from.x, cam.y - from.y)).toBeLessThan(dashDistance / 3);
+      }
   });
 });
 

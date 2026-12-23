@@ -260,8 +260,14 @@ _GLYPHS = {
                ".XXX.",
                "XX...",
                "XXXXX"],
+    "ward": ["..X..",
+             ".X.X.",
+             "X.X.X",
+             ".X.X.",
+             "..X.."],  # the head of the rune in her ward (nglib/mage.py)
 }
-LAMPS = [("dash", "amber"), ("guard", "amber"), ("trail", "amber"), ("slow", "teal"), ("double", "gold")]
+# (append only: src/data/shell.ts LAMP_FRAMES counts the frames in this order)
+LAMPS = [("dash", "amber"), ("guard", "amber"), ("trail", "amber"), ("slow", "teal"), ("double", "gold"), ("ward", "amber")]
 
 
 def _lamp(glyph, col, on):
