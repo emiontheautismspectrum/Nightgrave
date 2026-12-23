@@ -42,17 +42,21 @@ A little living flame wearing a spiky black crown (`docs/art_refs/heroes/wisp_sh
 nothing is sampled from it). The first pass (20x24, a dome with one straight tip through a flat ring) was rejected for its
 silhouette and its size; these rules keep it from coming back, `tests/hero_art_wisp.test.ts` measures them.
 
-- **Small.** 16x18: the 16x16 of the old Wisp and 2 rows for the crown. The body is a teardrop 11 px wide (13 with its
-  outline); the hurtbox (3 px) lies on its core.
-- **No shaft.** The flame has three curved tongues of unequal height: a tall one on the right, a middle one on the left that
-  leans away, a short one behind the spikes that ends below the tallest spike. None goes straight up through the middle of the
+- **Small.** The canvas is 16x18: that of the old Wisp and 2 rows for the crown. The body is a teardrop 11 px wide (13 with its
+  outline); the hurtbox (3 px) lies on its core. He fills his canvas, so he looks bigger than the old Wisp: about 200 px of it are
+  drawn, 95 were.
+- **No shaft.** The flame has three curved tongues of unequal height: a tall one that grows out of his right shoulder, a
+  low one on the left that leans away and leaves that end of the crown free, a short one behind the spikes that ends below the
+  tallest spike. They are wide at the root: two thin ones of one height were horns. None goes straight up through the middle of the
   crown. Two small lobes break the outline of the body.
 - **No ring.** The crown is a tiara of five spikes, each 2 px wide at its base, the tallest off the centre, tilted (the right end
-  hangs 1 px lower). Under it there is no line of light, only 2-3 scattered amber pixels. It floats 1 px above the head.
+  hangs 1 px lower). It floats: between it and the head there is 1 px of air, in which only 2-3 single amber pixels
+  glow; its low right end touches the root of the tall tongue. In the flash of the parry the notches between the spikes stay
+  black, so that the gold is spikes and not a stripe over a stripe.
 - **The crown is its own outline**: `bg0` with a rim of `stone` / `moon` on the top-left edges. The flame has no outline next to
   it: black on black would fill the notches and the gap. The short tongue behind the spikes shows their black on the dark floor.
 - **The sparks**: at most 4 px in the idle loop, never further than 4 px from the crown.
-- The motion is baked into the frames: the tongues sway out of phase; the head stretches 1 px and the crown follows a frame later.
+- The motion is baked into the frames: the tongues sway out of phase; he breathes in and the crown rises 1 px a frame later.
 - **The death ends in shards that can be seen**: four black pieces with a rim of `bone`, `moon` and `stone`, and five embers. (`moon`
   alone is not enough: the accent cap allows 4 px of it in so small a frame.)
 - His dash trail is the plain `dash_trail`; he has no afterimage (`ghost: null`).
@@ -97,7 +101,7 @@ opaque pixels:
 | Skin | Warm cap now | With the new art |
 |---|---|---|
 | knight | 0.049 (measured 0.039) | 0.22 |
-| wisp | 0.701 (measured 0.691 in `wisp_pulse`; 0.737 before his crown) | 0.701 |
+| wisp | 0.672 (measured 0.662 in `wisp_pulse`; 0.737 before his crown) | 0.672 |
 | mage | 0.12 (measured 0.100 in `mage_blink_up`) | 0.12 |
 | monk | 0.06 (measured 0.025 in `monk_idle`, 4 pixels and the glint) | 0.06 |
 

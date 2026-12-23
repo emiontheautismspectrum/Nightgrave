@@ -109,18 +109,18 @@ describe('the silhouette (the first pass was rejected for it)', () => {
   const flame = (f: string[][]): [number, number][] => f.flatMap((r, y) => r.flatMap((c, x): [number, number][] =>
     (WARM.has(c) && [r[x - 1], r[x + 1], f[y - 1]?.[x], f[y + 1]?.[x]].some((n) => WARM.has(n ?? '')) ? [[x, y]] : [])));
 
-  it('no shaft: in the middle of the crown no upright line of flame, and nothing of it above the tallest spike', () => {
-    for (const n of ['wisp_idle', 'wisp_dash'] as const)
+  it('no shaft: in the middle of the crown no upright line of flame, and nothing of it as high as the tallest spike', () => {
+    for (const n of LIVING)
       frames(n).forEach((f, i) => {
-        const top = rowsOf(f, RIM)[0]!;
         for (let x = 5; x <= 9; x++) {
-          expect(run(f.slice(0, 7).map((r) => WARM.has(r[x]!))), `${n} ${i} column ${x}`).toBeLessThanOrEqual(3);
-          if (n === 'wisp_idle') expect(flame(f).filter(([a, y]) => a === x && y < top), `${i} column ${x}`).toEqual([]);
+          // in the parry the spikes themselves are lit: the tallest is 4 px, and the black band ends it
+          expect(run(f.slice(0, 7).map((r) => WARM.has(r[x]!))), `${n} ${i} column ${x}`).toBeLessThanOrEqual(n === 'wisp_pulse' ? 4 : 3);
+          if (n === 'wisp_idle') expect(flame(f).filter(([a, y]) => a === x && y <= rowsOf(f, RIM)[0]!), `${i} column ${x}`).toEqual([]);
         }
       });
   });
 
-  it('the tongues are beside the crown, of unequal height, and they sway', () => {
+  it('the tongues are beside the crown, the left one at least 3 px lower than the right one (no pair of horns), and they sway', () => {
     const [left, right] = [new Set<string>(), new Set<string>()];
     frames('wisp_idle').forEach((f, i) => {
       const px = flame(f);
@@ -129,7 +129,7 @@ describe('the silhouette (the first pass was rejected for it)', () => {
       const r = tip(px.filter(([x]) => x > 9));
       expect(l[1], `${i} left`).toBeLessThanOrEqual(5);
       expect(r[1], `${i} right`).toBeLessThanOrEqual(1);
-      expect(l[1] - r[1], `${i}`).toBeGreaterThanOrEqual(1);
+      expect(l[1] - r[1], `${i}`).toBeGreaterThanOrEqual(3);
       left.add(l.join());
       right.add(r.join());
     });
@@ -137,7 +137,7 @@ describe('the silhouette (the first pass was rejected for it)', () => {
     expect(right.size).toBeGreaterThanOrEqual(3);
   });
 
-  it('five spikes, 2 px wide at the base, of different heights, the tallest off the centre; black with a rim on the left', () => {
+  it('five spikes, 2 px wide at the base, no two neighbours of one height, the tallest off the centre; black with a rim on the left', () => {
     const tops = new Set<number>();
     frames('wisp_idle').forEach((f, i) => {
       const top = rowsOf(f, RIM)[0]!;
@@ -146,23 +146,25 @@ describe('the silhouette (the first pass was rejected for it)', () => {
       // the base row: rim, black, five times; below it the band is black from end to end
       expect(f[top + 3]!.slice(3, 13).map((c) => (RIM.has(c) ? 's' : c === BLACK ? 'K' : '?')).join(''), `${i}`).toBe('sKsKsKsKsK');
       expect(f[top + 4]!.slice(3, 13).every((c) => c === BLACK), `${i} band`).toBe(true);
-      const heights = [3, 5, 7, 9, 12].map((x) => top + 4 - f.findIndex((r) => r[x] === MOON));
-      expect(heights, `${i}`).toEqual([2, 4, 1, 3, 2]);
+      const heights = [3, 5, 7, 9, 11].map((x) => top + 4 - f.findIndex((r) => r[x] === MOON));
+      expect(heights, `${i}`).toEqual([2, 4, 2, 3, 1]);
       expect(rowsOf(f, RIM).at(-1), `${i}`).toBe(top + 3);
     });
     expect([...tops].sort()).toEqual([0, 1]); // the bob: 1 px
   });
 
-  it('no ring: the crown is tilted, its lower edge is no straight line, and under it there is no line of light', () => {
+  it('no ring: the crown is tilted, and it floats: air under it, with 2 or 3 single amber pixels and no line of light', () => {
     frames('wisp_idle').forEach((f, i) => {
       const band = rowsOf(f, RIM)[0]! + 4;
       const edge = Array.from({ length: 10 }, (_, k) => (f[band + 1]![3 + k] === BLACK ? 1 : 0));
       expect(edge.slice(-6), `${i} the low side`).toEqual([1, 1, 1, 1, 1, 1]);
       expect(edge[0], `${i} the high side`).toBe(0);
-      // the pixels right under the crown, column by column
-      const under = edge.map((low, k) => WARM.has(f[band + 1 + low]![3 + k]!));
-      expect(run(under), `${i}`).toBeLessThanOrEqual(5);
-      expect(under.every(Boolean), `${i}`).toBe(false);
+      // the pixels right under the crown, over the head (the ends of the crown reach the tongues)
+      const under = [4, 5, 6, 7, 8, 9].map((x) => f[band + 1 + edge[x - 3]!]![x]!);
+      expect(under.every((c) => c === '' || c === 'ffb347'), `${i}: ${under}`).toBe(true);
+      expect(under.filter(Boolean).length, `${i}`).toBeGreaterThanOrEqual(2);
+      expect(under.filter(Boolean).length, `${i}`).toBeLessThanOrEqual(3);
+      expect(run(under.map(Boolean)), `${i}`).toBe(1);
     });
   });
 });
@@ -172,7 +174,9 @@ describe('the other poses', () => {
     const all = frames('wisp_pulse');
     for (const f of all) expect(rowsOf(f, RIM)).toEqual([]);
     [0, 1, 2].forEach((i) => {
-      for (const [x, y] of [[3, 2], [5, 0], [5, 1], [9, 1], [12, 2]] as const) expect(all[i]![y]![x], `${i} ${x},${y}`).toBe('ffd86b');
+      for (const [x, y] of [[3, 2], [5, 0], [5, 1], [9, 1], [11, 3]] as const) expect(all[i]![y]![x], `${i} ${x},${y}`).toBe('ffd86b');
+      // the notches stay black: spikes of light, not a stripe of gold over a stripe of black
+      expect(all[i]![3]!.slice(3, 13).map((c) => (WARM.has(c) ? 'G' : c === BLACK ? 'K' : '?')).join(''), `${i} notches`).toBe('GKGKGKGKGK');
       expect(all[i]![4]!.slice(3, 13).every((c) => c === BLACK), `${i} band`).toBe(true);
     });
     const gold = (f: string[][]): number => f.slice(0, 4).flat().filter((c) => c === 'ffd86b').length;
@@ -263,7 +267,7 @@ px[:4, :4] = (0x9b, 0x6b, 0xff, 255)
 V.hero_colours('violet', px, set(), None)
 print(len(V.errors))
 `);
-    expect(first).toBe('4 3 0.701 [] True');
+    expect(first).toBe('4 3 0.672 [] True');
     expect(second).toBe('1');
   }, 60_000);
 

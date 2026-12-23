@@ -1,9 +1,9 @@
 """The Wisp (hero `wisp`, docs/HERO_ART_SPEC.md). 16 x 18, omni: ONE set, a slight 3/4 front that reads from everywhere.
 
 A little living flame wearing a spiky black crown. Curved tongues of unequal height lick up BEHIND and BESIDE the crown: the
-tall one on the right, a middle one on the left that leans away, a short one behind the spikes; two small lobes on the body
-make its outline a flame, not a dome. Nothing stands upright in the middle, and the crown has no ring: it is a tilted
-tiara of five spikes that floats 1 px above the head.
+tall one grows out of the right shoulder, a low one on the left leans away, a short one is behind the spikes; two small lobes
+on the body make its outline a flame, not a dome. Nothing stands upright in the middle, and the crown has no ring: it is a
+tilted tiara of five spikes with 1 px of air between it and the head.
 
 The layers, back to front: the tongues, the lobes, the body, their outline, the crown (its own outline: it IS black, with a
 cool rim on the top-left edges), the light (the flame's glow on the crown's underside, the sparks).
@@ -28,19 +28,19 @@ def _rows(a, y0, rows, tint=None):
 CROWN_X, CROWN_Y = 3, 1  # at rest
 CROWN = ["..m.......",  # five spikes, each 2 px wide at its base, the second one the tallest, each lit on its left edge
          "..mK..m...",
-         "m.sK..sK.m",
-         "sKsKmKsKsK",
+         "m.sKm.sK..",
+         "sKsKsKsKmK",
          "KKKKKKKKKK",  # tilted: the right end hangs one row lower
          "....KKKKKK"]
 
 
 def _crown(dx=0, dy=0, rows=None, tint=None, blaze=None):
-    """tint: {letter: letter}; blaze: the letter of the black of the spikes (the three rows above the band) in a flash."""
+    """tint: {letter: letter}; blaze: the letter of the black of the spikes in a flash (above their bases: the notches stay)."""
     a = C.new(W, H)
     for r, row in enumerate(rows or CROWN):
         for k, ch in enumerate(row):
             if ch != ".":
-                C.put(a, CROWN_X + dx + k, CROWN_Y + dy + r, LEG[blaze if blaze and ch == "K" and r < 4 else (tint or {}).get(ch, ch)])
+                C.put(a, CROWN_X + dx + k, CROWN_Y + dy + r, LEG[blaze if blaze and ch == "K" and r < 3 else (tint or {}).get(ch, ch)])
     return a
 
 
@@ -57,18 +57,18 @@ def _wear(flame, crown):
 
 
 def _light(a, pts):
-    """{letter: [(x, y), ...]} over the empty air only."""
+    """{letter: [(x, y), ...]} into the empty air (a hidden one is an error)."""
     for ch, at in pts.items():
         for x, y in at:
-            if 0 <= x < W and 0 <= y < H and a[y, x] == C.T:
-                C.put(a, x, y, LEG[ch])
+            assert a[y, x] == C.T, f"a hidden spark: {x}, {y}"
+            C.put(a, x, y, LEG[ch])
     return a
 
 
 # ---------------------------------------------------------------- the flame
 
 BODY_Y = 8
-BODY = ["....EAGGGAAE....",
+BODY = ["....AAGGGAA.....",
         "....EAGGGGAE....",
         "...EAGGGGGAAE...",
         "..EAAGGGGGGAE...",
@@ -78,76 +78,84 @@ BODY = ["....EAGGGAAE....",
         "...EEAAGAAEE....",
         ".....EEEEE......"]
 # the tongues: four poses each, a sway there and back
-TALL = [[".............E..",  # from row 0, on the right: the root behind the crown, the tip leaning out
+TALL = [[".............E..",  # from row 0, on the right: the shoulder of the flame runs up into it, the tip leaning out
          "............EE..",
          "...........EAE..",
+         "...........EAE..",
          "..........EAAE..",
-         "..........EAE...",
-         ".........EAAE...",
-         "........EAAAE...",
-         "..........AAE..."],
+         "..........EAAE..",
+         "..........EAAAE.",
+         "..........AAAE..",
+         "...........AAE.."],
         ["............E...",
+         "............EE..",
+         "...........EAE..",
+         "...........EAAE.",
+         "..........EAAE..",
+         "..........EAAE..",
+         "..........EAAE..",
+         "..........AAAE..",
+         "...........AAE.."],
+        ["...........E....",
          "...........EE...",
          "...........EAE..",
          "...........EAAE.",
-         "..........EAAE..",
-         ".........EAAE...",
-         "........EAAAE...",
-         "..........AAE..."],
-        ["..........E.....",
-         "..........EEE...",
-         "...........EAE..",
          "...........EAAE.",
-         "...........EAAE.",
+         "..........EAAAE.",
          "..........EAAE..",
-         ".........EAAE...",
-         "..........AAE..."],
+         "..........AAAE..",
+         "...........AAE.."],
         ["................",
+         "............E...",
          "...........EE...",
-         "..........EAE...",
-         "..........EAE...",
+         "...........EAE..",
          "..........EAAE..",
-         "..........EAAE..",
-         ".........EAAE...",
-         "..........AAE..."]]
-SIDE = [["................",  # from row 2, on the left: it leans away
+         "..........EAAAE.",
+         "..........EAAAE.",
+         "..........AAAE..",
+         "...........AAE.."]]
+SIDE = [["................",  # from row 2, on the left: a low one, it leans away and leaves the end of the crown free
+         "................",
+         "E...............",
          ".E..............",
          ".EE.............",
-         "..EAE...........",
-         "..EAAE..........",
-         "...EAA.........."],
-        ["..E.............",
-         "..E.............",
          ".EAE............",
-         ".EAE............",
-         "..EAAE..........",
-         "...EAA.........."],
+         "..EAA..........."],
         ["................",
-         "..E.............",
+         "................",
+         ".E..............",
+         ".E..............",
+         ".EE.............",
+         ".EAE............",
+         "..EAA..........."],
+        ["................",
+         ".E..............",
+         ".E..............",
+         ".EE.............",
          ".EAE............",
          ".EAAE...........",
-         "..EAAE..........",
-         "...EAA.........."],
+         "..EAA..........."],
         ["................",
-         "E...............",
-         "EE..............",
+         "................",
+         "................",
+         ".E..............",
+         ".EE.............",
          ".EAE............",
-         "..EAAE..........",
-         "...EAA.........."]]
-SHORT = [["........E.......",  # from row 1, behind the spikes: it ends below the tallest one and shows the black of the crown
-          ".......EE.......",
-          "....E..AE.......",
+         "..EAA..........."]]
+SHORT = [["................",  # from row 1, behind the spikes: it ends below the tallest one and shows the black of the crown
+          "........EE......",
+          "....E..EA.......",
           "....EAAAAAA....."],
          ["................",
           ".......EE.......",
           "....E..EA.......",
           "....AAAAAAA....."],
          ["................",
-          "........EE......",
+          "........E.......",
           ".......EAE......",
           "....EAAAAAA....."],
-         [".......E........",
-          "........E.......",
+         ["................",
+          "................",
           "....E..EAE......",
           "....AAAAAAA....."]]
 # the lobes on the body's outline, from row 9
@@ -159,43 +167,46 @@ LOBE_R = [["................", "................", ".............E.."],
           [".............E..", ".............E..", ".............E.."]]
 
 
-HEAD = ["", ".......G........", "......EGGE......"]  # it stretches 1 px; 1 = as it starts, with air left under the crown
+INHALE = "....AGGGGGA....."  # the first row of the body one frame before the crown rises
+STRETCH = "......EGGE......"  # the head 1 px higher, only while the crown is up: there is always air between them
 
 
 def _flame(tall, side, short, left, right, head=0):
-    """The burning Wisp without the crown."""
+    """The burning Wisp without the crown. head: 0 at rest, 1 = it breathes in, 2 = it stretches."""
     a = C.new(W, H)
     _rows(a, 1, SHORT[short])
     _rows(a, 0, TALL[tall])
     _rows(a, 2, SIDE[side])
     _rows(a, 9, LOBE_L[left])
     _rows(a, 9, LOBE_R[right])
-    _rows(a, 7, [HEAD[head]])
-    return _rows(a, BODY_Y, BODY)
+    _rows(a, BODY_Y, BODY)
+    if head == 2:
+        _rows(a, BODY_Y - 1, [STRETCH])
+    return _rows(a, BODY_Y, [INHALE]) if head else a
 
 
 # ---------------------------------------------------------------- idle
 
-SPARKS = [{"G": [(8, 0)], "A": [(1, 1)]}, {"A": [(8, 0), (15, 1)]}, {"E": [(9, 0)], "G": [(15, 4)], "A": [(3, 1)]},
-          {"A": [(15, 6), (2, 0)], "G": [(8, 1)]}, {"E": [(1, 0)], "A": [(7, 0)]}, {"G": [(2, 1)], "E": [(8, 0)]},
-          {"A": [(1, 1), (15, 2)], "E": [(9, 1)]}, {"E": [(0, 1)], "G": [(15, 1)], "A": [(7, 1)]}]
-GLOW = [[5, 8], [5, 7, 10], [6, 9], [4, 6], [5, 8, 10], [6, 9], [5, 7], [4, 8]]  # columns of the amber under the crown
+SPARKS = [{"G": [(9, 0)], "A": [(0, 1)]}, {"A": [(15, 2)], "G": [(3, 0)]}, {"E": [(8, 0)], "G": [(15, 4)], "A": [(2, 0)]},
+          {"A": [(15, 6)], "G": [(1, 1)]}, {"E": [(1, 0)], "A": [(7, 0)]}, {"G": [(1, 2)], "E": [(8, 0)]},
+          {"A": [(1, 1), (15, 2)]}, {"E": [(2, 1)], "G": [(15, 2)], "A": [(8, 0)]}]
+GLOW = [[5, 8], [6, 9], [5, 7, 9], [6, 9], [5, 8], [4, 6, 9], [5, 8], [6, 9]]  # columns of the amber under the crown
 
 
 def _under(a, crown, cols):
     """The flame's glow on the underside of the crown: scattered pixels, never a line."""
     for x in cols:
-        ys = [y for y in range(H) if crown[y, x] != C.T]
-        if ys and a[ys[-1] + 1, x] == C.T:
-            C.put(a, x, ys[-1] + 1, "amber")
+        y = max(y for y in range(H) if crown[y, x] != C.T) + 1
+        assert a[y, x] == C.T, f"no air under the crown: {x}, {y}"
+        C.put(a, x, y, "amber")
     return a
 
 
 def idle():
-    """The tongues sway out of phase; the head stretches 1 px and the crown answers one frame later."""
+    """The tongues sway out of phase; he breathes in, a frame later the crown rises; he sinks back, a frame later the crown."""
     frames = []
     for i in range(8):
-        f = _flame(i // 2, ((i + 3) // 2) % 4, ((i + 6) // 2) % 4, (0, 0, 1, 1, 1, 2, 2, 0)[i], (0, 1, 1, 2, 2, 1, 1, 0)[i], (0, 0, 1, 2, 2, 2, 1, 0)[i])
+        f = _flame(i // 2, (i // 2 + 1) % 4, ((i + 5) // 2) % 4, (0, 0, 1, 1, 1, 2, 2, 0)[i], (0, 1, 1, 2, 2, 1, 1, 0)[i], (0, 0, 1, 2, 2, 2, 0, 0)[i])
         c = _crown(dy=(0, 0, 0, -1, -1, -1, -1, 0)[i])
         frames.append(_light(_under(_wear(f, c), c, GLOW[i]), SPARKS[i]))
     return frames
@@ -204,13 +215,13 @@ def idle():
 # ---------------------------------------------------------------- pulse (his parry) and dash
 
 FLARE = ["............E...",
-         "E...........EE..",
-         "EE.........EAE..",
-         ".EAE.......EAAE.",
-         ".EAAE.....EAAAE.",
-         "..EAAE...EAAAE..",
-         "..EAAAE.EAAAE...",
-         "...EAAAGGAAAE..."]
+         "............EE..",
+         "E..........EAE..",
+         ".E.........EAAE.",
+         ".EE.......EAAAE.",
+         ".EAE......EAAAE.",
+         ".EAAE.....EAAE..",
+         "..EAAGGGGGAAAE.."]
 
 
 WIDE = ["...EAAGGGGAE....",  # the body swollen by the flash
@@ -228,7 +239,7 @@ def pulse():
         f.append(_rows(a, BODY_Y, WIDE))
     f.append(_flame(3, 2, 1, 1, 0, 0))
     tint = ({"m": "G", "s": "A"}, {"m": "G", "s": "G"}, {"m": "G", "s": "G"}, {"m": "A", "s": "E"})
-    light = ({"G": [(8, 0)]}, {"G": [(8, 0), (0, 1), (15, 1)], "A": [(15, 5)]}, {"A": [(8, 0), (0, 0), (15, 0)], "E": [(0, 6)]}, {"E": [(8, 0), (1, 1)]})
+    light = ({"G": [(8, 0)]}, {"G": [(8, 0), (3, 0), (15, 1)], "A": [(0, 0)]}, {"A": [(8, 0), (2, 1), (15, 0)], "E": [(15, 2)]}, {"E": [(8, 0), (1, 1)]})
     frames = []
     for i in range(4):
         c = _crown(dy=(-1, -1, -1, 0)[i], tint=tint[i], blaze="G" if i == 1 else None)
@@ -287,7 +298,7 @@ def dash():
         _rows(a, 9, DASH_LOBES[i])
         _rows(a, BODY_Y, DASH_BODY)
         c = _crown(dx, (0, 0, -1)[i], DASH_CROWN)
-        frames.append(_light(_under(_wear(a, c), c, ((5, 9), (6, 8), (4, 8))[i]), light[i]))
+        frames.append(_light(_under(_wear(a, c), c, ((5, 8), (6, 8), (4, 8))[i]), light[i]))
     return frames
 
 

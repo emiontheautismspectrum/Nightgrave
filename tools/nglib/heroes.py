@@ -1,5 +1,5 @@
 """Hero sprites: the Knight (16x16 canvas, facing right, light from the top-left) and the shadow of every hero. (The other
-skins have a file of their own: wisp.py, mage.py.)"""
+skins have a file of their own: wisp.py, mage.py, monk.py.)"""
 import math
 
 import numpy as np
