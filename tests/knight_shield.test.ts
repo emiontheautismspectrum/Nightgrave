@@ -175,8 +175,8 @@ describe('the picture', () => {
       expect(art.h).toBeLessThanOrEqual(24);
       const n = (c: number): number => art.col.reduce((k, v) => k + (v === c ? 1 : 0), 0);
       expect(n(COL.outline)).toBeGreaterThan(40);
-      expect(n(COL.gold) + n(COL.amber) + n(COL.field)).toBeGreaterThan(n(COL.bone));
-      expect(n(COL.gold)).toBeGreaterThan(n(COL.amber));
+      expect(n(COL.gold) + n(COL.amber) + n(COL.field) + n(COL.goldLow) + n(COL.fieldLow)).toBeGreaterThan(n(COL.bone));
+      expect(n(COL.gold) + n(COL.goldLow)).toBeGreaterThan(n(COL.amber) + n(COL.amberLow));
     }
     for (const c of COLORS) {
       expect(RESERVED).not.toContain(c);
@@ -185,7 +185,26 @@ describe('the picture', () => {
     }
   });
 
-  it('a violet or red body in front of it keeps its contrast: the shield is dark there (at 85%, the strongest of the three)', () => {
+  it('looking up he carries the same golden shield, every pixel of it one shade darker: no planks, no straps, no brown inside', () => {
+    const sum = (c: number): number => (c >> 16) + ((c >> 8) & 255) + (c & 255);
+    for (const [up, down] of [[6, 2], [5, 3], [7, 1]] as const) {
+      const [a, b] = [SHIELD_ART[up]!, SHIELD_ART[down]!];
+      expect([a.w, a.h, [...a.dx], [...a.dy]]).toEqual([b.w, b.h, [...b.dx], [...b.dy]]);
+      const face: Record<number, number> = { [COL.gold]: COL.goldLow, [COL.amber]: COL.amberLow, [COL.dry]: COL.dryLow, [COL.bone]: COL.fieldLow, [COL.field]: COL.fieldLow, [COL.outline]: COL.outline };
+      expect([...a.col]).toEqual([...b.col].map((c) => face[c]));
+      a.col.forEach((c, i) => {
+        if (c === COL.outline) return;
+        const ratio = sum(COLORS[c]!) / sum(COLORS[b.col[i]!]!);
+        expect(ratio).toBeGreaterThan(0.7);
+        expect(ratio).toBeLessThan(0.9);
+      });
+      // brown is only the thin shadow edge of the rim and the crest, as in front
+      const gold = a.col.filter((c) => c === COL.goldLow || c === COL.fieldLow).length;
+      expect(gold / a.col.filter((c) => c !== COL.outline).length).toBeGreaterThan(0.6);
+    }
+  });
+
+  it('a violet or red body in front of it keeps its contrast: the shield is dark there', () => {
     const lin = (v: number): number => (v / 255 <= 0.03928 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4);
     const lum = (c: number): number => 0.2126 * lin(c >> 16) + 0.7152 * lin((c >> 8) & 255) + 0.0722 * lin(c & 255);
     const over = (c: number, floor: number, a: number): number => [16, 8, 0].reduce((s, k) => s + (Math.round(((c >> k) & 255) * a + ((floor >> k) & 255) * (1 - a)) << k), 0);
@@ -193,7 +212,7 @@ describe('the picture', () => {
     for (const [body, need] of [[0x9b6bff, 3], [0xd12b3a, 2.5]] as const)
       for (const art of SHIELD_ART) {
         let light = 0;
-        for (const c of art.col) light += lum(over(COLORS[SHADED[c]!]!, FLOOR, 0.85));
+        for (const c of art.col) light += lum(over(COLORS[SHADED[c]!]!, FLOOR, SHIELD.opacity));
         expect((lum(body) + 0.05) / (light / art.col.length + 0.05)).toBeGreaterThan(need);
       }
   });

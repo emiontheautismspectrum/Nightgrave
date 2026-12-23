@@ -89,7 +89,7 @@ async function stage() {
         await t.save(`opacity-${Math.round(o * 100)}_${i}`);
       }
     }
-    await t.page.evaluate(() => (window.__stage.shield.opacity = 0.7));
+    await t.page.evaluate(() => (window.__stage.shield.opacity = 0.85));
     for (const d of [0, 45, 90, 270]) {
       await t.aim(d);
       await t.press();

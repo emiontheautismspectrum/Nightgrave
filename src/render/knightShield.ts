@@ -15,7 +15,7 @@ import type { ArcGeom } from './knightArc';
 /** Look numbers (not `as const`: tests-e2e/shield_shots.cjs puts three opacities side by side). */
 export const SHIELD = {
   /** The floating shield, ready. */
-  opacity: 0.7,
+  opacity: 0.85,
   /** The part of it that is not recharged yet, as a share of `opacity`. */
   dim: 0.4,
   /** The two ticks at the ends of the zone: length (px) and opacity. */
@@ -40,18 +40,21 @@ export const SHIELD = {
   bashTicks: 11,
 };
 
-/** Colour indices of the art; COLORS holds the palette values (`field` = the gold half of the bone field). */
-export const COL = { outline: 0, gold: 1, amber: 2, bone: 3, dry: 4, earth: 5, field: 6 } as const;
-export const COLORS: readonly number[] = [0x0b0d12, 0xffd86b, 0xffb347, 0xd9d2c0, 0x5e4b34, 0x2b221d, 0xffd86b];
+/**
+ * Colour indices of the art; COLORS holds the palette values (`field` = the gold half of the bone field). The `low` four are
+ * for the views from behind him: gold, amber, dry and field one shade darker (80%, the rest the outline's colour).
+ */
+export const COL = { outline: 0, gold: 1, amber: 2, bone: 3, dry: 4, earth: 5, field: 6, goldLow: 7, amberLow: 8, dryLow: 9, fieldLow: 10 } as const;
+export const COLORS: readonly number[] = [0x0b0d12, 0xffd86b, 0xffb347, 0xd9d2c0, 0x5e4b34, 0x2b221d, 0xffd86b, 0xceaf59, 0xce923c, 0x4d3f2d, 0xceaf59];
 /** The same art where a threat is in front of it: its lit rim stays readable, everything else goes dark. */
-export const SHADED: readonly number[] = [COL.outline, COL.dry, COL.earth, COL.earth, COL.outline, COL.outline, COL.earth];
+export const SHADED: readonly number[] = [COL.outline, COL.dry, COL.earth, COL.earth, COL.outline, COL.outline, COL.earth, COL.dry, COL.earth, COL.outline, COL.earth];
 
 // ---------------------------------------------------------------- the art
 
 /**
- * The shield in his own hand (tools/nglib/knight.py: SHIELD, SHIELD_TURNED, SHIELD_BACK), drawn twice as large and a
+ * The shield in his own hand (tools/nglib/knight.py: SHIELD, SHIELD_TURNED), drawn twice as large and a
  * bit more golden: a kite with a heavy gold rim that turns amber and dry on its shaded side, a bone field, the gold tree
- * crest; from behind its dark inside with two straps. A 1 px dark outline is added round it. G gold, A amber, B bone, W dry, E earth.
+ * crest. A 1 px dark outline is added round it. G gold, A amber, B bone, W dry.
  */
 const ART: Record<ShieldShape, readonly string[]> = {
   front: [
@@ -120,52 +123,8 @@ const ART: Record<ShieldShape, readonly string[]> = {
     '....GGAAW.',
     '......AW..',
   ],
-  back: [
-    '...GGGGGGGGGG...',
-    '.GGGGGGGGGGGGGA.',
-    'GGGWWWWWWWWWWGGA',
-    'GGWWWWWWWWWWEEGA',
-    'GGWWWWWWWWWEEEGA',
-    'GGAAAAAAAAAAAAGA',
-    'GGWWEEEEEEEEEEGA',
-    'GGWWWWWWWWEEEEGA',
-    'GGWWWWWWWEEEEEGA',
-    'GGWWWWWWEEEEEEGA',
-    'GGAAAAAAAAAAAAGA',
-    '.GGEEEEEEEEEEGA.',
-    '.GGWWWEEEEEEEGA.',
-    '.GGWWEEEEEEEEGA.',
-    '..GGWEEEEEEEGA..',
-    '..GGEEEEEEEEGA..',
-    '...GGEEEEEEGA...',
-    '....GGEEEEGA....',
-    '.....GGGGGA.....',
-    '.......GA.......',
-  ],
-  backQuarter: [
-    '...GGGGGGG...',
-    '.GGGGGGGGGGA.',
-    'GGGWWWWWWWGGA',
-    'GGWWWWWWWEEGA',
-    'GGWWWWWWWEEGA',
-    'GGAAAAAAAAAGA',
-    'GGWEEEEEEEEGA',
-    'GGWWWWWWEEEGA',
-    'GGWWWWWEEEEGA',
-    'GGWWWWEEEEEGA',
-    'GGAAAAAAAAAGA',
-    '.GGEEEEEEEEGA',
-    '.GGWWEEEEEEGA',
-    '.GGWEEEEEEGA.',
-    '..GGEEEEEEGA.',
-    '..GGEEEEEGGA.',
-    '...GGEEEEGA..',
-    '....GGEEGA...',
-    '.....GGGGA...',
-    '.......GA....',
-  ],
 };
-export type ShieldShape = 'front' | 'quarter' | 'side' | 'back' | 'backQuarter';
+export type ShieldShape = 'front' | 'quarter' | 'side';
 
 /** One picture: offset from its centre and colour of every opaque pixel, row by row. */
 export interface ShieldArt {
@@ -176,8 +135,11 @@ export interface ShieldArt {
   col: Uint8Array;
 }
 
-/** Rows -> pixels with a 1 px outline round them; `flip` mirrors (never rotates: every pixel stays whole). */
-function bake(rows: readonly string[], flip: boolean): ShieldArt {
+/**
+ * Rows -> pixels with a 1 px outline round them; `flip` mirrors (never rotates: every pixel stays whole). `low` = he
+ * looks up the screen and the shield is beyond him: the same picture one shade darker, its whole field gold.
+ */
+function bake(rows: readonly string[], flip: boolean, low: boolean): ShieldArt {
   const w = rows[0]!.length + 2;
   const h = rows.length + 2;
   const at = (x: number, y: number): string => rows[y - 1]?.[(flip ? w - 1 - x : x) - 1] ?? '.';
@@ -192,16 +154,21 @@ function bake(rows: readonly string[], flip: boolean): ShieldArt {
       if (c === '.' && at(x - 1, y) === '.' && at(x + 1, y) === '.' && at(x, y - 1) === '.' && at(x, y + 1) === '.') continue;
       dx.push(x - (w >> 1));
       dy.push(y - (h >> 1));
-      col.push(c === 'G' ? COL.gold : c === 'A' ? COL.amber : c === 'B' ? (dawn(x, y) ? COL.bone : COL.field) : c === 'W' ? COL.dry : c === 'E' ? COL.earth : COL.outline);
+      if (c === 'G') col.push(low ? COL.goldLow : COL.gold);
+      else if (c === 'A') col.push(low ? COL.amberLow : COL.amber);
+      else if (c === 'B') col.push(low ? COL.fieldLow : dawn(x, y) ? COL.bone : COL.field);
+      else if (c === 'W') col.push(low ? COL.dryLow : COL.dry);
+      else col.push(COL.outline);
     }
   return { w, h, dx: Int8Array.from(dx), dy: Int8Array.from(dy), col: Uint8Array.from(col) };
 }
 
-/** What is seen of the shield in each of the eight directions, clockwise from the right (screen: y down). */
-const SECTORS: readonly (readonly [ShieldShape, boolean])[] = [
-  ['side', false], ['quarter', false], ['front', false], ['quarter', true], ['side', true], ['backQuarter', true], ['back', false], ['backQuarter', false],
+/** What is seen of the shield in each of the eight directions, clockwise from the right (screen: y down): shape, mirrored, darker. */
+const SECTORS: readonly (readonly [ShieldShape, boolean, boolean])[] = [
+  ['side', false, false], ['quarter', false, false], ['front', false, false], ['quarter', true, false],
+  ['side', true, false], ['quarter', true, true], ['front', false, true], ['quarter', false, true],
 ];
-export const SHIELD_ART: readonly ShieldArt[] = /* @__PURE__ */ SECTORS.map(([s, f]) => bake(ART[s], f));
+export const SHIELD_ART: readonly ShieldArt[] = /* @__PURE__ */ SECTORS.map(([s, f, low]) => bake(ART[s], f, low));
 
 // ---------------------------------------------------------------- where it floats
 

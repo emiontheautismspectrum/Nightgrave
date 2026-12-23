@@ -315,8 +315,9 @@ atlas so that no older frame moves (`ATLAS_FILL`), at most 6% of 512 x 1024 (the
   `tests-e2e/boss_scene_shots.cjs` writes `docs/screenshots/fx_v2/boss_scene/`; frame time: `tests-e2e/perf.cjs <label> phone fx toller`.
 - The magic shield (stage H2; `src/render/knightShield.ts` = the pure half with all numbers in `SHIELD`, `knightShieldView.ts` = the
   picture): an arc hero (`arcDegrees` < 360, never by name) carries a golden copy of his hand shield in front of him instead of
-  the violet arc. Drawn in code, no atlas frame: five views (front, quarter, side, and two from behind) mirrored into eight
-  directions, 22 px high with the outline, gold / amber / bone, 70% opaque; the view and the whole-pixel place have a hysteresis,
+  the violet arc. Drawn in code, no atlas frame: three views (front, quarter, side) mirrored into eight
+  directions, 22 px high with the outline, gold / amber / bone, 85% opaque (the author's choice); when he looks up the shield is the same
+  picture behind his body, its whole face gold and one shade darker (80%): never its inside, which read as a wooden crate; the view and the whole-pixel place have a hysteresis,
   so an aim that shakes moves nothing. Two 3 px ticks (50%) mark the ends of the zone. A pulse shows the band: exactly
   `arcGeom` (aim -+ arc / 2 at the parry radius round the sim position), whole on the first active tick, there exactly while
   the sim's `isParryActive` holds (ember charges too); then 8 ticks of a dithered, fading arc that shrinks back: it blocks no more.
