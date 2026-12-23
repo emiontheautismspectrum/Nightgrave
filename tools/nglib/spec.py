@@ -85,6 +85,9 @@ SPRITES = {
     "fx_glow_violet": (28, 28, 3), "fx_glow_blood": (28, 28, 2), "fx_glow_hero": (36, 36, 2), "fx_glow_teal": (28, 28, 3),
     "fx_glow_gold": (28, 28, 3), "fx_light": (56, 26, 2), "fx_fog": (96, 16, 2), "fx_crack": (14, 8, 4), "fx_dust": (10, 6, 3),
     "fx_ghost_knight": (16, 16, 2), "fx_root_tip": (10, 14, 4), "fx_ground_crack": (36, 26, 4),
+    # ... and the boss scene (stage U5d, src/render/bossScene.ts)
+    "fx_vine_side": (68, 38, 4), "fx_vine_low": (48, 40, 4), "fx_eyes": (11, 4, 3), "fx_wisp": (7, 15, 3), "fx_ripple": (46, 7, 3),
+    "fx_mist": (100, 18, 3), "fx_bird": (11, 7, 3), "fx_bird_small": (5, 3, 3), "fx_lamp_flare": (56, 26, 1), "fx_lamp_flame": (3, 3, 2),
 }
 
 # Gameplay sprites above; arena decor/landmark/caster sprites are defined by tools/gen_arena.py (layout-dependent).
