@@ -229,7 +229,11 @@ async function runHud(page, label) {
       const page = await ctx.newPage();
       const L = () => page.evaluate(() => window.__ngLayout);
       const key = async (k, n = 1) => {
-        for (let i = 0; i < n; i++) await page.keyboard.press(k);
+        // one press to a frame, as from a person: Phaser hands the key events of a frame out again with every further one
+        for (let i = 0; i < n; i++) {
+          await page.keyboard.press(k);
+          await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+        }
         await sleep(250);
       };
       await page.goto('http://localhost:4183/');
