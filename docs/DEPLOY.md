@@ -341,6 +341,11 @@ Mobile UI pass 2 (version 0.10.0) is such an update too: the Knight's aim rule c
 movement), so the tuning fingerprint and `CLIENT_VERSION` changed. Same order: pause the verifier, drain the queue with
 the OLD code, merge, deploy the Worker and Pages together, enable the verifier. No D1 migration.
 
+The Mage and the Monk (`FEATURES.newHeroes`, docs/FEATURES.md) are merged DARK: nothing to deploy, the Worker refuses their
+runs. Switching the flag on is such an update (the fingerprint and `CLIENT_VERSION` change, and the Worker learns the two
+names from the same shared list): the same order, no D1 migration (the `hero` columns are plain text). A page that was open
+before the update leaves out the rows of heroes it does not know; a reload fixes it.
+
 iOS caches an installed web app (Add to Home Screen): after a deploy the app picks up the new build only after it is
 fully closed (swiped away) and opened again; the icon, the name and the manifest (display mode, status bar style) are
 read when the app is added, so a player may need to remove it and add it to the Home Screen again to get the new
@@ -348,4 +353,4 @@ status bar style.
 
 Preview without Cloudflare (nothing is deployed): `npm install`, then `npm run dev` and open
 `http://localhost:5173/?hero=knight` or `?hero=wisp` (dev-only override, never saved, absent from production
-builds). For the board flow locally: `npx wrangler dev --port 8787 --local` in `server/` and `npm run e2e:board`.
+builds; the dark heroes: `?flags=newHeroes&hero=mage` or `monk`). For the board flow locally: `npx wrangler dev --port 8787 --local` in `server/` and `npm run e2e:board`.

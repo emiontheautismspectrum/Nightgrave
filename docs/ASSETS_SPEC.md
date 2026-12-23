@@ -31,10 +31,12 @@ Heroes (Knight 24x24, Wisp 16x18; any even size, three facings, new skins: the c
 [HERO_ART_SPEC.md](HERO_ART_SPEC.md); review sheets `docs/screenshots/hero_<skin>/` by `tools/hero_sheet.py`)
 - knight_* 24x24 (`tools/nglib/knight.py`): idle 6f, run 8f, parry 4f, dash 3f, each also `_dn` / `_up`; death 8f
 - wisp_idle 8f, wisp_pulse 4f, wisp_dash 3f, wisp_death 8f (16x18, omni, `tools/nglib/wisp.py`)
-- mage_* 16x24 (a skin only, `tools/nglib/mage.py`): idle 6f, run 8f, cast 4f, blink 3f, each also `_dn` / `_up`; death 8f;
+- mage_* 16x24 (dark with FEATURES.newHeroes, `tools/nglib/mage.py`): idle 6f, run 8f, cast 4f, blink 3f, each also `_dn` / `_up`; death 8f;
   mage_ward 24x24 4f, mage_blink_flash 16x16 3f
-- monk_* 20x20 (a skin only, `tools/nglib/monk.py`): idle 6f, run 8f, parry 4f, dash 3f, each also `_dn` / `_up`; death 8f
+- monk_* 20x20 (dark with FEATURES.newHeroes, `tools/nglib/monk.py`): idle 6f, run 8f, parry 4f, dash 3f, each also `_dn` / `_up`; death 8f
 - hero_shadow 12x6, hero_shadow_knight 18x8 (soft dither ellipses)
+- Board icons (HTML, not in the atlas): `public/icons/hero-<id>.png` 8x8, one per hero of `HERO_IDS`, told apart by the shape alone:
+  a helmet, a flame, a pointed hat, an open golden hand (`tools/gen_assets.py`; style `.bp-<id>` in `src/style.css`)
 
 Threats
 - orb_small 6x6 2f, orb_large 10x10 2f (violet, parryable)
@@ -214,8 +216,8 @@ Shell (the phone-portrait console around the run screen; `tools/nglib/shell.py`,
   shell_bezel_corner 5x5 4f (TL, TR, BL, BR, mitred), shell_rivet 3x3, shell_screw 5x5, shell_rune 10x10 (engraving),
   shell_grille 4x4 (speaker tile), shell_pause 19x11 (pill), shell_plate_end 4x9 2f + shell_plate_mid 1x9 (title
   plate), shell_cap_l 11x12 2f and shell_cap_s 9x10 2f (PARRY / DASH caps, up / pressed: 9-slice sources whose middle
-  row and column are ONE pixel, so any whole-pixel size is exact), shell_lamp 11x11 10f (dash, guard, trail, slow,
-  double; off = outlined lens, on = filled lens), shell_glyph 3x5 37f (engraved A-Z 0-9 - for the TITLE plate).
+  row and column are ONE pixel, so any whole-pixel size is exact), shell_lamp 11x11 12f (dash, guard, trail, slow,
+  double, ward; off = outlined lens, on = filled lens), shell_glyph 3x5 37f (engraved A-Z 0-9 - for the TITLE plate).
 - Assembled at runtime from whole-pixel tiles (src/render/shellParts.ts), never stretched; the round stick parts (well,
   ring, knob) are rasterised at runtime (pixel-exact scanlines) at the layout's radius. Original design: no brand text,
   logos, A / B lettering, D-pad or SELECT / START.
@@ -246,6 +248,29 @@ Shell (the phone-portrait console around the run screen; `tools/nglib/shell.py`,
   (the sim's own dashDirection); 100% when the dash is ready, 35% on cooldown, hidden during the dash.
 - Text: Phaser BitmapText from `public/fonts/px8.png` (tools/gen_font.py: Press Start 2P at 8 px, no anti-aliasing,
   Latin + Greek + Cyrillic; 16 px = 2x nearest); white glyphs tinted to palette colours.
+
+## The palm and the ward (stage H3, DARK with `FEATURES.newHeroes`; preview `?flags=newHeroes&hero=monk` or `mage`)
+
+They are the only way to read these two parries, so they do not belong to effects v2: they look the same with and without it and are
+never hidden by a setting (steadier with reduced flashes or motion). Drawn in code on the floor, whole pixels, a pure half with
+all numbers and a thin view; under every telegraph, threat, pickup, prop and the hero. Dark (never gone) within 4.5 px of a threat
+or the pickup, so no gold lies on violet or red. A prop over them turns translucent. No violet, no red, no teal.
+
+- **The palm** (`src/render/monkPalm.ts`, `PALM`; `palmView.ts`): an open golden hand in the hero's parry, 85% opaque: wrist at his
+  body, five fingers fanned out to the edge, a faint web between them. It is the sim's zone (`zoneGeom`: aim +- arc / 2 at the parry
+  radius), whole on the first active tick; that it GROWS is told by three smaller outlines of the hand inside it that go out one by
+  one in the next ticks. After the pulse 8 ticks of a dithered hand that shrinks into his body: it stops nothing any more. At rest two
+  1 px ticks, 3 px long, mark the ends of the zone: 50%, and 25% while the parry recovers. Low effects or reduced flashes: no
+  outlines; reduced flashes: 60% opaque. The Monk has no golden shield, no bash and no dash chevron.
+- **The ward** (`src/render/mageWard.ts`, `WARD_LOOK`; `wardView.ts`): the glyph `mage_ward` on a faint amber floor that is exactly the
+  reach of the sim, and round it a clock of eight bone strokes that go out clockwise with the time it has left. It cannot be taken for a
+  rune telegraph (violet, on a rune stone), a blood sigil (one closed red ring or a full red disc) or a pickup (small, solid, bobbing):
+  it is thin, open, bone and amber. Used, timed out or replaced: its last ember fades in 10 ticks. Reduced flashes: the glyph stands still.
+- **The blink**: `mage_blink_flash` where she vanished, her body at the landing place at once, in the last frame of `mage_blink` while
+  the i-frames last. The flare of her parry burns behind her body (`parryLook: 'halo'`), so she is never hidden by it.
+- The shell has a lamp for the ward (lit while one lies on the ground) and none for the Monk.
+- Checks: `tests/monk_palm.test.ts`, `tests/mage_look.test.ts` (the pixels against `inParryZone` and the ward's reach, every setting),
+  `tests/shell.test.ts`, `tests/edge_markers.test.ts` (phones).
 
 ## Effects v2 (update stage U5, DARK behind `FX_V2` in `src/render/fxV2.ts`; preview `?fx=2`)
 

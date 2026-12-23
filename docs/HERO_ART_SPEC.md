@@ -4,8 +4,8 @@ For every stage that draws a hero. Since stage H0 a hero sprite may have any eve
 reads both from one table (`HERO_VIEWS` in `src/render/heroViews.ts`). The palette, the outline and the general rules are in
 [ASSETS_SPEC.md](ASSETS_SPEC.md); this file adds what is special about heroes.
 
-**A skin is only a look.** The rules of a run come from the sim's hero (`HERO_IDS`: knight, wisp; append only, its index is
-the replay byte). A skin never enters the sim, a replay, a score or the fingerprint. **The real hurtbox is a circle of 3 px
+**A skin is only a look.** The rules of a run come from the sim's hero (`HERO_IDS`: knight, wisp, mage, monk; append only, its index is
+the replay byte; the last two exist only while `FEATURES.newHeroes` is on, docs/FEATURES.md). A skin never enters the sim, a replay, a score or the fingerprint. **The real hurtbox is a circle of 3 px
 (`TUNING.hero.radius`) round the sim position, whatever the size of the sprite** (`?hitbox=1` draws it): a bigger hero is
 not easier to hit, so the art must not promise a bigger body than it needs.
 
@@ -15,8 +15,8 @@ not easier to hit, so the art must not promise a bigger body than it needs.
 |---|---|---|---|
 | `knight` | **24x24** | side, front, back | in the game (`tools/nglib/knight.py`) |
 | `wisp` | **16x18** (was 16x16) | omni (one set) | in the game, with his new art (`tools/nglib/wisp.py`) |
-| `mage` | **16x24** | side, front, back | drawn (`tools/nglib/mage.py`); a look only, dev preview `?skin=mage` |
-| `monk` | **20x20** | side, front, back | drawn (`tools/nglib/monk.py`); a look only, dev preview `?skin=monk` |
+| `mage` | **16x24** | side, front, back | drawn (`tools/nglib/mage.py`); dark with her rules: `?flags=newHeroes&hero=mage`, the look alone `?skin=mage` |
+| `monk` | **20x20** | side, front, back | drawn (`tools/nglib/monk.py`); dark with his rules: `?flags=newHeroes&hero=monk`, the look alone `?skin=monk` |
 
 ## Frames
 
@@ -32,8 +32,11 @@ not easier to hit, so the art must not promise a bigger body than it needs.
   `_up` = back. A front or back animation has exactly as many frames as its side animation: a turn keeps the frame index.
 - The Knight's effects: `knight_cloak_trail` 24x24 3f (his `dashTrail`), `knight_bash` 32x32 4f (unchanged since Polish 1) and
   `hero_shadow_knight` 18x8 (his `shadow`).
-- The Mage's effects (side only, no pose): `mage_ward` 24x24 4f (loop: the glyph her parry will leave on the ground, not used by
-  the game yet) and `mage_blink_flash` 16x16 3f (once: the motes where she vanished, her `dashTrail`).
+- The Mage's effects (side only, no pose): `mage_ward` 24x24 4f (loop: the glyph her parry leaves on the ground; the floor and the
+  clock round it are drawn in code, `src/render/wardView.ts`) and `mage_blink_flash` 16x16 3f (once: the motes where she vanished, her
+  `dashTrail`). The Monk's palm is drawn in code (`src/render/palmView.ts`): no sprite.
+- What a parry looks like is `parryLook` in `HERO_VIEWS`, always that of the RUN's hero, never of a borrowed `?skin=`: `shield` (the
+  Knight), `ring` (the Wisp), `halo` (the Mage: the ring burns behind her), `palm` (the Monk).
 - The Wisp has a set of his own, one for every direction (omni: a slight 3/4 front): idle 8 (at 8 fps), pulse 4 (his parry),
   dash 3 (at 15 fps: they fill the 0.2 s of a dash), death 8, no run (he glides on his idle loop).
 - A missing view falls back to the side set, one animation at a time, so views can arrive in any order.
@@ -74,10 +77,11 @@ silhouette and its size; these rules keep it from coming back, `tests/hero_art_w
 - The shadow (`hero_shadow` 12x6, or the skin's own) lies 5 px below the sim position. The guard pips, the GUARD label and
   the dash chevron move up with the height (`pipsY` = 3 - h, `labelY` = -2 - h, `chevronY` = 6 - h/2). The parry zone, the
   Knight's arc (radius 23), the pulse ring and the dash effects stay round the sim position.
-- **The dash chevron** runs on a circle with a fixed radius of 10 px (`drawChevron`, `src/render/GameScene.ts`), which fits a hero
+- **The dash chevron** runs on a circle with a radius of 10 px (`chevronAt`, `src/render/heroViews.ts`), which fits a hero
   16 px high. The Wisp (18 px) takes `chevronY` 2 px higher than the rule: facing up the arrow stands above his crown, facing
-  down it lies under his feet (`docs/screenshots/hero_views/skin_wisp_chevron.png`). Known limit: on a 24 px skin that shows the
-  chevron (the Mage) no `chevronY` clears both the head and the feet; the vertical radius has to grow with the height.
+  down it lies under his feet (`docs/screenshots/hero_views/skin_wisp_chevron.png`). On a 24 px hero
+  who shows it (the Mage) no `chevronY` clears both the head and the feet: his row has a larger vertical radius (`chevronRY`: 16).
+  The arc heroes (the Knight, the Monk) have no chevron: the ends of their zone show the aim.
 
 ## Legs in a run
 
@@ -166,9 +170,9 @@ the bottom of the box. Heights on the screen, in game px:
    `tests/fixtures/look_production.json` protect the production look: they change only in a stage that is meant to replace
    the art of a hero of the game (`RECORD_LOOK=1`; last: the 24x24 Knight). `fx_ghost_knight`, the afterimage of the dark
    effects, is cut from the Knight's dash frame and has its size.
-6. Not covered by the table: the chain coils of the dark Toller (`chain_wrap_*`, 16x16, 4 px above the sim position). The Mage
-   and the Monk borrow the Knight's afterimage, the Monk also the Knight's gray cloak trail (`knight_cloak_trail`: look at
-   `?skin=monk` when it is redrawn), until they get their own.
+6. Not covered by the table: the chain coils of the dark Toller (`chain_wrap_*`, 16x16, 4 px above the sim position). The Monk
+   borrows the Knight's afterimage and his gray cloak trail (`knight_cloak_trail`: look at `?skin=monk` when it is redrawn), until
+   he gets his own. The Mage has no afterimage: she jumps, only the motes stay behind.
 
 ## When a pose is shown
 
