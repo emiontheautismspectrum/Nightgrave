@@ -430,7 +430,8 @@ by name; no PRNG.
 
 - **Blink** (`blink: true`): the whole distance on the dash's first tick, clamped to the arena; the i-frames of a dash (0.12 s, from
   the jump on); it never turns the aim. Nothing between the start and the landing counts: no hit, no pickup. A ring of the Toller she
-  jumps counts as passed. It frees from an iron chain like a dash; a parry-break chain forbids it like a dash.
+  jumps counts as passed. It frees from an iron chain like a dash; a parry-break chain forbids it like a dash; a chain that lands
+  during its i-frames misses, as it misses a hero who is dashing.
 - **Ward** (`ability.kind: 'ward'`): every successful pulse (the definition of the multiplier step and of the guard charge: a cracked
   shell, a cut knot or a passed ring alone is none) leaves it where she stands, instead of the last one. It acts from the same tick on:
   the parryable, non-armored shot that touches it (the nearest, then the older one) is destroyed and the ward is gone. Never a piece of

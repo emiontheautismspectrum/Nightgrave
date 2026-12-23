@@ -12,6 +12,7 @@ import { inParryZone } from '../src/sim/parryZone';
 import { encodeReplay, playReplay } from '../src/sim/replay';
 import { dashCooldownLeft, isInvulnerable, Sim, spawnProjectile } from '../src/sim/sim';
 import type { ProjectileKind, SimEvent } from '../src/sim/state';
+import { landChain } from '../src/sim/tollerMoves';
 import { dailySeed } from '../src/shared/daily';
 import { botInputClamped } from './bot';
 import { mulberryInputs } from './scripted';
@@ -185,6 +186,36 @@ describe('BLINK (the Mage\'s dash)', () => {
     expect(brk.state.hero.x).toBe(x1);
   });
 
+  it('a chain that lands while nothing can hurt her misses: a blink counts as a dash for as long as its i-frames', () => {
+    // she blinks along the wall, so she stays on the marked spot; the chain lands `after` ticks later
+    const lands = (hero: HeroId, after: number): string => {
+      const sim = new Sim(11, 'hard', { hero, features: ALL, startWave: 3, firstBoss: 'toller' });
+      while (!sim.state.boss || sim.state.tick < sim.state.boss.introEnd) sim.step(idle());
+      const h = sim.state.hero;
+      h.x = 48 + sim.params.heroRadius;
+      sim.state.projectiles = [];
+      sim.step(dash(-100, 0));
+      expect(h.dashStart).toBe(sim.state.tick - 1);
+      for (let i = 0; i < after; i++) sim.step(idle());
+      sim.state.chain = { serial: 1, kind: 'break', x: h.x, y: h.y, r: ALL.bossMoves.toller.chains.spotRadius, start: sim.state.tick - 60, land: -1, bound: false, until: 0, left: 0 };
+      sim.state.events = [];
+      landChain(sim.state, sim.params);
+      return sim.state.events.map((e) => e.type).join();
+    };
+    // how many ticks after the press a chain can land without binding (the tick of the press is over at `after` = 0)
+    const spared = (hero: HeroId): number => {
+      const l = Array.from({ length: 16 }, (_, after) => lands(hero, after));
+      const n = l.indexOf('chain_bind');
+      expect(l.slice(0, n).every((e) => e === 'chain_miss')).toBe(true);
+      expect(l.slice(n).every((e) => e === 'chain_bind')).toBe(true);
+      return n + 1;
+    };
+    const p = makeParams('hard', 'mage', ALL);
+    expect(spared('mage')).toBe(p.dashInvuln);
+    // a glide is longer than its i-frames: as before
+    expect(spared('knight')).toBe(makeParams('hard', 'knight', ALL).dashTicks);
+  });
+
   it('jumping over a ring of the Toller counts as the ring passing her (the boss keeps its pause)', () => {
     const sim = new Sim(11, 'hard', { hero: 'mage', features: ALL, startWave: 3, firstBoss: 'toller' });
     while (!sim.state.boss || sim.state.tick < sim.state.boss.introEnd) sim.step(idle());
@@ -298,6 +329,20 @@ describe('WARD (the Mage\'s ability)', () => {
     const inner = spawnProjectile(sim.state, sim.params, 'orb_small', w.x, w.y + 3, 0, 0);
     expect(of(ev(sim, idle()), 'ward_kill').map((k) => k.id)).toEqual([inner.id]);
     expect(ids(sim)).toEqual([outer.id]);
+  });
+
+  it('two shots exactly as near: the older one goes, whatever their order in the list', () => {
+    for (const swap of [false, true]) {
+      const sim = fresh('mage');
+      pulse(sim);
+      const w = { ...sim.state.ward! };
+      for (let i = 0; i < 40; i++) sim.step({ cursor: false, mx: -100, my: 0, buttons: 0 });
+      const older = spawnProjectile(sim.state, sim.params, 'orb_small', w.x + 5, w.y, 0, 0);
+      const younger = spawnProjectile(sim.state, sim.params, 'orb_small', w.x - 5, w.y, 0, 0);
+      if (swap) sim.state.projectiles.reverse();
+      expect(of(ev(sim, idle()), 'ward_kill').map((k) => k.id)).toEqual([older.id]);
+      expect(ids(sim)).toEqual([younger.id]);
+    }
   });
 
   it('does not stop red threats, armored orbs (whole or cracked) or fading shots', () => {
@@ -414,6 +459,23 @@ describe('PALM (the Monk\'s parry)', () => {
     const e = ev(sim, parry());
     expect(of(e, 'parry_hit').map((x) => x.id).sort()).toEqual(front.map((q) => q.id).sort());
     expect(ids(sim)).toEqual([back.id]);
+  });
+
+  it('one palm takes his limit and no more, the nearest first; a splitting orb bursts, its pieces fly on unharmed', () => {
+    const n = MONK.parry.maxKillsPerPulse!;
+    const sim = fresh('monk');
+    // two more than he can take, every one a little farther out, put in from the far end
+    const shots = Array.from({ length: n + 2 }, (_, i) => put(sim, 'orb_small', 36 - i * 2.4, ((i % 3) - 1) * 4));
+    const e = ev(sim, parry());
+    expect(of(e, 'parry_hit').map((x) => x.id).sort((a, b) => a - b)).toEqual(shots.slice(2).map((q) => q.id));
+    expect(ids(sim)).toEqual(shots.slice(0, 2).map((q) => q.id));
+    const split = fresh('monk');
+    put(split, 'orb_split', 30, 0);
+    expect(of(ev(split, parry()), 'parry_hit')).toHaveLength(1);
+    const pieces = split.state.projectiles.length;
+    expect(pieces).toBeGreaterThan(1);
+    expect(of(wait(split, split.params.parryActive), 'parry_hit')).toEqual([]);
+    expect(split.state.projectiles).toHaveLength(pieces);
   });
 
   it('never parries red threats: a blade in the middle of the palm flies on and kills', () => {

@@ -173,7 +173,10 @@ export function launchRing(s: SimState, p: SimParams, b: Boss, echo: boolean, se
   return true;
 }
 
-/** The chain lands (the attack's launch): a hero inside the spot (not dashing; IRON: with the dash ready) is bound. */
+/**
+ * The chain lands (the attack's launch): a hero inside the spot (not dashing; IRON: with the dash ready) is bound. A blink is
+ * over at once: it counts as a dash for as long as its i-frames.
+ */
 export function landChain(s: SimState, p: SimParams): void {
   const c = s.chain;
   if (!c) return;
@@ -181,7 +184,7 @@ export function landChain(s: SimState, p: SimParams): void {
   const h = s.hero;
   c.land = s.tick;
   const inside = dist(h.x, h.y, c.x, c.y) <= c.r;
-  const dashing = s.tick - h.dashStart < p.dashTicks;
+  const dashing = s.tick - h.dashStart < Math.max(p.dashTicks, p.dashInvuln);
   if (inside && !dashing && (c.kind === 'break' || dashReady(s, p))) {
     c.bound = true;
     c.until = s.tick + ticks(c.kind === 'iron' ? m.ironSeconds : m.maxSeconds);
