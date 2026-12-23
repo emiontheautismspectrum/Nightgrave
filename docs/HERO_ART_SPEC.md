@@ -72,7 +72,11 @@ opaque pixels:
 | knight | 0.049 (measured 0.039) | 0.22 |
 | wisp | 0.737 (measured 0.727) | unchanged |
 | mage | 0.12 (measured 0.100 in `mage_blink_up`) | 0.12 |
-| monk | 0.06 (measured 0.010 in `monk_run`) | 0.06 |
+| monk | 0.06 (measured 0.025 in `monk_idle`) | 0.06 |
+
+The Monk is ash-gray, and the palette has no neutral gray between `stone` and `bone` (`moon` is blue and an accent): his robe is
+pleated, narrow folds of `bone`, `stone` and a little `moon` (at most 7.7% of a frame) that the eye mixes to gray. Do not paint
+it in plain `stone`: that reads as a navy suit (the rejected first pass). `tests/hero_art_monk.test.ts` compares him with the Mage.
 
 One exception from before the rule: `knight_death` has 8 px of `blood_dark` (`HERO_LEGACY`). The new Knight removes the row.
 

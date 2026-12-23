@@ -1,7 +1,8 @@
 /**
  * The art of the Monk (a skin only, tools/nglib/monk.py, docs/HERO_ART_SPEC.md): every frame is in the atlas in the size
  * and the number of the contract, he stands on the feet line, no frame repeats its neighbour, the three views are one man
- * (the light, the beads and the open palm are where they belong), and the colour rule holds. He changes nothing else: no
+ * (the light, the drape, the beads and the open palm are where they belong), he is a monk and no ninja (a bald skull with
+ * only a band, a robe that hides the legs, ash and not navy), and the colour rule holds. He changes nothing else: no
  * hero, no rule, not a pixel of the Wisp. (The production draw lists are held by tests/boss_art.test.ts.)
  */
 import { spawnSync } from 'node:child_process';
@@ -23,7 +24,9 @@ const EXPECTED: Record<string, [number, number, number]> = {
   monk_death: [20, 20, 8],
 };
 const BONE = 'd9d2c0';
+const MOON = '7f93b8';
 const STONE = '3a4558';
+const STONE_DARK = '262e3d';
 const OUTLINE = '0b0d12';
 const LIGHT = new Set(['ffd86b', 'ffb347', 'ff7a2f']);
 
@@ -64,40 +67,84 @@ describe('the frames of the Monk', () => {
       }
   });
 
-  it('he stands on the feet line in every frame of idle and parry and to the end of his death; running, he leaves it in frames 3 and 7 only', () => {
-    /** Is a sandal on the ground: its dark cloth colour on row 18 with the outline under it on row 19. */
-    const stands = (f: string[][]): boolean => f[18]!.some((c, x) => c !== '' && c !== OUTLINE && c !== BONE && x > 1 && x < 18 && f[19]![x] === OUTLINE);
-    for (const v of VIEWS) {
-      for (const a of ['idle', 'parry'] as const) for (let i = 0; i < POSES[a]; i++) {
-        expect(stands(pixels(`monk_${a}${v}_${i}`)), `${a}${v} ${i}`).toBe(true);
-        expect(pixels(`monk_${a}${v}_${i}`)[19]!.filter((c) => c === OUTLINE).length, `${a}${v} ${i}`).toBeGreaterThanOrEqual(6);
-      }
-      for (let i = 0; i < POSES.run; i++) {
-        const f = pixels(`monk_run${v}_${i}`);
-        expect(stands(f), `run${v} ${i}`).toBe(i !== 3 && i !== 7);
-        expect(f[18]!.some(Boolean), `run${v} ${i}: at most 1 px up`).toBe(true);
-      }
-    }
+  it('he stands on the feet line: a dark sole with its outline in every frame of idle, run and parry; the death ends on it', () => {
+    const stands = (f: string[][]): boolean => f[18]!.some((c, x) => c === STONE_DARK && x > 1 && x < 18 && f[19]![x] === OUTLINE);
+    for (const v of VIEWS)
+      for (const a of ['idle', 'run', 'parry'] as const)
+        for (let i = 0; i < POSES[a]; i++) expect(stands(pixels(`monk_${a}${v}_${i}`)), `${a}${v} ${i}`).toBe(true);
     for (let i = 0; i < 8; i++) expect(pixels(`monk_death_${i}`)[19]!.some(Boolean), `death ${i}`).toBe(true);
   });
 
+  /** The first row of the head: the first with four bone pixels side by side in the middle columns. */
+  const crown = (f: string[][]): number => f.findIndex((r) => r.slice(6, 17).map((c) => (c === BONE ? 'B' : '.')).join('').includes('BBBB'));
+
+  it('a bald skull with only a band: above the blindfold there is skin and nothing else, no wrap', () => {
+    for (const a of ['idle', 'run', 'parry'] as const)
+      for (const v of VIEWS)
+        for (let i = 0; i < POSES[a]; i++) {
+          const f = pixels(`monk_${a}${v}_${i}`);
+          const top = crown(f);
+          expect(top, `${a}${v} ${i}`).toBeLessThanOrEqual(3);
+          for (let y = top; y < top + 3; y++) {
+            // the whole width inside the outline is skin (its shade is moon)
+            const row = f[y]!, end = (x: number, d: number): number => (row[x + d] === BONE || row[x + d] === MOON ? end(x + d, d) : x);
+            expect(row[10], `${a}${v} ${i} row ${y}`).toBe(BONE);
+            const [l, r] = [end(10, -1), end(10, 1)];
+            expect(r - l + 1 >= 4 && [row[l - 1], row[r + 1]].every((c) => c === OUTLINE || c === ''), `${a}${v} ${i} row ${y}: ${l} ... ${r}`).toBe(true);
+          }
+          const band = f[top + 3]!.slice(7, 14);
+          expect(band.includes(STONE) && band.some((c) => c === BONE || c === MOON), `${a}${v} ${i} band`).toBe(true);
+        }
+  });
+
+  it('a long loose robe hides the legs: the hem is wide and closed, wider than the waist, in every frame of idle and parry', () => {
+    for (const a of ['idle', 'parry'] as const)
+      for (const v of VIEWS)
+        for (let i = 0; i < POSES[a]; i++) {
+          const f = pixels(`monk_${a}${v}_${i}`);
+          const cloth = f[16]!.map((c, x) => (c && c !== OUTLINE ? x : -1)).filter((x) => x >= 0);
+          expect(Math.max(...cloth) - Math.min(...cloth) + 1, `${a}${v} ${i}`).toBeGreaterThanOrEqual(9);
+          expect(f[16]!.slice(7, 13).every((c) => c && c !== OUTLINE), `${a}${v} ${i}: no gap between two legs`).toBe(true);
+        }
+  });
+
+  it('ash, not navy: he is clearly lighter and grayer than the Mage in every view', () => {
+    const body = (name: string): string[] => pixels(name).flat().filter((c) => c && c !== OUTLINE);
+    const linear = (v: number): number => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+    const channel = (c: string, k: number): number => parseInt(c.slice(2 * k, 2 * k + 2), 16) / 255;
+    const mean = (px: string[], f: (c: string) => number): number => px.reduce((n, c) => n + f(c), 0) / px.length;
+    const light = (px: string[]): number => mean(px, (c) => 0.2126 * linear(channel(c, 0)) + 0.7152 * linear(channel(c, 1)) + 0.0722 * linear(channel(c, 2)));
+    const dark = (px: string[]): number => mean(px, (c) => (c === STONE || c === STONE_DARK || c === '1c2330' ? 1 : 0));
+    for (const v of VIEWS) {
+      const monk = body(`monk_idle${v}_0`), mage = body(`mage_idle${v}_0`);
+      expect(light(monk) / light(mage), `idle${v}: lighter`).toBeGreaterThanOrEqual(1.25);
+      expect(dark(monk), `idle${v}: less dark cloth`).toBeLessThan(dark(mage) - 0.05);
+      const rgb = [0, 1, 2].map((k) => mean(monk, (c) => channel(c, k)));
+      expect((Math.max(...rgb) - Math.min(...rgb)) / Math.max(...rgb), `idle${v}: from afar a neutral gray`).toBeLessThanOrEqual(0.06);
+    }
+  });
+
   it('the beads hang from his RIGHT hand: the near one in the side view, left in the front view, right in the back view', () => {
-    // a string: bone, stone, bone under each other, dark on both sides (nothing else on him looks like that out there)
-    const strings = (f: string[][]): number[] => f.flatMap((r, y) => r.flatMap((c, x) => {
-      const dark = (yy: number): boolean => [x - 1, x + 1].every((xx) => !f[yy]?.[xx] || f[yy]![xx] === OUTLINE);
-      return c === BONE && f[y + 1]?.[x] === STONE && dark(y + 1) && (f[y + 2]?.[x] === BONE || f[y + 2]?.[x - 1] === BONE || f[y + 2]?.[x + 1] === BONE) ? [x] : [];
-    }));
-    for (let i = 0; i < POSES.idle; i++) {
-      expect(strings(pixels(`monk_idle_dn_${i}`)).some((x) => x <= 4), `front ${i}`).toBe(true);
-      expect(strings(pixels(`monk_idle_up_${i}`)).some((x) => x >= 15), `back ${i}`).toBe(true);
-      const side = pixels(`monk_idle_${i}`);
-      expect([14, 15].some((y) => side[y]![5] === BONE && side[y + 1]![5] === STONE && side[y + 2]![5] === BONE), `side ${i}`).toBe(true);
-    }
-    // (frame 1 of the dash is half mist)
-    for (const i of [0, 2]) {
-      expect(strings(pixels(`monk_dash_dn_${i}`)).some((x) => x <= 4), `dash front ${i}`).toBe(true);
-      expect(strings(pixels(`monk_dash_up_${i}`)).some((x) => x >= 15), `dash back ${i}`).toBe(true);
-    }
+    // the loop: beads above, left and right of a dark gap (the lowest swings)
+    const loops = (f: string[][]): number[] => f.flatMap((r, y) => r.flatMap((c, x) => (y > 11 && c === OUTLINE && f[y - 1]![x] === BONE && r[x - 1] === BONE && r[x + 1] === BONE ? [x] : [])));
+    for (const a of ['idle', 'run'] as const)
+      for (let i = 0; i < POSES[a]; i++) {
+        const [side, front, back] = VIEWS.map((v) => loops(pixels(`monk_${a}${v}_${i}`))) as [number[], number[], number[]];
+        expect(side.some((x) => x >= 5 && x <= 9), `${a} side ${i}: ${side}`).toBe(true);
+        expect(front, `${a} front ${i}`).toContain(3);
+        expect(back, `${a} back ${i}`).toContain(16);
+      }
+  });
+
+  it('the robe lies over his LEFT shoulder, the right one is bare: right / left in the front view, left / right in the back view', () => {
+    const skin = (f: string[][], y: number, x0: number, x1: number): number => f[y]!.slice(x0, x1 + 1).filter((c) => c === BONE).length;
+    for (const a of ['idle', 'run', 'dash'] as const)
+      for (let i = 0; i < POSES[a]; i++) {
+        const front = pixels(`monk_${a}_dn_${i}`), back = pixels(`monk_${a}_up_${i}`);
+        const f = crown(front) + 7, b = crown(back) + 7; // the row under the shoulders
+        expect(skin(front, f, 3, 8) >= 4 && skin(front, f, 13, 15) === 0, `${a} front ${i}`).toBe(true);
+        expect(skin(back, b, 11, 16) >= 3 && skin(back, b, 4, 7) === 0, `${a} back ${i}`).toBe(true);
+      }
   });
 
   it('the body does not make room for the cloth: head and hips stay near the middle of the frame', () => {
@@ -105,41 +152,69 @@ describe('the frames of the Monk', () => {
       for (const v of VIEWS)
         for (let i = 0; i < POSES[a]; i++) {
           const f = pixels(`monk_${a}${v}_${i}`);
-          expect(f[12]![9] && f[12]![10] && f[12]![9] !== OUTLINE && f[12]![10] !== OUTLINE, `${a}${v} ${i} hips`).toBeTruthy();
-          // the bald skull: the longest run of bone in the rows above the blindfold
-          const skull = f[2]!.map((c, x) => (c === BONE ? x : -1)).filter((x) => x >= 6 && x <= 14);
+          const hips = f[14]!.map((c, x) => (c && c !== OUTLINE ? x : -1)).filter((x) => x >= 5 && x <= 14); // (under the palm of the front parry)
+          expect(Math.abs((Math.min(...hips) + Math.max(...hips)) / 2 - 9.5), `${a}${v} ${i} hips ${hips}`).toBeLessThanOrEqual(1.5);
+          const skull = f[crown(f) + 1]!.map((c, x) => (c === BONE ? x : -1)).filter((x) => x >= 6 && x <= (v === '' ? 14 : 12));
           const mid = (Math.min(...skull) + Math.max(...skull)) / 2;
-          expect(Math.abs(mid - 9.5), `${a}${v} ${i} head at ${mid}`).toBeLessThanOrEqual(v === '' ? 2.5 : 1);
+          expect(Math.abs(mid - 9.5), `${a}${v} ${i} head at ${mid}`).toBeLessThanOrEqual(v === '' ? 2 : 0);
         }
   });
 
-  it('the light under the blindfold is his only bright accent: 2 pixels at the head in every living frame', () => {
+  it('the light under the blindfold is his only warm colour: 4 pixels at the eyes (2 at the temples from behind), in idle also a glint that runs along the band', () => {
     for (const [a, frames] of Object.entries(POSES))
-      for (const v of VIEWS)
+      for (const v of VIEWS) {
+        const glints = new Set<number>();
         for (let i = 0; i < frames; i++) {
-          const at = pixels(`monk_${a}${v}_${i}`).flatMap((r, y) => r.flatMap((c, x) => (LIGHT.has(c) ? [[x, y] as const] : [])));
-          expect(at.length, `${a}${v} ${i}`).toBe(2);
-          for (const [x, y] of at) expect(y >= 4 && y <= 7 && x >= 6 && x <= 16, `${a}${v} ${i} at ${x},${y}`).toBe(true);
+          const f = pixels(`monk_${a}${v}_${i}`);
+          const top = crown(f);
+          const at = f.flatMap((r, y) => r.flatMap((c, x) => (LIGHT.has(c) ? [[x, y] as const] : [])));
+          const eyes = at.filter(([, y]) => y === top + 4), glint = at.filter(([, y]) => y === top + 3);
+          expect([eyes.length, glint.length, at.length], `${a}${v} ${i}`).toEqual(a === 'idle' ? [v === '_up' ? 2 : 4, 1, v === '_up' ? 3 : 5] : [v === '_up' ? 2 : 4, 0, v === '_up' ? 2 : 4]);
+          for (const [x] of glint) glints.add(x);
         }
+        if (a === 'idle') expect(glints.size, `idle${v}: the glint moves`).toBeGreaterThanOrEqual(5);
+      }
   });
 
   it('his cloth streams behind him in the side view and to the right in the front and the back view', () => {
-    // the rows of the blindfold's ends, beyond the head on either side
+    // the rows of the ends of the blindfold, beyond the head on either side
     const beyond = (f: string[][], from: number, to: number): number => f.slice(0, 8).flatMap((r) => r.slice(from, to)).filter((c) => c && c !== OUTLINE).length;
     for (const a of ['idle', 'run'] as const)
       for (let i = 0; i < POSES[a]; i++) {
         const [side, front, back] = VIEWS.map((v) => pixels(`monk_${a}${v}_${i}`)) as [string[][], string[][], string[][]];
         expect(beyond(side, 0, 6) >= 4 && beyond(side, 16, 20) === 0, `${a} side ${i}`).toBe(true);
-        for (const f of [front, back]) expect(beyond(f, 14, 20) >= 4 && beyond(f, 0, 4) === 0, `${a} front / back ${i}`).toBe(true);
+        for (const f of [front, back]) expect(beyond(f, 15, 20) >= 4 && beyond(f, 0, 4) === 0, `${a} front / back ${i}`).toBe(true);
       }
   });
 
-  it('the parry is an open palm on the side of the aim: forward, towards the viewer, raised beyond the shoulder', () => {
+  it('the parry is an open palm on the side of the aim, with the shock in the air: forward, towards the viewer, raised beyond the shoulder', () => {
     const bone = (f: string[][], x0: number, y0: number, x1: number, y1: number): number => f.slice(y0, y1 + 1).flatMap((r) => r.slice(x0, x1 + 1)).filter((c) => c === BONE).length;
     for (const i of [1, 2]) {
-      expect(bone(pixels(`monk_parry_${i}`), 15, 6, 19, 12), `side ${i}`).toBeGreaterThanOrEqual(6);
-      expect(bone(pixels(`monk_parry_dn_${i}`), 8, 8, 12, 12), `front ${i}`).toBeGreaterThanOrEqual(17);
-      expect(bone(pixels(`monk_parry_up_${i}`), 1, 2, 5, 6), `back ${i}`).toBeGreaterThanOrEqual(5);
+      const [side, front, back] = VIEWS.map((v) => pixels(`monk_parry${v}_${i}`)) as [string[][], string[][], string[][]];
+      expect(bone(side, 15, 6, 16, 10), `side ${i}`).toBeGreaterThanOrEqual(6);
+      expect(bone(side, 18, 0, 19, 16), `side ${i}: the shock`).toBeGreaterThanOrEqual(5);
+      expect(bone(front, 4, 9, 10, 13), `front ${i}`).toBeGreaterThanOrEqual(20);
+      expect(bone(front, 0, 5, 2, 18), `front ${i}: the shock`).toBeGreaterThanOrEqual(4);
+      expect(bone(back, 14, 4, 17, 7), `back ${i}`).toBeGreaterThanOrEqual(9);
+      expect(bone(back, 14, 0, 19, 2), `back ${i}: the shock`).toBeGreaterThanOrEqual(3);
+    }
+  });
+
+  it('the middle of the dash is mist: much more loose gray behind him than in the frame before', () => {
+    // stone without an outline beside it, on the side he comes from
+    const loose = (f: string[][], from: (x: number, y: number) => boolean): number => f.flatMap((r, y) => r.filter((c, x) => c === STONE && from(x, y))).length;
+    const sides = [(x: number) => x < 9, (_x: number, y: number) => y < 5, (_x: number, y: number) => y > 12] as const;
+    VIEWS.forEach((v, k) => {
+      const [before, mid] = [0, 1].map((i) => loose(pixels(`monk_dash${v}_${i}`), sides[k]!)) as [number, number];
+      expect(mid, `dash${v}: ${before} -> ${mid}`).toBeGreaterThanOrEqual(before + 12);
+    });
+  });
+
+  it('the blindfold and the beads are the last of him', () => {
+    for (const i of [6, 7]) {
+      const f = pixels(`monk_death_${i}`);
+      expect(f.flat().some((c) => LIGHT.has(c)), `death ${i}: the light is out`).toBe(false);
+      expect(f[17]![17] === OUTLINE && f[17]![16] === BONE && f[17]![18] === BONE, `death ${i}: the beads on the ground`).toBe(true);
     }
   });
 });
