@@ -44,6 +44,8 @@ SPRITES = {
     # the Mage (a skin only, tools/nglib/mage.py): her poses, the glyph her cast leaves, the motes her blink leaves
     **hero_set("mage", 16, 24, {"idle": 6, "run": 8, "cast": 4, "blink": 3, "death": 8}),
     "mage_ward": (24, 24, 4), "mage_blink_flash": (16, 16, 3),
+    # the Monk (a skin only, tools/nglib/monk.py)
+    **hero_set("monk", 20, 20, {"idle": 6, "run": 8, "parry": 4, "dash": 3, "death": 8}),
     # threats
     "orb_small": (6, 6, 2), "orb_large": (10, 10, 2), "rune_shard": (8, 8, 2),
     "blade": (16, 16, 4), "wraith": (16, 16, 4), "wraith_fade": (16, 16, 4),
