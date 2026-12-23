@@ -85,7 +85,7 @@ TALL = [[".............E..",  # from row 0, on the right: the root behind the cr
          "..........EAE...",
          ".........EAAE...",
          "........EAAAE...",
-         ".........AAAE..."],
+         "..........AAE..."],
         ["............E...",
          "...........EE...",
          "...........EAE..",
@@ -93,7 +93,7 @@ TALL = [[".............E..",  # from row 0, on the right: the root behind the cr
          "..........EAAE..",
          ".........EAAE...",
          "........EAAAE...",
-         ".........AAAE..."],
+         "..........AAE..."],
         ["..........E.....",
          "..........EEE...",
          "...........EAE..",
@@ -101,7 +101,7 @@ TALL = [[".............E..",  # from row 0, on the right: the root behind the cr
          "...........EAAE.",
          "..........EAAE..",
          ".........EAAE...",
-         ".........AAAE..."],
+         "..........AAE..."],
         ["................",
          "...........EE...",
          "..........EAE...",
@@ -109,31 +109,31 @@ TALL = [[".............E..",  # from row 0, on the right: the root behind the cr
          "..........EAAE..",
          "..........EAAE..",
          ".........EAAE...",
-         ".........AAAE..."]]
+         "..........AAE..."]]
 SIDE = [["................",  # from row 2, on the left: it leans away
          ".E..............",
          ".EE.............",
          "..EAE...........",
          "..EAAE..........",
-         "...EAAA........."],
+         "...EAA.........."],
         ["..E.............",
          "..E.............",
          ".EAE............",
          ".EAE............",
          "..EAAE..........",
-         "...EAAA........."],
+         "...EAA.........."],
         ["................",
          "..E.............",
          ".EAE............",
          ".EAAE...........",
          "..EAAE..........",
-         "...EAAA........."],
+         "...EAA.........."],
         ["................",
          "E...............",
          "EE..............",
          ".EAE............",
          "..EAAE..........",
-         "...EAAA........."]]
+         "...EAA.........."]]
 SHORT = [["........E.......",  # from row 1, behind the spikes: it ends below the tallest one and shows the black of the crown
           ".......EE.......",
           "....E..AE.......",
@@ -159,16 +159,18 @@ LOBE_R = [["................", "................", ".............E.."],
           [".............E..", ".............E..", ".............E.."]]
 
 
+HEAD = ["", ".......G........", "......EGGE......"]  # it stretches 1 px; 1 = as it starts, with air left under the crown
+
+
 def _flame(tall, side, short, left, right, head=0):
-    """The burning Wisp without the crown; head = 1: it stretches 1 px."""
+    """The burning Wisp without the crown."""
     a = C.new(W, H)
     _rows(a, 1, SHORT[short])
     _rows(a, 0, TALL[tall])
     _rows(a, 2, SIDE[side])
     _rows(a, 9, LOBE_L[left])
     _rows(a, 9, LOBE_R[right])
-    if head:
-        _rows(a, 7, ["......EGGE......"])
+    _rows(a, 7, [HEAD[head]])
     return _rows(a, BODY_Y, BODY)
 
 
@@ -177,7 +179,7 @@ def _flame(tall, side, short, left, right, head=0):
 SPARKS = [{"G": [(8, 0)], "A": [(1, 1)]}, {"A": [(8, 0), (15, 1)]}, {"E": [(9, 0)], "G": [(15, 4)], "A": [(3, 1)]},
           {"A": [(15, 6), (2, 0)], "G": [(8, 1)]}, {"E": [(1, 0)], "A": [(7, 0)]}, {"G": [(2, 1)], "E": [(8, 0)]},
           {"A": [(1, 1), (15, 2)], "E": [(9, 1)]}, {"E": [(0, 1)], "G": [(15, 1)], "A": [(7, 1)]}]
-GLOW = [[5, 8], [5, 7, 10], [6, 9], [4, 7, 9], [5, 8, 10], [6, 9], [5, 7], [4, 8]]  # columns of the amber under the crown
+GLOW = [[5, 8], [5, 7, 10], [6, 9], [4, 6], [5, 8, 10], [6, 9], [5, 7], [4, 8]]  # columns of the amber under the crown
 
 
 def _under(a, crown, cols):
@@ -193,7 +195,7 @@ def idle():
     """The tongues sway out of phase; the head stretches 1 px and the crown answers one frame later."""
     frames = []
     for i in range(8):
-        f = _flame(i // 2, ((i + 3) // 2) % 4, ((i + 6) // 2) % 4, (0, 0, 1, 1, 1, 2, 2, 0)[i], (0, 1, 1, 2, 2, 1, 1, 0)[i], (0, 0, 1, 1, 1, 1, 0, 0)[i])
+        f = _flame(i // 2, ((i + 3) // 2) % 4, ((i + 6) // 2) % 4, (0, 0, 1, 1, 1, 2, 2, 0)[i], (0, 1, 1, 2, 2, 1, 1, 0)[i], (0, 0, 1, 2, 2, 2, 1, 0)[i])
         c = _crown(dy=(0, 0, 0, -1, -1, -1, -1, 0)[i])
         frames.append(_light(_under(_wear(f, c), c, GLOW[i]), SPARKS[i]))
     return frames
@@ -218,7 +220,7 @@ WIDE = ["...EAAGGGGAE....",  # the body swollen by the flash
 
 def pulse():
     """The crown flares gold and jumps, the tongues flare up round it, sparks leave it; then it cools and sinks back."""
-    f = [_flame(1, 1, 2, 0, 1, 1)]
+    f = [_flame(1, 1, 2, 0, 1, 2)]
     for lobes in ((2, 2), (0, 1)):
         a = _rows(C.new(W, H), 0, FLARE)
         _rows(a, 9, LOBE_L[lobes[0]])
@@ -336,7 +338,7 @@ def _place(parts, at):
 def death():
     """Struck; the flame gutters, the crown drops onto it, cracks and breaks into four shards; the embers rise. The last two
     frames stay on the floor: the shards with their grey rim and a few embers."""
-    struck = C.recolor(C.recolor(_flame(1, 1, 2, 1, 1, 1), {"amber": "gold"}), {"ember": "amber"})
+    struck = C.recolor(C.recolor(_flame(1, 1, 2, 1, 1, 2), {"amber": "gold"}), {"ember": "amber"})
     frames = [_light(_wear(struck, _crown(dy=-1, tint={"m": "G", "s": "A"})), {"A": [(0, 1), (15, 6), (8, 0)]})]
     low = [C.outline(_ground(rows), "bg0") for rows in DYING]
     halves = {"l": HALF_L, "r": HALF_R}

@@ -1,8 +1,9 @@
 /**
  * The art of the Wisp (tools/nglib/wisp.py, docs/HERO_ART_SPEC.md): every frame is in the atlas in the size and the number
- * of the contract, it stands on the feet line, no frame repeats its neighbour, the crown floats over the body and lets the
- * flame's tip through, the corona stays small, and the colour rule holds. It is a look only: the hurtbox and every rule are
- * the sim's. (The production draw lists are held by tests/boss_art.test.ts and the look fixtures.)
+ * of the contract, it stands on the feet line, no frame repeats its neighbour, it is SMALL, and its silhouette keeps the rules
+ * the author set after he rejected the first pass: curved tongues of unequal height and no shaft through the crown; a tilted
+ * tiara of five spikes and no ring. It is a look only: the hurtbox and every rule are the sim's. (The production draw lists
+ * are held by tests/boss_art.test.ts and the look fixtures.)
  */
 import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
@@ -16,13 +17,17 @@ import { decode } from './png';
 
 const SPRITES = manifest.sprites as Record<string, { w: number; h: number; frames: number; group: string }>;
 const FRAMES = atlas.frames as Record<string, { frame: { x: number; y: number; w: number; h: number }; trimmed: boolean; sourceSize: { w: number; h: number } }>;
-const [W, H] = [20, 24];
+const [W, H] = [16, 18];
 const POSES = { wisp_idle: 8, wisp_pulse: 4, wisp_dash: 3, wisp_death: 8 } as const;
 const STANDING = ['wisp_idle', 'wisp_pulse'] as const;
 const WARM = new Set(['ffd86b', 'ffb347', 'ff7a2f']);
-const BLACK = new Set(['0b0d12', '12161d', '1c2330', '262e3d']);
-const EYES = { wisp_idle: [7, 11], wisp_pulse: [7, 11], wisp_dash: [9, 13] }; // the columns of the two eyes, rows 18-19
-const RIM = new Set(['3a4558', '7f93b8']); // only the crown has them
+const BLACK = '0b0d12';
+const BONE = 'd9d2c0';
+const STONE = '3a4558';
+const MOON = '7f93b8';
+const RIM = new Set([STONE, MOON]); // of the living frames only the crown has them
+const LIVING = ['wisp_idle', 'wisp_pulse', 'wisp_dash'] as const;
+const EYES = { wisp_idle: [5, 9], wisp_pulse: [5, 9], wisp_dash: [6, 10] }; // the left column of each eye (2 x 2 px, rows 12-13)
 
 const sheet = decode('assets/atlas/nightgrave.png');
 /** One frame as the atlas holds it: '' = transparent, else its colour, row by row. */
@@ -60,8 +65,8 @@ describe('the frames of the Wisp', () => {
     for (const n of STANDING)
       frames(n).forEach((f, i) => {
         expect(f[H - 2]!.filter((c) => WARM.has(c)).length, `${n} ${i} feet`).toBeGreaterThanOrEqual(4);
-        expect(f[H - 1]!.filter((c) => c === '0b0d12').length, `${n} ${i} outline`).toBeGreaterThanOrEqual(4);
-        for (const y of [17, 18, 19, 20]) {
+        expect(f[H - 1]!.filter((c) => c === BLACK).length, `${n} ${i} outline`).toBeGreaterThanOrEqual(4);
+        for (const y of [12, 13, 14, 15]) {
           const xs = f[y]!.flatMap((c, x) => (WARM.has(c) ? [x] : []));
           expect(Math.abs((xs[0]! + xs.at(-1)!) / 2 - (W - 1) / 2), `${n} ${i} row ${y}`).toBeLessThanOrEqual(0.5);
         }
@@ -69,100 +74,143 @@ describe('the frames of the Wisp', () => {
     for (const n of Object.keys(POSES) as (keyof typeof POSES)[]) frames(n).forEach((f, i) => expect(f[H - 1]!.some(Boolean), `${n} ${i}`).toBe(true));
   });
 
+  it('it is small: the body is at most 13 px wide with its outline (the lobes may add 1 px on each side)', () => {
+    frames('wisp_idle').forEach((f, i) => {
+      for (const y of [12, 13, 14, 15, 16]) expect(f[y]!.filter(Boolean).length, `${i} row ${y}`).toBeLessThanOrEqual(13);
+      for (const y of [8, 9, 10, 11]) expect(f[y]!.filter(Boolean).length, `${i} row ${y}`).toBeLessThanOrEqual(15);
+    });
+  });
+
   it('the true hurtbox lies on the flame, below the crown: the crown promises no bigger body', () => {
     const [cx, cy, r] = [W / 2, H - FEET_Y, TUNING.hero.radius];
-    for (const n of ['wisp_idle', 'wisp_pulse', 'wisp_dash'] as const)
+    for (const n of LIVING)
       frames(n).forEach((f, i) => {
         // every pixel of the circle is lit body, an eye or the row of the feet
         for (let y = cy - r; y < H - 2; y++)
           for (let x = cx - r; x < cx + r; x++)
-            if (Math.hypot(x + 0.5 - cx, y + 0.5 - cy) <= r) expect(WARM.has(f[y]![x]!) || (f[y]![x] === '0b0d12' && EYES[n].includes(x) && (y === 18 || y === 19)), `${n} ${i} ${x},${y}: ${f[y]![x]}`).toBe(true);
-        expect(Math.max(...rowsOf(f, RIM)), `${n} ${i}`).toBeLessThan(cy - r - 3);
+            if (Math.hypot(x + 0.5 - cx, y + 0.5 - cy) <= r) expect(WARM.has(f[y]![x]!) || ((y === 12 || y === 13) && EYES[n].some((e) => x === e || x === e + 1)), `${n} ${i} ${x},${y}: ${f[y]![x]}`).toBe(true);
+        expect(Math.max(-1, ...rowsOf(f, RIM)), `${n} ${i}`).toBeLessThan(cy - r - 3);
       });
   });
 
-  it('two dark eyes in every living frame', () => {
-    for (const n of ['wisp_idle', 'wisp_pulse', 'wisp_dash'] as const)
+  it('two dark eyes with a light in their top-left corner in every living frame', () => {
+    for (const n of LIVING)
       frames(n).forEach((f, i) => {
-        // (x 7 and on: in the dash the notches between the streaming lobes are on the left)
-        const eyes = f[18]!.flatMap((c, x) => (x >= 7 && c === '0b0d12' && WARM.has(f[18]![x - 1] ?? '') && WARM.has(f[18]![x + 1] ?? '') ? [x] : []));
-        expect(eyes.length, `${n} ${i}`).toBe(2);
-        for (const x of eyes) expect(f[19]![x]).toBe('0b0d12');
+        for (const x of EYES[n]) expect([f[12]![x], f[12]![x + 1], f[13]![x], f[13]![x + 1]], `${n} ${i}`).toEqual([BONE, BLACK, BLACK, BLACK]);
+        expect(f.flat().filter((c) => c === BONE).length, `${n} ${i}`).toBe(2);
       });
   });
 });
 
-describe('the crown', () => {
-  it('idle: five spikes with a cool rim, the middle one the tallest; the tip of the flame comes through, 3-4 px above it', () => {
+describe('the silhouette (the first pass was rejected for it)', () => {
+  /** The longest run of neighbours in `xs`. */
+  const run = (xs: boolean[]): number => xs.join().split('false').reduce((m, s) => Math.max(m, s.split('true').length - 1), 0);
+  /** The lit pixels with a lit neighbour: the flame without the sparks. */
+  const flame = (f: string[][]): [number, number][] => f.flatMap((r, y) => r.flatMap((c, x): [number, number][] =>
+    (WARM.has(c) && [r[x - 1], r[x + 1], f[y - 1]?.[x], f[y + 1]?.[x]].some((n) => WARM.has(n ?? '')) ? [[x, y]] : [])));
+
+  it('no shaft: in the middle of the crown no upright line of flame, and nothing of it above the tallest spike', () => {
+    for (const n of ['wisp_idle', 'wisp_dash'] as const)
+      frames(n).forEach((f, i) => {
+        const top = rowsOf(f, RIM)[0]!;
+        for (let x = 5; x <= 9; x++) {
+          expect(run(f.slice(0, 7).map((r) => WARM.has(r[x]!))), `${n} ${i} column ${x}`).toBeLessThanOrEqual(3);
+          if (n === 'wisp_idle') expect(flame(f).filter(([a, y]) => a === x && y < top), `${i} column ${x}`).toEqual([]);
+        }
+      });
+  });
+
+  it('the tongues are beside the crown, of unequal height, and they sway', () => {
+    const [left, right] = [new Set<string>(), new Set<string>()];
+    frames('wisp_idle').forEach((f, i) => {
+      const px = flame(f);
+      const tip = (side: [number, number][]): [number, number] => side.reduce((a, b) => (b[1] < a[1] ? b : a));
+      const l = tip(px.filter(([x]) => x < 5));
+      const r = tip(px.filter(([x]) => x > 9));
+      expect(l[1], `${i} left`).toBeLessThanOrEqual(5);
+      expect(r[1], `${i} right`).toBeLessThanOrEqual(1);
+      expect(l[1] - r[1], `${i}`).toBeGreaterThanOrEqual(1);
+      left.add(l.join());
+      right.add(r.join());
+    });
+    expect(left.size).toBeGreaterThanOrEqual(3);
+    expect(right.size).toBeGreaterThanOrEqual(3);
+  });
+
+  it('five spikes, 2 px wide at the base, of different heights, the tallest off the centre; black with a rim on the left', () => {
     const tops = new Set<number>();
     frames('wisp_idle').forEach((f, i) => {
       const top = rowsOf(f, RIM)[0]!;
       tops.add(top);
-      expect(f[top]!.findIndex((c) => RIM.has(c)), `${i}: the middle spike`).toBe(9);
-      expect(f[0]!.flatMap((_, x) => (f.some((r) => RIM.has(r[x]!)) ? [x] : [])), `${i}: the spikes`).toEqual([4, 6, 9, 13, 15]);
-      // the tip: the highest warm pixel over the middle of the crown (the corona keeps clear of it)
-      const tip = f.findIndex((r) => r.slice(8, 13).some((c) => WARM.has(c)));
-      expect(top - tip, `${i}`).toBeGreaterThanOrEqual(3);
-      expect(top - tip, `${i}`).toBeLessThanOrEqual(4);
+      expect(f[top]!.findIndex((c) => RIM.has(c)), `${i}: the tallest`).toBe(5);
+      // the base row: rim, black, five times; below it the band is black from end to end
+      expect(f[top + 3]!.slice(3, 13).map((c) => (RIM.has(c) ? 's' : c === BLACK ? 'K' : '?')).join(''), `${i}`).toBe('sKsKsKsKsK');
+      expect(f[top + 4]!.slice(3, 13).every((c) => c === BLACK), `${i} band`).toBe(true);
+      const heights = [3, 5, 7, 9, 12].map((x) => top + 4 - f.findIndex((r) => r[x] === MOON));
+      expect(heights, `${i}`).toEqual([2, 4, 1, 3, 2]);
+      expect(rowsOf(f, RIM).at(-1), `${i}`).toBe(top + 3);
     });
-    expect([...tops].sort()).toEqual([4, 5]); // the bob: 1 px
+    expect([...tops].sort()).toEqual([0, 1]); // the bob: 1 px
   });
 
-  it('it floats: beside the neck of the flame there is air between the ring and the body', () => {
+  it('no ring: the crown is tilted, its lower edge is no straight line, and under it there is no line of light', () => {
     frames('wisp_idle').forEach((f, i) => {
-      const glow = 7 + rowsOf(f, RIM)[0]!; // the glow line under the ring
-      expect(f[glow]!.filter((c) => WARM.has(c)).length, `${i}`).toBeGreaterThanOrEqual(4);
-      for (const x of [6, 13]) expect(f[glow + 1]![x] === '' || f[glow + 2]![x] === '', `${i} x ${x}`).toBe(true);
+      const band = rowsOf(f, RIM)[0]! + 4;
+      const edge = Array.from({ length: 10 }, (_, k) => (f[band + 1]![3 + k] === BLACK ? 1 : 0));
+      expect(edge.slice(-6), `${i} the low side`).toEqual([1, 1, 1, 1, 1, 1]);
+      expect(edge[0], `${i} the high side`).toBe(0);
+      // the pixels right under the crown, column by column
+      const under = edge.map((low, k) => WARM.has(f[band + 1 + low]![3 + k]!));
+      expect(run(under), `${i}`).toBeLessThanOrEqual(5);
+      expect(under.every(Boolean), `${i}`).toBe(false);
     });
   });
+});
 
-  it('idle: it is black: shades of charcoal and a thin rim', () => {
-    frames('wisp_idle').forEach((f, i) => {
-      const all = f.slice(4, 12).flat().filter((c) => c && !WARM.has(c));
-      expect(all.every((c) => BLACK.has(c) || RIM.has(c)), `${i}`).toBe(true);
-      expect(all.filter((c) => RIM.has(c)).length / all.length, `${i}`).toBeLessThan(0.35);
-    });
-  });
-
-  it('the parry: the five spikes flash gold, the burst is as wide to the left as to the right, then the crown cools', () => {
+describe('the other poses', () => {
+  it('the parry: the five spikes flash gold over a band that stays black, then the crown cools', () => {
     const all = frames('wisp_pulse');
-    [1, 2, 1].forEach((up, i) => {
-      const f = all[i]!;
-      expect(rowsOf(f, RIM), `${i}`).toEqual([]);
-      // the left edge of every spike, where the cool rim is at rest (the crown jumps `up` px)
-      for (const [x, y] of [[4, 8], [6, 8], [9, 6], [9, 8], [13, 8], [15, 9]] as const) expect(f[y - up]![x], `${i} ${x},${y - up}`).toMatch(/^(ffd86b|ffb347)$/);
-      // the rays: light over the band of the crown, outside its columns
-      const side = (xs: number[]): string[] => f.slice(0, 9 - up).flatMap((r, y) => xs.filter((x) => WARM.has(r[x]!)).map((x) => `${Math.min(x, W - 1 - x)},${y}`)).sort();
-      expect(side([16, 17, 18, 19]), `${i} the burst`).toEqual(side([0, 1, 2, 3]));
-      expect(side([16, 17, 18, 19]).length > 0 || i === 0, `${i} the burst`).toBe(true);
+    for (const f of all) expect(rowsOf(f, RIM)).toEqual([]);
+    [0, 1, 2].forEach((i) => {
+      for (const [x, y] of [[3, 2], [5, 0], [5, 1], [9, 1], [12, 2]] as const) expect(all[i]![y]![x], `${i} ${x},${y}`).toBe('ffd86b');
+      expect(all[i]![4]!.slice(3, 13).every((c) => c === BLACK), `${i} band`).toBe(true);
     });
-    expect(rowsOf(all[3]!, RIM).length).toBeGreaterThan(0);
+    const gold = (f: string[][]): number => f.slice(0, 4).flat().filter((c) => c === 'ffd86b').length;
+    expect(gold(all[1]!)).toBeGreaterThan(gold(all[2]!));
+    expect(gold(all[2]!)).toBeGreaterThan(gold(all[3]!));
   });
 
-  it('death: the last frame is the shards, apart from each other, and a few embers', () => {
-    const f = frames('wisp_death')[7]!;
-    // 8-connected pieces of the dark pixels
-    const seen = new Set<string>();
-    const sizes: number[] = [];
-    const dark = (x: number, y: number): boolean => BLACK.has(f[y]?.[x] ?? '') || RIM.has(f[y]?.[x] ?? '');
-    for (let y = 0; y < H; y++)
-      for (let x = 0; x < W; x++) {
-        if (!dark(x, y) || seen.has(`${x},${y}`)) continue;
-        const todo: [number, number][] = [[x, y]];
-        seen.add(`${x},${y}`);
-        for (const [a, b] of todo)
-          for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]] as const)
-            if (dark(a + dx, b + dy) && !seen.has(`${a + dx},${b + dy}`)) {
-              seen.add(`${a + dx},${b + dy}`);
-              todo.push([a + dx, b + dy]);
-            }
-        sizes.push(todo.length);
+  it('the dash: the crown trails him, and swings by 1 px', () => {
+    const x = frames('wisp_dash').map((f) => f[rowsOf(f, RIM)[0]!]!.findIndex((c) => c === MOON));
+    expect(x).toEqual([4, 3, 4]); // 5 at rest
+  });
+
+  it('death: the last two frames are four shards, apart from each other, each with a light rim, and a few embers', () => {
+    for (const i of [6, 7]) {
+      const f = frames('wisp_death')[i]!;
+      const dark = (x: number, y: number): boolean => [BLACK, STONE, MOON, BONE].includes(f[y]?.[x] ?? '');
+      const seen = new Set<string>();
+      const pieces: string[][] = []; // 8-connected
+      for (let y = 0; y < H; y++)
+        for (let x = 0; x < W; x++) {
+          if (!dark(x, y) || seen.has(`${x},${y}`)) continue;
+          const todo = new Set([`${x},${y}`]);
+          for (const at of todo) {
+            const [a, b] = at.split(',').map(Number) as [number, number];
+            for (const dx of [-1, 0, 1]) for (const dy of [-1, 0, 1]) if (dark(a + dx, b + dy)) todo.add(`${a + dx},${b + dy}`);
+          }
+          for (const at of todo) seen.add(at);
+          pieces.push([...todo].map((at) => f[Number(at.split(',')[1])]![Number(at.split(',')[0])]!));
+        }
+      expect(pieces.length, `${i}`).toBe(4);
+      for (const p of pieces) {
+        expect(p.length, `${i}`).toBeGreaterThanOrEqual(4);
+        expect([p.filter((c) => c === BONE).length, p.filter((c) => c === MOON).length], `${i}`).toEqual([1, 1]);
       }
-    expect(sizes.length).toBe(4);
-    for (const s of sizes) expect(s).toBeGreaterThanOrEqual(5);
-    const embers = f.flat().filter((c) => WARM.has(c)).length;
-    expect(embers).toBeGreaterThanOrEqual(3);
-    expect(embers).toBeLessThanOrEqual(6);
+      const embers = f.flat().filter((c) => WARM.has(c)).length;
+      expect(embers).toBeGreaterThanOrEqual(3);
+      expect(embers).toBeLessThanOrEqual(5);
+    }
   });
 });
 
@@ -215,35 +263,30 @@ px[:4, :4] = (0x9b, 0x6b, 0xff, 255)
 V.hero_colours('violet', px, set(), None)
 print(len(V.errors))
 `);
-    expect(first).toBe('4 3 0.688 [] True');
+    expect(first).toBe('4 3 0.701 [] True');
     expect(second).toBe('1');
   }, 60_000);
 
-  it('the corona of the idle loop, in the frames: never more than 6 px, never further than 6 px from the crown', () => {
-    const colours = new Set<string>();
-    frames('wisp_idle').forEach((f, i) => {
-      const crown: [number, number][] = [];
-      f.forEach((r, y) => r.forEach((c, x) => RIM.has(c) && crown.push([x, y])));
-      const glow = 7 + rowsOf(f, RIM)[0]!;
-      // light above the glow line that is not the tip: the tip hangs together from its top, and behind the spikes, where
-      // the crown cuts it into pieces, it is all the light between the second spike and the fourth
-      const lit = (x: number, y: number): boolean => y >= 0 && y < glow - 1 && WARM.has(f[y]![x] ?? '');
-      const start = f.findIndex((r) => r.slice(8, 13).some((c) => WARM.has(c)));
-      const tip = new Set(f[start]!.flatMap((c, x) => (x >= 8 && x < 13 && WARM.has(c) ? [`${x},${start}`] : [])));
-      for (const at of tip) {
-        const [x, y] = at.split(',').map(Number) as [number, number];
-        for (const dx of [-1, 0, 1]) for (const dy of [-1, 0, 1]) if (lit(x + dx, y + dy)) tip.add(`${x + dx},${y + dy}`);
-      }
-      const sparks: [number, number][] = [];
-      f.forEach((r, y) => r.forEach((c, x) => {
-        if (!lit(x, y) || tip.has(`${x},${y}`) || (y >= glow - 7 && x > 6 && x < 13)) return;
-        sparks.push([x, y]);
-        colours.add(c);
-      }));
-      expect(sparks.length, `${i}`).toBeGreaterThan(0);
-      expect(sparks.length, `${i}`).toBeLessThanOrEqual(6);
-      for (const [x, y] of sparks) expect(Math.min(...crown.map(([a, b]) => Math.hypot(a - x, b - y))), `${i} ${x},${y}`).toBeLessThanOrEqual(6);
-    });
-    expect([...colours].sort()).toEqual([...WARM].sort());
-  });
+  it('the sparks of the idle loop, in the frames: 1 to 4 px, never further than 4 px from the crown', ({ skip }) => {
+    if (missing) skip(`SKIPPED: ${missing}`);
+    const out = python(`
+import sys
+sys.path.insert(0, 'tools')
+import numpy as np
+from nglib import canvas as C, wisp
+lit = wisp.idle()
+wisp.SPARKS = [{}] * 8
+for a, b in zip(lit, wisp.idle()):
+    at = np.argwhere(a != b)
+    crown = np.argwhere(wisp._crown(dy=-1 if b[0, 5] == C.ci('moon') else 0) != C.T)
+    print(len(at), max(np.hypot(*(crown - p).T).min() for p in at))
+`);
+    expect(out.length).toBe(8);
+    for (const line of out) {
+      const [n, far] = line.split(' ').map(Number) as [number, number];
+      expect(n, line).toBeGreaterThan(0);
+      expect(n, line).toBeLessThanOrEqual(4);
+      expect(far, line).toBeLessThanOrEqual(4);
+    }
+  }, 60_000);
 });

@@ -14,9 +14,9 @@ not easier to hit, so the art must not promise a bigger body than it needs.
 | Skin | Frame | Facings | State |
 |---|---|---|---|
 | `knight` | 16x16 today, **24x24** with his new art | side, front, back (front and back not drawn yet) | in the game |
-| `wisp` | **20x24** (was 16x16) | omni (one set) | in the game, with his new art (`tools/nglib/wisp.py`) |
+| `wisp` | **16x18** (was 16x16) | omni (one set) | in the game, with his new art (`tools/nglib/wisp.py`) |
 | `mage` | **16x24** | side, front, back | drawn (`tools/nglib/mage.py`); a look only, dev preview `?skin=mage` |
-| `monk` | **20x20** | side, front, back | no frames yet |
+| `monk` | **20x20** | side, front, back | drawn (`tools/nglib/monk.py`); a look only, dev preview `?skin=monk` |
 
 ## Frames
 
@@ -25,7 +25,7 @@ not easier to hit, so the art must not promise a bigger body than it needs.
 | idle (loop) | 6 | side, front, back | `<skin>_idle`, `_idle_dn`, `_idle_up` |
 | run (loop) | 8 | side, front, back | `<skin>_run`, `_run_dn`, `_run_up` |
 | parry (once) | 4 | side, front, back | `<skin>_parry`, `_parry_dn`, `_parry_up`; the Mage's is `cast`: `mage_cast`, ... |
-| dash (loop) | 3 | side, front, back | `<skin>_dash`, `_dash_dn`, `_dash_up`; the Mage's is `blink` (played once, at 15 fps: its 3 frames fill the 0.2 s of a dash): `mage_blink`, ... |
+| dash (loop) | 3 | side, front, back | `<skin>_dash`, `_dash_dn`, `_dash_up` (the Monk's plays once, at 15 fps); the Mage's is `blink` (played once, at 15 fps: its 3 frames fill the 0.2 s of a dash): `mage_blink`, ... |
 | death (once) | 8 | side only | `<skin>_death` |
 
 - One set = 71 frames: side 29 (with the death), front 21, back 21. `_dn` = front (he walks down, towards the player),
@@ -36,22 +36,27 @@ not easier to hit, so the art must not promise a bigger body than it needs.
   dash 3 (at 15 fps: they fill the 0.2 s of a dash), death 8, no run (he glides on his idle loop).
 - A missing view falls back to the side set, one animation at a time, so views can arrive in any order.
 
-## The Wisp's crown
+## The Wisp and his crown
 
-The ember spirit of before under a floating crown of charred obsidian (`docs/art_refs/heroes/wisp_sheet.png` is the author's
-design, a guide only: nothing is sampled from it).
+A little living flame wearing a spiky black crown (`docs/art_refs/heroes/wisp_sheet.png` is the author's design, a guide only:
+nothing is sampled from it). The first pass (20x24, a dome with one straight tip through a flat ring) was rejected for its
+silhouette and its size; these rules keep it from coming back, `tests/hero_art_wisp.test.ts` measures them.
 
-- **Layers**, back to front: the crown's far wall, the flame (tip, lobes, body) with its outline, the crown's front, the light.
-  So the tip of the flame passes THROUGH the ring and ends 3-4 px above the tallest spike.
-- **The crown is its own outline**: black and charcoal (`bg0`, `bg1`, `fog`, `stone_dark`), a rim of `stone` / `moon` on the left
-  edges, a 1 px glow line under it. The notches between its five spikes stay open: filled with outline they read as a
-  witch's hat. It lies above the body core (the hurtbox is on the flame) and promises no bigger body.
-- **The ring and the flame are two things**: under the glow line the ring has its own dark edge (`bg0`, only where it crosses the
-  flame) and the body narrows to it like a cone. With a straight neck and no edge the two read as a flask with a rim.
-- **The corona**: at most 6 px in the idle loop, amber / ember / gold, never further than 6 px from the crown. It is baked into
-  the frames, like the bob: 1 px, one frame after the flame leans, the left side of the crown a frame before the right one.
+- **Small.** 16x18: the 16x16 of the old Wisp and 2 rows for the crown. The body is a teardrop 11 px wide (13 with its
+  outline); the hurtbox (3 px) lies on its core.
+- **No shaft.** The flame has three curved tongues of unequal height: a tall one on the right, a middle one on the left that
+  leans away, a short one behind the spikes that ends below the tallest spike. None goes straight up through the middle of the
+  crown. Two small lobes break the outline of the body.
+- **No ring.** The crown is a tiara of five spikes, each 2 px wide at its base, the tallest off the centre, tilted (the right end
+  hangs 1 px lower). Under it there is no line of light, only 2-3 scattered amber pixels. It floats 1 px above the head.
+- **The crown is its own outline**: `bg0` with a rim of `stone` / `moon` on the top-left edges. The flame has no outline next to
+  it: black on black would fill the notches and the gap. The short tongue behind the spikes shows their black on the dark floor.
+- **The sparks**: at most 4 px in the idle loop, never further than 4 px from the crown.
+- The motion is baked into the frames: the tongues sway out of phase; the head stretches 1 px and the crown follows a frame later.
+- **The death ends in shards that can be seen**: four black pieces with a rim of `bone`, `moon` and `stone`, and five embers. (`moon`
+  alone is not enough: the accent cap allows 4 px of it in so small a frame.)
 - His dash trail is the plain `dash_trail`; he has no afterimage (`ghost: null`).
-- The icons of the site (`ICON_WISP` in `tools/gen_assets.py`) keep the 16x16 Wisp without a crown: 20x24 does not fit a favicon.
+- The icons of the site (`ICON_WISP` in `tools/gen_assets.py`) keep the 16x16 Wisp without a crown: 16x18 does not fit a favicon.
 
 ## Placement
 
@@ -63,10 +68,10 @@ design, a guide only: nothing is sampled from it).
 - The shadow (`hero_shadow` 12x6, or the skin's own) lies 5 px below the sim position. The guard pips, the GUARD label and
   the dash chevron move up with the height (`pipsY` = 3 - h, `labelY` = -2 - h, `chevronY` = 6 - h/2). The parry zone, the
   Knight's arc (radius 23), the pulse ring and the dash effects stay round the sim position.
-- **Known limit.** The circle of the dash chevron has a fixed radius of 10 px (`drawChevron`, `src/render/GameScene.ts`), which
-  fits a hero 16 px high. On a 24 px skin that shows the chevron (the Wisp, the Mage) it lies ON the hero when he faces up (over
-  the tip of the flame) or down (over the feet, where its dark notch reads as a mouth):
-  `docs/screenshots/hero_views/skin_wisp_chevron.png`. `chevronY` cannot mend both; the vertical radius has to grow with the height.
+- **The dash chevron** runs on a circle with a fixed radius of 10 px (`drawChevron`, `src/render/GameScene.ts`), which fits a hero
+  16 px high. The Wisp (18 px) takes `chevronY` 2 px higher than the rule: facing up the arrow stands above his crown, facing
+  down it lies under his feet (`docs/screenshots/hero_views/skin_wisp_chevron.png`). Known limit: on a 24 px skin that shows the
+  chevron (the Mage) no `chevronY` clears both the head and the feet; the vertical radius has to grow with the height.
 
 ## Facing and light
 
@@ -92,9 +97,13 @@ opaque pixels:
 | Skin | Warm cap now | With the new art |
 |---|---|---|
 | knight | 0.049 (measured 0.039) | 0.22 |
-| wisp | 0.688 (measured 0.678 in `wisp_pulse`; 0.737 before his crown) | 0.688 |
+| wisp | 0.701 (measured 0.691 in `wisp_pulse`; 0.737 before his crown) | 0.701 |
 | mage | 0.12 (measured 0.100 in `mage_blink_up`) | 0.12 |
-| monk | 0.06 (no frames yet) | 0.06 |
+| monk | 0.06 (measured 0.025 in `monk_idle`, 4 pixels and the glint) | 0.06 |
+
+The Monk is ash-gray, and the palette has no neutral gray between `stone` and `bone` (`moon` is blue and an accent): his robe is
+pleated, narrow folds of `bone`, `stone` and a little `moon` (at most 8.0% of a frame) that the eye mixes to gray. Do not paint
+it in plain `stone`: that reads as a navy suit (the rejected first pass). `tests/hero_art_monk.test.ts` compares him with the Mage.
 
 One exception from before the rule: `knight_death` has 8 px of `blood_dark` (`HERO_LEGACY`). The new Knight removes the row.
 
@@ -105,7 +114,7 @@ contrast of at least 4.0 against the floor everywhere in the arena, also over hi
 
 `assets/atlas/nightgrave.png` is 512 x 2048 since stage H0 (it was 512 x 1024). Three sets of 71 frames (Knight 24x24, Mage
 16x24, Monk 20x20) are 96,560 px, 105,861 with the 1 px gaps; at 1024 only 68,324 px were unused, 38,192 with the gaps. With
-all three added the packer uses 1225 rows of the 2048 (1008 with stage H0, 1073 with the Mage, 1089 with the new Wisp). The build stops if the atlas would grow again: more texture memory is a decision, not
+all three added the packer uses 1218 rows of the 2048 (1008 with stage H0, 1073 with the Mage, 1136 with the Monk, 1140 with the new Wisp). The build stops if the atlas would grow again: more texture memory is a decision, not
 an accident.
 
 ## In the hero menu
@@ -117,7 +126,7 @@ the bottom of the box. Heights on the screen, in game px:
 |---|---|---|
 | knight 16x16 (today) | 2x = 32 | 3x = 48 |
 | knight 24x24 | 1x = 24 | 2x = 48 |
-| wisp 20x24 | 1x = 24 | 2x = 48 |
+| wisp 16x18 | 1x = 18 | 2x = 36 |
 | mage 16x24 | 1x = 24 | 2x = 48 |
 | monk 20x20 | 1x = 20 | 2x = 40 |
 
@@ -139,7 +148,8 @@ the bottom of the box. Heights on the screen, in game px:
    keeps the numbers the game had before the table" and "with the atlas of today", and the size of `fx_ghost_knight` in `spec.py` (the afterimage of the
    dark effects is cut from his dash frame).
 6. Not covered by the table: the chain coils of the dark Toller (`chain_wrap_*`, 16x16, 4 px above the sim position). The Mage
-   and the Monk borrow the Knight's afterimage, the Monk also the plain dash trail, until they get their own.
+   and the Monk borrow the Knight's afterimage, the Monk also the Knight's gray cloak trail (`knight_cloak_trail`: look at
+   `?skin=monk` when it is redrawn), until they get their own.
 
 ## When a pose is shown
 
@@ -167,7 +177,7 @@ A skin becomes a HERO (selectable, with rules) only through CLAUDE.md "Adding a 
 - `anim.gif`: the poses in motion at 4x.
 
 In the game: `npm run dev`, then `http://localhost:5173/?skin=<skin>&hero=knight&hitbox=1&play=1` (docs/FEATURES.md "Dev
-preview"; `docs/screenshots/hero_views/skin_wisp_hitbox.png` shows the Wisp over the Knight, with the hurtbox;
+preview"; `docs/screenshots/hero_views/skin_wisp_hitbox.png` shows the Wisp in his own run (`hero=wisp`), with the hurtbox;
 `skin_wisp_poses.png`, `skin_wisp_toller.png` and `skin_wisp_chevron.png` beside it show him in his own runs, `skin_mage_poses.png` and
-`skin_mage_toller.png` the Mage. Screenshots of the game go there: a `hero_<skin>/` folder
+`skin_mage_toller.png` the Mage, `skin_monk_*.png` the Monk. Screenshots of the game go there: a `hero_<skin>/` folder
 holds generated files only, `check_repro.py` refuses any other).

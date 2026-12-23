@@ -22,7 +22,7 @@ const has = (key: string): boolean => key in SPRITES;
 const ANIMS: HeroAnim[] = ['idle', 'run', 'parry', 'dash', 'death'];
 const FACINGS: Facing[] = ['side', 'down', 'up'];
 /** The sizes of docs/HERO_ART_SPEC.md (the Knight's 24 x 24 is his FUTURE size). */
-const SIZES = [[16, 16], [24, 24], [16, 24], [20, 24], [20, 20]] as const;
+const SIZES = [[16, 16], [24, 24], [16, 24], [16, 18], [20, 20]] as const;
 
 describe('the table', () => {
   it('has a row per skin; the skins that are not heroes stay out of HERO_IDS (the replay byte order)', () => {
@@ -47,9 +47,9 @@ describe('the table', () => {
     }
   });
 
-  it('the Knight keeps the numbers the game had before the table, the Wisp has those of his new art (20 x 24)', () => {
+  it('the Knight keeps the numbers the game had before the table, the Wisp has those of his new art (16 x 18)', () => {
     expect(HERO_VIEWS.knight).toMatchObject({ size: [16, 16], shadow: 'hero_shadow', pipsY: -13, labelY: -18, chevronY: -2, menuScale: { row: 2, page: 3 }, facings: 'dir3', hitPause: 60, dashTrail: 'knight_cloak_trail', dust: true, ghost: 'fx_ghost_knight' });
-    expect(HERO_VIEWS.wisp).toMatchObject({ size: [20, 24], shadow: 'hero_shadow', pipsY: -21, labelY: -26, chevronY: -6, menuScale: { row: 1, page: 2 }, facings: 'omni', hitPause: 0, dashTrail: 'dash_trail', dust: false, ghost: null });
+    expect(HERO_VIEWS.wisp).toMatchObject({ size: [16, 18], shadow: 'hero_shadow', pipsY: -15, labelY: -20, chevronY: -5, menuScale: { row: 1, page: 2 }, facings: 'omni', hitPause: 0, dashTrail: 'dash_trail', dust: false, ghost: null });
     expect(HERO_VIEWS.knight.anims).toEqual({ idle: 'idle', run: 'run', parry: 'parry', dash: 'dash', death: 'death' });
     expect(HERO_VIEWS.wisp.anims).toEqual({ idle: 'idle', parry: 'pulse', dash: 'dash', death: 'death' });
   });
@@ -58,7 +58,8 @@ describe('the table', () => {
     for (const s of SKIN_IDS) {
       const { size: [w, h], pipsY, labelY, chevronY } = HERO_VIEWS[s];
       expect([w % 2, h % 2], s).toEqual([0, 0]);
-      expect([pipsY, labelY, chevronY], s).toEqual([3 - h, -2 - h, 6 - h / 2]);
+      // (the Wisp's dash arrow stands 2 px higher: by the rule it would lie on his crown when he faces up)
+      expect([pipsY, labelY, chevronY], s).toEqual([3 - h, -2 - h, 6 - h / 2 - (s === 'wisp' ? 2 : 0)]);
     }
   });
 
