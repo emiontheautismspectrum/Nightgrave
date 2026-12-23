@@ -322,9 +322,9 @@ atlas so that no older frame moves (`ATLAS_FILL`), at most 6% of 512 x 1024 (the
   the sim's `isParryActive` holds (ember charges too); then 8 ticks of a dithered, fading arc that shrinks back: it blocks no more.
   After a pulse the shield is dim and fills from its point upwards; full = the parry is ready.
 - The bash of a pulse that destroyed something is `knight_bash` drawn in code at the exact aim (the sprite faces right only and
-  a turned one smears): four frames in 11 ticks. A whiff has none.
-- The shield lies at depth 2.95: under every telegraph, threat, pickup, prop and the hero. Within 4.5 px of a threat or the pickup, and
-  over a ground hazard, it goes dark (`SHADED`), so violet and red never lie on gold; a prop over it turns translucent.
+  a turned one smears): four frames in 11 ticks, dithered after the first one once the band is gone. A whiff or a crack has none.
+- The shield lies at depth 2.95: over the layer's own marks on the floor, under every telegraph, threat, pickup, prop and the hero. Within 4.5 px of a threat or the pickup, and
+  over a ground hazard, it goes dark (`SHADED`), so violet and red never lie on gold; a prop over it (over its band only in a parry) turns translucent.
 - The shield, ticks and band are information and stay under every setting. Reduced flashes: no bright first ticks, a softer band
   (60%), no bash; EFFECTS LOW: no bash; reduced motion: no bob, no flying chips. Checks: `tests/knight_shield.test.ts`,
   `npm run e2e:knight-arc` (both looks); sheets: `tests-e2e/shield_shots.cjs` writes `docs/screenshots/h2_shield/`.

@@ -14,7 +14,7 @@ import { FX_DEPTH, KeepOut, spriteHalf, stampThreats, type FxControls, type FxMo
 import { arcGeom, type ArcGeom } from './knightArc';
 import {
   bandPixels, bashPixels, collapseK, COLORS, flashing, PixelBuf, SHADED, SHIELD, shieldBob, shieldFill, shieldPhase, shieldPixels, ShieldPose, SHIELD_ART, tickPixels,
-  type ShieldPhase,
+  type ShieldArt, type ShieldPhase,
 } from './knightShield';
 
 /** Threats near the hero that are looked at one by one (more than there can ever be round him). */
@@ -31,6 +31,7 @@ export class KnightShieldView {
   private readonly nr = new Float32Array(NEAR);
   private near = 0;
   private readonly geomBuf: ArcGeom = { cx: 0, cy: 0, r: 0, start: 0, end: 0 };
+  private readonly tickBuf: ArcGeom = { cx: 0, cy: 0, r: 0, start: 0, end: 0 };
   private geom: ArcGeom | null = null;
   private phase: ShieldPhase = 'idle';
   /** The bash of the current pulse: the tick of its first kill (-1 = none yet) and its direction. */
@@ -93,25 +94,44 @@ export class KnightShieldView {
     const half = (g.end - g.start) / 2;
     const art = SHIELD_ART[pose.sector]!;
     const cx = Math.round(h.x) + pose.x;
-    const cy = Math.round(h.y) + pose.y + shieldBob(st.tick, c.motion);
+    const cy = Math.round(h.y) + pose.y;
     this.stamp(st, p);
-    if (phase === 'pulse') bandPixels(buf, g, half, g.r, c.flashes ? SHIELD.bandSoft : SHIELD.band, !c.flashes && flashing(st), false);
-    else {
-      tickPixels(buf, g, g.start, SHIELD.tickAlpha);
-      tickPixels(buf, g, g.end, SHIELD.tickAlpha);
+    if (phase === 'pulse') {
+      bandPixels(buf, g, half, g.r, c.flashes ? SHIELD.bandSoft : SHIELD.band, !c.flashes && flashing(st), false);
+      this.place(cx, cy, art, 0, buf.n);
+    } else {
+      // at rest the ticks move with the body, whole pixel by whole pixel, and hold the aim: the zone itself is `g`
+      const t = this.tickBuf;
+      t.cx = Math.round(h.x);
+      t.cy = Math.round(h.y);
+      t.r = g.r;
+      tickPixels(buf, t, pose.angle - half, SHIELD.tickAlpha);
+      tickPixels(buf, t, pose.angle + half, SHIELD.tickAlpha);
+      const from = buf.n;
       const k = phase === 'collapse' ? collapseK(st, p) : 1;
       if (k < 1) bandPixels(buf, g, half * (1 - 0.75 * k), g.r - 4 * k, (c.flashes ? SHIELD.collapseSoft : SHIELD.collapse) * (1 - k), false, true);
+      this.place(cx, cy, art, from, buf.n);
       // the shield is back in the second half of the collapse
       const back = Math.max(0, 2 * k - 1);
-      if (back > 0) shieldPixels(buf, art, cx, cy, shieldFill(st, p), SHIELD.opacity * back);
+      if (back > 0) shieldPixels(buf, art, cx, cy + shieldBob(st.tick, c.motion), shieldFill(st, p), SHIELD.opacity * back);
     }
     const age = st.tick - this.bashAt;
-    if (this.bashAt >= 0 && age >= 0 && age < SHIELD.bashTicks && m.bash !== 'off') bashPixels(buf, h.x, h.y, this.bashAngle, g.r, age, m.bash === 'full');
-    const b = this.box;
-    b[0] = Math.min(cx - (art.w >> 1), g.cx + Math.min(0, Math.cos(g.start), Math.cos(g.start + half), Math.cos(g.end)) * g.r);
-    b[1] = Math.min(cy - (art.h >> 1), g.cy + Math.min(0, Math.sin(g.start), Math.sin(g.start + half), Math.sin(g.end)) * g.r);
-    b[2] = Math.max(cx + (art.w >> 1), g.cx + Math.max(0, Math.cos(g.start), Math.cos(g.start + half), Math.cos(g.end)) * g.r);
-    b[3] = Math.max(cy + (art.h >> 1), g.cy + Math.max(0, Math.sin(g.start), Math.sin(g.start + half), Math.sin(g.end)) * g.r);
+    if (this.bashAt >= 0 && age >= 0 && age < SHIELD.bashTicks && m.bash !== 'off') bashPixels(buf, h.x, h.y, this.bashAngle, g.r, age, m.bash === 'full', phase === 'pulse');
+  }
+
+  /** The box of the shield (where it would be without the bob: a prop must not fade in and out with it) and of the band's pixels. */
+  private place(cx: number, cy: number, art: ShieldArt, from: number, to: number): void {
+    const { box: b, buf } = this;
+    b[0] = cx - (art.w >> 1);
+    b[1] = cy - (art.h >> 1);
+    b[2] = cx + (art.w >> 1);
+    b[3] = cy + (art.h >> 1) + 1;
+    for (let i = from; i < to; i++) {
+      b[0] = Math.min(b[0], buf.x[i]!);
+      b[1] = Math.min(b[1], buf.y[i]!);
+      b[2] = Math.max(b[2], buf.x[i]! + 1);
+      b[3] = Math.max(b[3], buf.y[i]! + 1);
+    }
   }
 
   /** What may be in front of the shield now. */

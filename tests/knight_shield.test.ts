@@ -217,7 +217,8 @@ describe('the picture', () => {
       for (let i = 0; i < 40; i++) {
         const a = (deg + (i % 2 ? 0.4 : -0.4)) * DEG;
         pose.tick(Math.cos(a), Math.sin(a));
-        if (i > 1) seen.add(`${pose.sector} ${pose.x} ${pose.y}`);
+        if (i > 1) seen.add(`${pose.sector} ${pose.x} ${pose.y} ${pose.angle}`);
+        expect(Math.abs(norm(pose.angle - a)) * K.parry.radius).toBeLessThan(0.6); // (held, yet true to half a pixel)
       }
       expect(seen.size, `${deg} deg, was ${at}`).toBe(1);
     }
@@ -254,6 +255,16 @@ describe('the picture', () => {
     }
   });
 
+  it('a bash that outlives its pulse is dithered after its first frame: it blocks no more', () => {
+    for (const age of [0, 3, 6]) {
+      const [a, b] = [new PixelBuf(), new PixelBuf()];
+      bashPixels(a, 0, 0, 0.7, K.parry.radius, age, false, true);
+      bashPixels(b, 0, 0, 0.7, K.parry.radius, age, false, false);
+      if (age === 0) expect(b.n).toBe(a.n);
+      else expect([b.n < a.n * 0.6, list(b).every((q) => !((q.x + q.y) & 1))]).toEqual([true, true]);
+    }
+  });
+
   it('the bash points along the aim, moves outwards and ends', () => {
     for (let deg = 0; deg < 360; deg += 15) {
       const far = [0, 3, 6].map((age) => {
@@ -280,6 +291,17 @@ describe('in the game', () => {
   const oldArc = (s: Scene): FakeObject | undefined => s.drawList().find((o) => o.type === 'Graphics' && o.depth === 999.5);
   const cmds = (o?: FakeObject): (readonly unknown[])[] => (o?.cmds ?? []) as (readonly unknown[])[];
   const rects = (o?: FakeObject): number => cmds(o).filter((c) => c[0] === 'fillRect').length;
+  /** The shield's pixels as drawn: `x,y` -> colour and alpha. */
+  const pixels = (o?: FakeObject): Map<string, { c: number; a: number }> => {
+    const out = new Map<string, { c: number; a: number }>();
+    let [c, a] = [0, 0];
+    for (const q of cmds(o)) {
+      if (q[0] === 'fillStyle') [c, a] = [Number(q[1]), Number(q[2])];
+      if (q[0] === 'fillRect') for (let i = 0; i < Number(q[3]); i++) out.set(`${Number(q[1]) + i},${Number(q[2])}`, { c, a });
+    }
+    return out;
+  };
+  const BRIGHT = [COLORS[COL.gold]!, COLORS[COL.amber]!, COLORS[COL.bone]!];
   const opaque = (o?: FakeObject): number => cmds(o).filter((c) => c[0] === 'fillStyle' && c[2] === 1).length;
   type View = { info(): { geom: ArcGeom; phase: string } | null; propBox(): number[] | null };
   const view = (s: Scene): View => (s as unknown as { fx2: { shield: View } }).fx2.shield;
@@ -313,7 +335,7 @@ describe('in the game', () => {
   });
 
   for (const settings of [{}, { effects: 'low' }, { reducedFlashes: true }] as Record<string, unknown>[])
-    it(`the band is whole on the first tick of a pulse and there while it lasts; the bash only after a kill (${JSON.stringify(settings)})`, async () => {
+    it(`the band is the whole zone on every tick of a pulse, from the first one on, and never else; the bash only after a kill (${JSON.stringify(settings)})`, async () => {
       const r = await startScene(run(true, { settings }));
       let [pulses, kills, whiffs, active] = [0, 0, 0, false];
       let killed = false;
@@ -336,8 +358,13 @@ describe('in the game', () => {
         const o = shield(r.scene);
         expect(view(r.scene).info()!.phase === 'pulse').toBe(now);
         const alpha = Math.fround(settings.reducedFlashes ? SHIELD.bandSoft : SHIELD.band);
-        const strong = cmds(o).some((c) => c[0] === 'fillStyle' && Math.abs(Number(c[2]) - alpha) < 1e-6);
-        expect(strong, `tick ${st.tick}`).toBe(now);
+        const drawn = pixels(o);
+        const strong = [...drawn].filter(([, q]) => Math.abs(q.a - alpha) < 1e-6).map(([k]) => k);
+        // (the bash lies over a part of it)
+        const zone = now ? band(arcGeom(K, st.hero.x, st.hero.y, st.hero.aimX, st.hero.aimY)!).map((q) => `${q.x},${q.y}`) : [];
+        expect(zone.filter((k) => !drawn.has(k)), `tick ${st.tick}: missing`).toEqual([]);
+        expect(strong.filter((k) => !zone.includes(k)), `tick ${st.tick}: outside the zone`).toEqual([]);
+        if (now) expect(zone.length).toBeGreaterThan(150);
         if (opaque(o)) bashed = true;
         active ||= now;
       }
@@ -367,11 +394,118 @@ describe('in the game', () => {
     expect(phases[29]).toBe('idle');
   });
 
-  it('goes dark round a threat and the pickup in front of it', async () => {
+  it('a pulse that only cracks a shell has no bash, one that destroys an orb has', async () => {
+    for (const [armor, event] of [[1, 'parry_crack'], [0, 'parry_hit']] as const) {
+      const r = await startScene(run(true, { idle: true }));
+      r.tick();
+      const st = r.scene.sim.state;
+      st.projectiles.length = 0;
+      st.projectiles.push(shot(st, { kind: armor ? 'orb_armored' : 'orb_small', armor, x: st.hero.x + 18, y: st.hero.y }));
+      st.hero.parryStart = st.tick;
+      const events: string[] = [];
+      let bash = 0;
+      for (let i = 0; i < 8; i++) {
+        events.push(...r.tick().events.map((e) => e.type));
+        bash += opaque(shield(r.scene));
+      }
+      expect(events).toContain(event);
+      expect(bash > 0).toBe(!armor);
+    }
+  });
+
+  it('is dim after a pulse, fills from below, and is full when the parry is ready', async () => {
+    const r = await startScene(run(true, { idle: true }));
+    r.tick();
+    const st = r.scene.sim.state;
+    st.projectiles.length = 0;
+    st.hero.parryStart = st.tick;
+    const p = r.scene.sim.params;
+    const share = (): number => {
+      const a = [...pixels(shield(r.scene)).values()].map((q) => q.a).filter((v) => Math.abs(v - SHIELD.tickAlpha) > 1e-6);
+      return a.filter((v) => Math.abs(v - SHIELD.opacity) < 1e-6).length / a.length;
+    };
+    const seen: number[] = [];
+    while (parryCooldownLeft(st, p) > 0) {
+      r.tick();
+      st.projectiles.length = 0;
+      if (view(r.scene).info()!.phase === 'idle') seen.push(share());
+    }
+    expect(seen[0]).toBeLessThan(0.2);
+    expect(seen.slice(0, -1).every((v) => v < 1)).toBe(true);
+    expect(seen.every((v, i) => !i || v >= seen[i - 1]! - 1e-9)).toBe(true);
+    expect(seen.at(-1)).toBe(1);
+  });
+
+  it('is dark over the pickup and over a hazard on the ground', async () => {
+    for (const what of ['nothing', 'pickup', 'sigil'] as const) {
+      const r = await startScene(run(true, { idle: true }));
+      r.tick();
+      const st = r.scene.sim.state;
+      const at = { x: st.hero.x + 17, y: st.hero.y - 7 };
+      st.projectiles.length = 0;
+      if (what === 'pickup') st.pickup = { id: 1, kind: 'double', ...at, born: st.tick, expires: st.tick + 500 };
+      if (what === 'sigil') st.sigils.push({ id: 1, ...at, r: 14, start: st.tick, fill: st.tick + 30, end: st.tick + 90, gone: st.tick + 100 });
+      r.tick();
+      const near = [...pixels(shield(r.scene))].filter(([k, q]) => {
+        const [x, y] = k.split(',').map(Number) as [number, number];
+        return BRIGHT.includes(q.c) && Math.hypot(x + 0.5 - Math.round(at.x), y + 0.5 - Math.round(at.y)) < 9;
+      });
+      if (what === 'nothing') expect(near.length).toBeGreaterThan(80);
+      else expect(near, what).toEqual([]);
+    }
+  });
+
+  it('at rest it bobs by one pixel, not at all with reduced motion, and no prop fades in and out with it', async () => {
+    for (const reducedMotion of [false, true]) {
+      fakeBrowser({ reducedMotion });
+      // (60, 156), aim down: the cabin is within the bob's one pixel of the shield
+      const r = await startScene(run(true, { idle: true }));
+      const props = (r.scene as unknown as { props: { s: FakeObject }[] }).props;
+      const st = r.scene.sim.state;
+      Object.assign(st.hero, { x: 60, y: 156, aimX: 0, aimY: 1 });
+      const tops = new Set<number>();
+      const alphas = new Set<string>();
+      const boxes = new Set<string>();
+      for (let i = 0; i < 260; i++) {
+        r.tick();
+        st.projectiles.length = st.casters.length = 0;
+        if (i < 30) continue;
+        // (the lowest row of its outline; the ticks lie higher)
+        tops.add(Math.max(...[...pixels(shield(r.scene)).keys()].map((k) => Number(k.split(',')[1]))));
+        boxes.add(view(r.scene).propBox()!.join());
+        alphas.add(props.filter((q) => /cabin/.test(q.s.frame)).map((q) => q.s.alpha).join());
+      }
+      expect(tops.size).toBe(reducedMotion ? 1 : 2);
+      expect([alphas.size, boxes.size]).toEqual([1, 1]);
+    }
+    fakeBrowser();
+  });
+
+  it('the box that props fade for is the shield at rest and the shield with its band in a parry', async () => {
+    const r = await startScene(run(true));
+    let [rest, pulse] = [0, 0];
+    for (let i = 0; i < 600 && r.scene.sim.state.alive; i++) {
+      r.tick();
+      if (!r.scene.sim.state.alive) break;
+      const v = view(r.scene);
+      const b = v.propBox()!;
+      const phase = v.info()!.phase;
+      if (phase === 'idle') {
+        rest++;
+        expect([b[2]! - b[0]! <= 19, b[3]! - b[1]! <= 24]).toEqual([true, true]);
+      } else if (phase === 'pulse') {
+        pulse++;
+        const st = r.scene.sim.state;
+        for (const q of band(arcGeom(K, st.hero.x, st.hero.y, st.hero.aimX, st.hero.aimY)!)) expect(q.x >= b[0]! && q.x < b[2]! && q.y >= b[1]! && q.y < b[3]!).toBe(true);
+      }
+    }
+    expect(rest > 100 && pulse > 10).toBe(true);
+  });
+
+  it('goes dark round a threat in front of it', async () => {
     const r = await startScene(run(true, { idle: true }));
     for (let i = 0; i < 5; i++) r.tick();
     const st = r.scene.sim.state;
-    const bright = [COLORS[COL.gold], COLORS[COL.amber], COLORS[COL.bone]];
     const { x, y } = st.hero;
     st.projectiles.push(shot(st, { x: x + 34, y: y - 7, vx: -0.6 }));
     let checked = 0;
@@ -382,7 +516,7 @@ describe('in the game', () => {
       let col = 0;
       for (const c of cmds(shield(r.scene))) {
         if (c[0] === 'fillStyle') col = Number(c[1]);
-        if (c[0] !== 'fillRect' || !bright.includes(col)) continue;
+        if (c[0] !== 'fillRect' || !BRIGHT.includes(col)) continue;
         for (let k = 0; k < Number(c[3]); k++) {
           checked++;
           expect(Math.hypot(Number(c[1]) + k + 0.5 - Math.round(o.x), Number(c[2]) + 0.5 - Math.round(o.y))).toBeGreaterThan(7);

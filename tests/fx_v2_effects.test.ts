@@ -212,6 +212,7 @@ describe('guarantees of the layer', () => {
   });
 
   it('draws below every telegraph, threat and prop (only the pickup and its cues lie higher), and blends only what the game may blend', async () => {
+    const wrong = new Set<string>();
     for (const r of [day('2026-11-02'), day('2026-11-03', { startWave: 3 })])
       await play(r, 900, (s) => {
         for (const o of s.drawList()) {
@@ -228,11 +229,13 @@ describe('guarantees of the layer', () => {
           if (Math.abs(o.depth - FX_DEPTH.edge) < 1e-9) for (const c of fills) expect([c[1], Number(c[2]) <= FX.edge.nearMiss]).toEqual([FX_COL.bg0, true]);
           else
             for (const c of fills) {
-              if (o.depth !== FX_DEPTH.shield) expect(c[2]).toBe(1); // (the magic shield is translucent by design)
-              expect([FX_COL.violet, FX_COL.violetDark], 'a signal colour without a threat').not.toContain(c[1]);
+              // (no expect per fill: there are many. The magic shield is translucent by design)
+              if (c[2] !== 1 && o.depth !== FX_DEPTH.shield) wrong.add(`alpha ${String(c[2])} at depth ${o.depth}`);
+              if (c[1] === FX_COL.violet || c[1] === FX_COL.violetDark) wrong.add('a signal colour without a threat');
             }
         }
       });
+    expect([...wrong]).toEqual([]);
   });
 
   it('teal belongs to the Slow Time pickup only', async () => {

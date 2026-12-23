@@ -209,6 +209,8 @@ export const SHIELD_ART: readonly ShieldArt[] = /* @__PURE__ */ SECTORS.map(([s,
 const TURN_HYSTERESIS = 0.15;
 /** The offset follows the aim in whole pixels, once it is this far off (0.5 = plain rounding: it would tremble). */
 const MOVE_HYSTERESIS = 0.7;
+/** The ticks at rest turn once the aim is this far off (radians: half a pixel at the edge of the zone). */
+const TICK_HYSTERESIS = 0.022;
 
 /** Which of the eight views; near the border between two of them the last one stays (-1 = there is none yet). */
 export function pickSector(prev: number, aimX: number, aimY: number): number {
@@ -230,6 +232,8 @@ export class ShieldPose {
   sector = -1;
   x = 0;
   y = 0;
+  /** The aim that the two ticks show. */
+  angle = 0;
   private fresh = true;
 
   reset(): void {
@@ -238,8 +242,12 @@ export class ShieldPose {
   }
   tick(aimX: number, aimY: number): void {
     this.sector = pickSector(this.sector, aimX, aimY);
-    const [x, y] = [floatX(aimX), floatY(aimY)];
+    const x = floatX(aimX);
+    const y = floatY(aimY);
     if (!Number.isFinite(x + y)) return;
+    const a = Math.atan2(aimY, aimX);
+    const off = Math.abs(a - this.angle);
+    if (this.fresh || Math.min(off, 2 * Math.PI - off) > TICK_HYSTERESIS) this.angle = a;
     if (this.fresh || Math.abs(x - this.x) > MOVE_HYSTERESIS) this.x = Math.round(x);
     if (this.fresh || Math.abs(y - this.y) > MOVE_HYSTERESIS) this.y = Math.round(y);
     this.fresh = false;
@@ -345,9 +353,10 @@ export function tickPixels(out: PixelBuf, g: ArcGeom, a: number, alpha: number):
  * The bash: `knight_bash` (tools/nglib/effects.py) drawn in code, pixel by pixel at any angle, because the sprite faces
  * right only and a turned one would smear. The same four frames: a bone, then gold arc flash with an amber edge that
  * moves outwards, then chips of bone and amber. Its arcs end at the edge of the zone (radius `r` round (cx, cy)).
- * `chips` = false (reduced motion): nothing flies.
+ * `chips` = false (reduced motion): nothing flies. `solid` = false (the sim parries no more): after the first frame the
+ * arc is dithered, so that it does not look like a band that still blocks.
  */
-export function bashPixels(out: PixelBuf, cx: number, cy: number, angle: number, r: number, age: number, chips = true): void {
+export function bashPixels(out: PixelBuf, cx: number, cy: number, angle: number, r: number, age: number, chips = true, solid = true): void {
   const f = Math.min(3, Math.floor((age * 4) / SHIELD.bashTicks));
   const ax = Math.cos(angle);
   const ay = Math.sin(angle);
@@ -358,6 +367,7 @@ export function bashPixels(out: PixelBuf, cx: number, cy: number, angle: number,
     const cosWide = Math.cos(0.9 - f * 0.1);
     for (let y = Math.floor(oy - R - 2); y <= oy + R + 2; y++)
       for (let x = Math.floor(ox - R - 2); x <= ox + R + 2; x++) {
+        if (f > 0 && !solid && (x + y) & 1) continue;
         const dx = x + 0.5 - ox;
         const dy = y + 0.5 - oy;
         const d = Math.sqrt(dx * dx + dy * dy);
