@@ -7,9 +7,9 @@ hangs to the shins and fades into mist. The prayer beads hang in his RIGHT hand,
 parry. The LEFT hand is held upright before the chest. The wind blows to the right in the front and the back view and from
 the front in the side view: the two thin ends of the blindfold and the shreds of the hem always drift that way.
 
-Gray: the palette has no neutral gray between `stone` and `bone`, and `moon` is blue and capped at 10%. The robe is
-pleated: narrow folds of bone, moon and stone side by side, which the eye mixes to ash. Skin is plain bone, so it stays
-apart from the cloth.
+Gray: the palette has no neutral gray between `stone` and `bone`, and `moon` is blue and capped at 10%. The skirt is
+pleated: narrow folds of bone, moon and stone side by side, which mix to ash from afar; the cloth over the shoulder is one
+pale fold on stone. Skin is plain bone without folds; the dark sash parts it from the skirt.
 
 He is built from layers of 20 columns: far arm, feet, robe, torso, head, near arm. The dark outline goes on the body only;
 cloth ends, hem shreds and mist are air: they have none.
@@ -23,7 +23,7 @@ from . import layers as L
 
 W, H = 20, 20
 FEET = 18  # the row of the sandals; their outline is row 19, the feet line
-LEG = {"B": "bone", "M": "moon", "S": "stone", "D": "stone_dark", "F": "fog", "K": "bg0", "A": "amber", "G": "gold", "E": "ember"}
+LEG = {"B": "bone", "M": "moon", "S": "stone", "D": "stone_dark", "A": "amber", "G": "gold"}
 TURN = 2 * math.pi
 
 # ---------------------------------------------------------------- the parts of each view: (first row, rows)
@@ -44,15 +44,15 @@ HEAD = {
     "back": (1, ["........BBBB........",
                  ".......BBBBBB.......",
                  ".......BBBBBM.......",
-                 ".......SMSSMBB......",
-                 ".......ABBBMA.......",
-                 "........BBBM........"]),
+                 ".......SSMSSBB......",
+                 ".......BMSSBA.......",
+                 "........BSBM........"]),
 }
 TORSO = {
-    "side": (7, [".......SBMBBB.......",
-                 "......BSBBBBBB......",
-                 "......BSBBBBBB......",
-                 "......MSBBBBBB......",
+    "side": (7, [".......SBMBBM.......",
+                 "......BSBBBBMS......",
+                 "......BSBBBBBS......",
+                 "......MSBBBBSS......",
                  ".......BSBBBS......."]),
     "front": (7, [".....BBBBBMSBS......",
                   ".....BBBBMSBBSS.....",
@@ -62,29 +62,29 @@ TORSO = {
     "back": (7, ["......SBBMSBBBB.....",
                  ".....SSSBBMSBBB.....",
                  ".....DSSSBBMSBB.....",
-                 "......DSSSBBMSB.....",
-                 ".......DSSSBBM......"]),
+                 "......SBBBBBMSB.....",
+                 ".......SSBBBBM......"]),
 }
-# the robe from the sash (row 12) to the hem (row 17): broad pale folds, a narrow shade between them
+# the robe from the dark sash (row 12, its knot and one hanging end pale) to the hem (row 17): pale folds, narrow shades
 ROBE = {
-    "side": [".......BBBBBB.......",
+    "side": [".......DDDDBB.......",
+             "......BMSBBSBS......",
              "......BMSBBSBBS.....",
-             "......BMSBBSBBS.....",
-             ".....BBMSBBSSBBS....",
-             ".....BMSSBBSSBBD....",
+             ".....BBMSBBSSBB.....",
+             ".....BBMSBBSSBBD....",
              "....BBM.SBBS.BBSD..."],
-    "front": [".......BBBBBB.......",
+    "front": [".......DDBBDD.......",
+              "......BMSBBSBS......",
               "......BMSBBSBBS.....",
-              "......BMSBBSBBSD....",
-              ".....BBMSBBSSBBS....",
-              ".....BMSSBBSSBBSD...",
-              "....BBM.SBBS.SBBSD.."],
-    "back": [".......BBBBBB.......",
-             "......BSBBMSBBS.....",
-             "......BSBBMSBBSS....",
-             ".....BBSBBMSSBBS....",
-             ".....BSSBBMSSBBSS...",
-             "....BBS.BBMS.SBBS..."],
+              ".....BBMSBBSBBSS....",
+              ".....BBMSBBSSBBSD...",
+              "....BBM.SBBS.BBBSD.."],
+    "back": [".......DDDDDD.......",
+             "......BMSBBBSB......",
+             "......BMSBBBSBS.....",
+             ".....BBMSBBBSBBS....",
+             ".....BBMSBBBSSBBSD..",
+             "....BBMSB.BBB.SBBS.."],
 }
 STAND = {"side": [(7, 0), (11, 0)], "front": [(6, 0), (11, 0)], "back": [(6, 0), (11, 0)]}  # the sandals: (first column, rows off the ground)
 GLOW = ("amber", "gold")
@@ -98,25 +98,26 @@ def _part(spec, dx=0, dy=0):
     return a
 
 
-def _air(a, pts):
-    """Light and mist over the finished sprite: {colour: [(x, y), ...]}. They never cover the body, only the outline and the air."""
+def _air(a, pts, free=False):
+    """Light and mist over the finished sprite: {colour: [(x, y), ...]}. They never cover the body, only the air and (unless
+    free) the outline."""
     for col, at in pts.items():
         for x, y in at:
-            if 0 <= x < W and 0 <= y < H and a[y, x] in (C.T, C.ci("bg0")):
+            if 0 <= x < W and 0 <= y < H and (a[y, x] == C.T or (a[y, x] == C.ci("bg0") and not free)):
                 C.put(a, x, y, col)
     return a
 
 
-def _robe(view, phase, wind=0.0, amp=0.6, up=0, flare=0):
+def _robe(view, phase, wind=0.0, amp=0.6, sink=0, flare=0):
     """The skirt of the robe. wind: how far the hem is blown (px, + = right); amp: the wave that runs down the cloth;
-    flare: how far the hem opens on either side; up: rows down (the hem goes into the ground)."""
+    flare: how far the hem opens on either side; sink: this many rows lower (the hem goes into the ground)."""
     a = _part((12, ROBE[view]))
     out = C.new(W, H)
     for k in range(6):
         f = k / 5
         dx = int(math.floor(wind * f * f + amp * f * math.sin(phase - 0.8 * k) + 0.5))
         open_ = int(flare * f + 0.5)
-        y = 12 + k + up
+        y = 12 + k + sink
         if y > FEET:
             continue
         for x in range(W):
@@ -128,13 +129,13 @@ def _robe(view, phase, wind=0.0, amp=0.6, up=0, flare=0):
     return out
 
 
-def _limb(a, shoulder, elbow, hand, palm=None, wrapped=True):
+def _limb(a, shoulder, elbow, hand, palm=None):
     """A bare arm: skin to the elbow, the bandaged forearm (every second step a band), the hand (palm: its pixels)."""
     L.thick_line(a, *shoulder, *elbow, C.ci("bone"))
     b = C.new(W, H)
     L.thick_line(b, *elbow, *hand, C.ci("bone"))
     for y, x in np.argwhere(b != C.T):
-        C.put(a, x, y, "stone" if wrapped and (x + y) % 3 == 0 else "bone")
+        C.put(a, x, y, "stone" if (x + y) % 3 == 0 else "bone")
     x, y = hand
     for px, py in ((0, 0), (1, 0)) if palm is None else palm:
         C.put(a, x + px, y + py, "bone")
@@ -212,8 +213,8 @@ def _feet(view, feet):
     for x, up in feet:
         for k in range(3):
             C.put(a, x + k, FEET - up, "stone_dark")
-        for k in (0, 1):
-            C.put(a, x + k + (view != "side" and x > 9), FEET - 1 - up, "bone")
+        for k in (0, 1):  # the bandage
+            C.put(a, x + k + (view != "side" and x > 9), FEET - 1 - up, "bone" if k == 0 else "stone")
     return a
 
 
@@ -236,7 +237,7 @@ def _body(view, arms, phase, up=(0, 0), head=(0, 0), feet=None, glow=GLOW, glint
     C.paste(a, arms[0], 0, 0)
     C.paste(a, _feet(view, STAND[view] if feet is None else feet), 0, 0)
     C.paste(a, _part(TORSO[view], *up), 0, 0)
-    C.paste(a, _robe(view, phase, wind=wind * step, amp=amp, up=sink, flare=flare), 0, 0)
+    C.paste(a, _robe(view, phase, wind=wind * step, amp=amp, sink=sink, flare=flare), 0, 0)
     C.paste(a, _head(view, (up[0] + head[0], up[1] + head[1]), glow, glint), 0, 0)
     return _over(a, arms[1])
 
@@ -265,7 +266,8 @@ def _arms(view, dy=0, swing=0, hand=(0, 0), salute=True):
         if salute:
             for y in (8, 9, 10):
                 C.put(far, 15, y + dy, "bone")
-            C.put(far, 14, 11 + dy, "bone")
+            for x, y in ((14, 10), (14, 11), (13, 11), (12, 11)):  # the forearm, from the robe
+                C.put(far, x, y + dy, "stone" if x == 13 else "bone")
         _limb(near, (8, 8 + dy), (8 - (hx < -1), 10 + dy), (8 + hx, 12 + hy + dy))
         _beads(near, 8 + hx, 13 + hy + dy, swing)
     elif view == "front":
@@ -284,17 +286,16 @@ def _arms(view, dy=0, swing=0, hand=(0, 0), salute=True):
 
 # ---------------------------------------------------------------- idle and run
 
-PULSE = [("amber", "gold"), ("gold", "gold"), ("gold", "gold"), ("amber", "gold"), ("amber", "amber"), ("amber", "amber")]
 GLINT = {"side": (8, 9, 10, 11, 12, 11), "front": (8, 9, 10, 11, 12, 10), "back": (12, 11, 10, 9, 8, 10)}
 
 
 def idle(view):
-    """Still: a slow breath; the cloth ends and the hem drift in the wind all the time; the light pulses, and a glint of it
-    runs along the band."""
+    """Still: a slow breath; the cloth ends and the hem drift in the wind all the time; the light under the band is steady,
+    a glint of it runs along the band."""
     frames = []
     for i in range(6):
         dy = (0, 0, 1, 1, 1, 0)[i]
-        frames.append(figure(view, _arms(view, dy, swing=(0, 0, 0, 1, 0, 0)[i]), -i / 6 * TURN, up=(0, dy), glow=PULSE[i], glint=GLINT[view][i]))
+        frames.append(figure(view, _arms(view, dy, swing=(0, 0, 0, 1, 0, 0)[i]), -i / 6 * TURN, up=(0, dy), glint=GLINT[view][i]))
     return frames
 
 
@@ -302,7 +303,7 @@ def run(view):
     """A light quick glide: the robe streams behind him and hides the legs, only the soles flicker under the hem."""
     frames = []
     for i in range(8):
-        ph = -i / 4 * TURN
+        ph = -i / 8 * TURN
         dy = (0, 1, 1, 0, 0, 1, 1, 0)[i]
         if view == "side":
             stride = ((12, 0), (11, 0), (9, 0), (7, 0), (5, 0), (5, 1), (7, 1), (10, 1))
@@ -330,19 +331,22 @@ PALM = (9, ["....B.B.B...........",
             ".....BBB............"])  # his open right hand towards the viewer, before his ribs; the thumb is on the right
 
 
-def _ripple(a, cx, cy, rx, ry, cover=1.0, tone="bone", part=(0.0, TURN), over=None):
-    """The shock in the air: a ring round (cx, cy), or a part of it (from which angle to which, 0 = right, down is positive).
-    Never over the body; over: the first row from which it passes before the robe (never before the skin)."""
+RING = (("moon", "bone", "bone", None), ("moon", "bone", None, "stone", None))  # the tones of the shock: at the palm, breaking up
+
+
+def _ripple(a, cx, cy, rx, ry, tones, x0=0):
+    """The shock in the air: a broken ring round (cx, cy), seen from the side a thin ellipse. tones: its colours one after
+    the other (None = a gap). It lies in the free air, never on the outline (it would grow out of the head) nor on the feet
+    line; x0: the first column it may use."""
     pts = {}
-    for k in range(121):
-        t = part[0] + (part[1] - part[0]) * k / 120
+    for k in range(240):
+        t = TURN * k / 240
         pts.setdefault((int(math.floor(cx + rx * math.cos(t) + 0.5)), int(math.floor(cy + ry * math.sin(t) + 0.5))))
-    for x, y in pts:
-        if C.BAYER4[y % 4, x % 4] >= cover * 16:
+    for k, (x, y) in enumerate(pts):
+        tone = tones[k % len(tones)]
+        if tone is None or not (x0 <= x < W and 0 <= y <= FEET):
             continue
-        if over is not None and over <= y < H and 0 <= x < W and a[y, x] in (C.ci("stone"), C.ci("stone_dark"), C.ci("moon")):
-            C.put(a, x, y, tone)
-        _air(a, {tone: [(x, y)]})
+        _air(a, {tone: [(x, y)]}, free=True)
     return a
 
 
@@ -374,11 +378,7 @@ def parry(view):
                 _beads(near, 12, 12, swing=1)
             a = figure(view, (far, near), ph, up=up, tails=tails, wind=(0.2, 1.4, 1.2, 0.8)[i], **kw)
             if hot:
-                # the ring seen from its edge: only its near side, first close to the palm, then wide and breaking up
-                if i == 1:
-                    _ripple(a, 15.2, 8, 3.8, 4.6, part=(-0.9, 0.9))
-                else:
-                    _ripple(a, 14.4, 8, 4.6, 8.0, part=(-0.95, 0.95), cover=0.8)
+                _ripple(a, 17, 8, *((2.0, 3.4) if i == 1 else (2.4, 5.4)), RING[i - 1])
         elif view == "front":
             y = (0, 1, 1, 0)[i]
             if hot:
@@ -390,7 +390,7 @@ def parry(view):
                 _beads(near, 5, 12, swing=(0, 1)[i > 0])
             a = figure(view, (far, near), ph, up=(0, y), tails=tails, over=over, wind=0.4, **kw)
             if hot:
-                _ripple(a, 7, 11, *((6.0, 6.0) if i == 1 else (7.6, 7.6)), cover=0.75 if i == 1 else 0.55, over=7)
+                _ripple(a, 7, 11, *((5.8, 5.8) if i == 1 else (7.4, 7.4)), RING[i - 1])
         else:
             tails = {"rise": (-0.4, -0.9, -0.8, -0.5)[i], "n": (5, 4)}
             if hot:
@@ -403,7 +403,7 @@ def parry(view):
                 _beads(near, 17, 11, swing=(0, 1)[i > 0])
             a = figure(view, (far, near), ph, up=(0, (1, 0, 0, 0)[i]), tails=tails, wind=0.4, **kw)
             if hot:
-                _ripple(a, 16, 5.5, *((3.6, 4.8) if i == 1 else (4.6, 5.5)), part=(TURN / 2 + 0.55, TURN - 0.55))
+                _ripple(a, 16, 5, *((3.4, 4.0) if i == 1 else (4.4, 5.4)), RING[i - 1], x0=14)
         frames.append(a)
     return frames
 
@@ -451,44 +451,53 @@ PUFF = [(1, 18), (2, 18), (3, 17), (4, 18), (15, 18), (16, 17), (17, 18), (18, 1
 
 def dash(view):
     """The mist-step: he leans into it, is only a streak of mist with the light in it, settles in a breath of mist."""
-    frames = []
-    rows = np.arange(H)[:, None]
-    cols = np.arange(W)[None, :]
-    for i in range(3):
-        ph = (0.3, 1.6, 3.2)[i]
-        if view == "side":
-            up = ((1, 0), (3, 2), (1, 0))[i]
-            arms = tuple(C.shifted(p, up[0], up[1]) for p in _arms(view, 0, hand=((-2, 0), (-3, -1), (-1, 0))[i], salute=i != 1))
-            if i == 1:
-                b = _body(view, arms, ph, up=up, head=(1, 0), feet=[], wind=3.0, amp=0.2, sink=1, glow=("amber", "gold"))
-                b[(cols < 7 + (np.arange(H)[:, None] * 5) % 4)] = C.T  # the back of him is mist already
-                a = C.outline(b, "bg0")
-                a[(a == C.ci("bg0")) & (cols < 11)] = C.T
-                _under(a, _streak(b, (-1, 0), [0, 0, 0, 4, 7, 9, 12, 9, 7, 11, 8, 12, 9, 7, 10, 8, 11, 7, 10, 5], ((4, 3, 3), (6, 4, 5), (9, 2, 4), (12, 3, 5), (15, 2, 4), (18, 3, 4))))
-            else:
-                a = figure(view, arms, ph, up=up, head=((1, 0), None, (0, 0))[i], wind=(3.4, 0, 1.4)[i], amp=0.4,
-                           tails={"n": (8, 7), "rise": (0.0, 0, 0.2)[i], "amp": 0.6})
-        else:
-            s = 1 if view == "front" else -1  # the way he goes: down or up the screen
-            y = ((1, 4, 0) if s > 0 else (0, 0, 0))[i]
-            arms = tuple(C.shifted(p, 0, y) for p in _arms(view, 0, hand=(0, (-1, -1, 0)[i])))
-            if i == 1:
-                b = _body(view, arms, ph, up=(0, y), feet=[], wind=0.2, amp=0.2, sink=y)
-                if s > 0:
-                    a = C.outline(b, "bg0")
-                    _under(a, _streak(b, (0, -1), [0, 0, 7, 10, 9, 12, 11, 4, 5, 5, 5, 5, 5, 11, 12, 9, 10, 6, 0, 0], ((3, 2, 4), (5, 5, 4), (14, 3, 5), (16, 2, 4), (9, 3, 2))))
-                else:
-                    b[12:] = C.T
-                    a = C.outline(b, "bg0")
-                    a[(a == C.ci("bg0")) & (rows > 10)] = C.T
-                    _under(a, _streak(b, (0, 1), [0, 0, 0, 3, 4, 6, 8, 9, 11, 12, 12, 11, 10, 8, 6, 5, 3, 2, 0, 0], ((6, 4, 2), (8, 2, 3), (10, 5, 3), (12, 2, 3))))
-            else:
-                a = figure(view, arms, ph, up=(0, y), wind=0.4, amp=0.5, flare=(0, 0, 1)[i],
-                           tails={"rise": ((0.7, 0, 0.2) if s > 0 else (-0.8, 0, -0.3))[i]})
-        if i == 2:
-            _air(a, {"stone": PUFF, "bone": [(0, 17), (19, 17)]})
-        frames.append(a)
-    return frames
+    return [_lean(view), _mist_step(view), _settle(view)]
+
+
+def _lean(view):
+    if view == "side":
+        arms = tuple(C.shifted(p, 1, 0) for p in _arms(view, hand=(-2, 0)))
+        return figure(view, arms, 0.3, up=(1, 0), head=(1, 0), wind=3.4, amp=0.4, tails={"n": (8, 7), "rise": 0.0, "amp": 0.6})
+    y = 1 if view == "front" else 0
+    return figure(view, _arms(view, y, hand=(0, -1)), 0.3, up=(0, y), wind=0.4, amp=0.5, tails={"rise": 0.7 if view == "front" else -0.8})
+
+
+def _settle(view):
+    if view == "side":
+        arms = tuple(C.shifted(p, 1, 0) for p in _arms(view, hand=(-1, 0)))
+        a = figure(view, arms, 3.2, up=(1, 0), wind=1.4, amp=0.4, tails={"n": (8, 7), "rise": 0.2, "amp": 0.6})
+    else:
+        a = figure(view, _arms(view), 3.2, wind=0.4, amp=0.5, flare=1, tails={"rise": 0.2 if view == "front" else -0.3})
+    return _air(a, {"stone": PUFF, "bone": [(0, 17), (19, 17)]})
+
+
+def _mist_step(view):
+    """The side he comes from has no outline any more: it is drawn out into mist."""
+    rows, cols = np.mgrid[0:H, 0:W]
+    if view == "side":
+        arms = tuple(C.shifted(p, 3, 2) for p in _arms(view, hand=(-3, -1), salute=False))
+        b = _body(view, arms, 1.6, up=(3, 2), head=(1, 0), feet=[], wind=3.0, amp=0.2, sink=1)
+        b[cols < 7 + (rows * 5) % 4] = C.T
+        gone, step = cols < 11, (-1, 0)
+        lengths = [0, 0, 0, 4, 7, 9, 12, 9, 7, 11, 8, 12, 9, 7, 10, 8, 11, 7, 10, 5]
+        lines = ((4, 3, 3), (6, 4, 5), (9, 2, 4), (12, 3, 5), (15, 2, 4), (18, 3, 4))
+    elif view == "front":
+        b = _body(view, _arms(view, 3, hand=(0, -2)), 1.6, up=(0, 3), feet=[], wind=0.2, amp=0.2, sink=3)
+        skull = (cols > 6) & (cols < 13) & (rows < 10)
+        b[~skull & (C.BAYER4[rows % 4, cols % 4] >= 3 + 13 * (rows - 6) / 8)] = C.T  # the shoulders dissolve
+        gone, step = (rows < 12) & ((cols < 6) | (cols > 13)), (0, -1)
+        lengths = [0, 0, 8, 10, 9, 12, 11, 3, 4, 4, 4, 4, 4, 11, 12, 9, 10, 6, 0, 0]
+        lines = ((3, 3, 4), (5, 5, 4), (14, 3, 5), (16, 3, 4), (9, 2, 2))
+    else:
+        b = _body(view, _arms(view, hand=(0, -1)), 1.6, feet=[], wind=0.2, amp=0.2)
+        b[12:] = C.T
+        C.put(b, 12, 6, "amber")  # the light draws a line, too
+        gone, step = rows > 10, (0, 1)
+        lengths = [0, 0, 0, 3, 4, 6, 8, 9, 11, 12, 12, 11, 10, 8, 6, 5, 3, 2, 0, 0]
+        lines = ((6, 4, 2), (8, 2, 3), (10, 5, 3), (12, 2, 3))
+    a = C.outline(b, "bg0")
+    a[(a == C.ci("bg0")) & gone] = C.T
+    return _under(a, _streak(b, step, lengths, lines))
 
 
 # ---------------------------------------------------------------- death (side only)
@@ -554,10 +563,10 @@ def death():
     _beads(near, 10, 12, swing=1)
     frames.append(figure("side", (far, near), 2.4, up=(-1, 1), head=(-1, 0), wind=-0.6, flare=1, tails={"rise": 0.3, "amp": 1.2}))
 
-    def kneeling(head, up, light, keep=None, beads=(15, 16)):
+    def kneeling(head, up, light, keep=None, beads=(15, 13)):
         """On his knees: the head, the torso and the pool of the robe stay three shapes. keep: he fades (a share per row)."""
         near = C.new(W, H)
-        _limb(near, (8 + up[0], 9 + up[1]), (9 + up[0], 11 + up[1]), (13, 15))
+        _limb(near, (8 + up[0], 9 + up[1]), (9 + up[0], 11 + up[1]), (12, 14))
         a = _part(TORSO["side"], *up)
         C.paste(a, _part(KNEEL), 0, 0)
         C.paste(a, _head("side", (up[0] + head[0], up[1] + head[1]), light), 0, 0)
