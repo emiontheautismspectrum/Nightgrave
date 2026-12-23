@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
 import manifest from '../assets/atlas/manifest.json';
 import atlas from '../assets/atlas/nightgrave.json';
-import { HERO_IDS } from '../src/data/heroes';
+import { heroIds } from '../src/data/heroes';
 import { FEATURES } from '../src/data/features';
 import {
   FACING_HYSTERESIS, FEET_Y, flipSide, heroAnchor, heroBox, heroRate, HERO_VIEWS, MENU_BOX, menuSprite, pickFacing, poseKeys, resolveKey, ringPixels, SKIN_IDS,
@@ -26,10 +26,10 @@ const FACINGS: Facing[] = ['side', 'down', 'up'];
 const SIZES = [[16, 16], [24, 24], [16, 24], [16, 18], [20, 20]] as const;
 
 describe('the table', () => {
-  it('has a row per skin; the skins that are not heroes stay out of HERO_IDS (the replay byte order)', () => {
+  it('has a row per skin; the skins of the dark heroes are no heroes of the live game (FEATURES.newHeroes)', () => {
     expect(SKIN_IDS).toEqual(['knight', 'wisp', 'mage', 'monk']);
-    expect(HERO_IDS).toEqual(['knight', 'wisp']);
-    for (const id of HERO_IDS) expect(HERO_VIEWS[id].available).toBe(true);
+    expect(heroIds()).toEqual(['knight', 'wisp']);
+    for (const id of heroIds()) expect(HERO_VIEWS[id].available).toBe(true);
   });
 
   it('`available` says whether the frames are in the atlas, and the atlas has them in the size of the table', () => {
@@ -142,7 +142,7 @@ describe('resolveKey', () => {
   });
 
   it('with the atlas of today: the Knight has a view of his own for every side but the death, the Wisp one set', () => {
-    for (const s of HERO_IDS) {
+    for (const s of heroIds()) {
       const keys = poseKeys(s, has);
       for (const a of ANIMS) for (const f of FACINGS) {
         const own = s === 'knight' && a !== 'death' ? { side: '', down: '_dn', up: '_up' }[f] : '';

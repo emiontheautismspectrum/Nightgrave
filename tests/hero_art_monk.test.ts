@@ -10,7 +10,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import manifest from '../assets/atlas/manifest.json';
 import atlas from '../assets/atlas/nightgrave.json';
-import { HERO_IDS } from '../src/data/heroes';
+import { heroIds } from '../src/data/heroes';
 import { HERO_VIEWS, poseKeys, resolveKey } from '../src/render/heroViews';
 import { decode } from './png';
 
@@ -243,9 +243,9 @@ describe('the frames of the Monk', () => {
 });
 
 describe('the wiring', () => {
-  it('the skin is available with views of his own, and stays a skin: no hero', () => {
+  it('the skin is available with views of his own; the hero stays dark (FEATURES.newHeroes)', () => {
     expect(HERO_VIEWS.monk).toMatchObject({ available: true, size: [20, 20], facings: 'dir3', dashTrail: 'knight_cloak_trail' }); // (gray: the plain trail is a flame)
-    expect(HERO_IDS).toEqual(['knight', 'wisp']);
+    expect(heroIds()).toEqual(['knight', 'wisp']);
     const has = (k: string): boolean => k in SPRITES;
     expect(poseKeys('monk', has).parry).toEqual({ side: 'monk_parry', down: 'monk_parry_dn', up: 'monk_parry_up' });
     expect(resolveKey('monk', 'death', 'up', has)).toBe('monk_death');

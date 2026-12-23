@@ -12,7 +12,8 @@ import { getLang, resolveLang, setLang, t } from '../src/i18n';
 import { detectLang } from '../src/i18n/detect';
 import { LANG_SETTINGS, LANGS } from '../src/i18n/langs';
 import { fmtDate, fmtDayMonth, fmtDec, fmtInt, plural } from '../src/i18n/format';
-import { HERO_IDS, HEROES } from '../src/data/heroes';
+import { withFeatures } from '../src/data/features';
+import { heroDef, HERO_IDS } from '../src/data/heroes';
 import { loadSave, validateSave, type KV } from '../src/storage';
 
 const CATALOGS: Record<string, Record<string, string>> = { en, ru };
@@ -56,16 +57,18 @@ describe('catalogs', () => {
   it('no key is unused (literal keys in the code, plus the documented dynamic families)', () => {
     const all = SRC.map((x) => x.s).join('\n');
     // keys built at runtime: `hero.${id}.name`, `diff.${d}`, `textErr.${code}`, `reason.${code}`, `settings.smooth.${v}`
-    const DYNAMIC = [/^hero\.(knight|wisp)\.(name|short|line1|line2)$/, /^diff\.(easy|medium|hard)$/, /^textErr\./, /^reason\./, /^settings\.smooth\./];
+    const DYNAMIC = [/^hero\.(knight|wisp|mage|monk)\.(name|short|line1|line2)$/, /^diff\.(easy|medium|hard)$/, /^textErr\./, /^reason\./, /^settings\.smooth\./];
     const unused = Object.keys(en).filter((k) => !all.includes(`'${k}'`) && !DYNAMIC.some((r) => r.test(k)));
     expect(unused).toEqual([]);
   });
 
   it('the English hero names and lines are the HeroDef text (one source for the stats)', () => {
+    // every hero, the dark ones included (their HeroDefs live in FEATURES.newHeroes)
     for (const h of HERO_IDS) {
-      expect(en[`hero.${h}.name`]).toBe(HEROES[h].name);
-      expect([en[`hero.${h}.line1`], en[`hero.${h}.line2`]]).toEqual(HEROES[h].lines);
-      expect(en[`hero.${h}.short`]).toBe(HEROES[h].name.toUpperCase());
+      const def = heroDef(h, withFeatures('newHeroes'));
+      expect(en[`hero.${h}.name`]).toBe(def.name);
+      expect([en[`hero.${h}.line1`], en[`hero.${h}.line2`]]).toEqual(def.lines);
+      expect(en[`hero.${h}.short`]).toBe(def.name.toUpperCase());
     }
   });
 

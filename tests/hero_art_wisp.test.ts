@@ -10,7 +10,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import manifest from '../assets/atlas/manifest.json';
 import atlas from '../assets/atlas/nightgrave.json';
-import { HERO_IDS } from '../src/data/heroes';
+import { heroIds } from '../src/data/heroes';
 import { TUNING } from '../src/data/tuning';
 import { FEET_Y, HERO_VIEWS, poseKeys } from '../src/render/heroViews';
 import { decode } from './png';
@@ -235,7 +235,7 @@ describe('the other poses', () => {
 
 describe('the wiring', () => {
   it('a hero with one set: no run, no front or back; his dash trail is the one he had', () => {
-    expect(HERO_IDS).toEqual(['knight', 'wisp']);
+    expect(heroIds()).toEqual(['knight', 'wisp']);
     expect(HERO_VIEWS.wisp).toMatchObject({ available: true, size: [W, H], facings: 'omni', dashTrail: 'dash_trail', ghost: null, hitPause: 0, shadow: 'hero_shadow' });
     const keys = poseKeys('wisp', (k) => k in SPRITES);
     for (const [pose, key] of [['idle', 'wisp_idle'], ['run', 'wisp_idle'], ['parry', 'wisp_pulse'], ['dash', 'wisp_dash'], ['death', 'wisp_death']] as const)

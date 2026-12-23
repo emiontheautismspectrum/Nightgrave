@@ -10,7 +10,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import manifest from '../assets/atlas/manifest.json';
 import atlas from '../assets/atlas/nightgrave.json';
-import { HERO_IDS } from '../src/data/heroes';
+import { heroIds } from '../src/data/heroes';
 import { TUNING } from '../src/data/tuning';
 import { HERO_VIEWS, poseKeys } from '../src/render/heroViews';
 import { decode } from './png';
@@ -272,7 +272,7 @@ describe('the legs of the run', () => {
 describe('the wiring', () => {
   it('he is drawn in his own views, with his own shadow and trail; he is still the same hero with the same hurtbox', () => {
     expect(HERO_VIEWS.knight).toMatchObject({ available: true, size: [24, 24], facings: 'dir3', shadow: 'hero_shadow_knight', dashTrail: 'knight_cloak_trail' });
-    expect(HERO_IDS).toEqual(['knight', 'wisp']);
+    expect(heroIds()).toEqual(['knight', 'wisp']);
     expect(TUNING.hero.radius).toBe(3);
     expect(poseKeys('knight', (k) => k in SPRITES).parry).toEqual({ side: 'knight_parry', down: 'knight_parry_dn', up: 'knight_parry_up' });
   });

@@ -268,6 +268,15 @@ export function moveRings(s: SimState, p: SimParams, f: number): void {
 }
 
 /**
+ * A blink from (x0, y0) to where the hero stands now jumped over a ring's line: the ring counts as having just passed
+ * him (a glide always spends a tick near it, see `near` above), so the boss keeps the same pause after it.
+ */
+export function jumpedRings(s: SimState, x0: number, y0: number): void {
+  const h = s.hero;
+  for (const ring of s.rings ?? []) if (dist(x0, y0, ring.x, ring.y) < ring.r !== dist(h.x, h.y, ring.x, ring.y) < ring.r) ring.near = s.tick;
+}
+
+/**
  * THE DEFERRAL: does a ring forbid a launch now? Yes while it will reach the hero's current distance within
  * `ring.holdSeconds` (unslowed: the earliest it can), or passed it less than `ring.passedSeconds` ago, also for the
  * returning pass of an echo.

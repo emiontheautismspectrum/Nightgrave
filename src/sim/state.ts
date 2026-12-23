@@ -207,6 +207,17 @@ export interface Chain {
   left: number;
 }
 
+/**
+ * The Mage's ward (FEATURES.newHeroes): a sigil on the ground that destroys the first parryable, non-armored projectile
+ * touching it, until tick `until`. `pulse` = parryStart of the pulse that left it (its split pieces are never taken).
+ */
+export interface Ward {
+  x: number;
+  y: number;
+  until: number;
+  pulse: number;
+}
+
 export type PickupKind = 'slow' | 'double';
 
 export interface Pickup {
@@ -386,7 +397,13 @@ export type SimEvent =
   | { type: 'guard_break'; id: number; x: number; y: number }
   | { type: 'trail_start' }
   | { type: 'trail_kill'; id: number; x: number; y: number; points: number }
+  /** The Mage's ward (FEATURES.newHeroes only): left by a pulse (a new one replaces the last), took a shot, ran out. */
+  | { type: 'ward_set'; x: number; y: number }
+  | { type: 'ward_kill'; id: number; x: number; y: number; points: number }
+  | { type: 'ward_end'; x: number; y: number }
   | { type: 'dash_start'; dirX: number; dirY: number }
+  /** A blink (HeroDef.blink; right after its dash_start): the jump, as it was after the arena's clamp. */
+  | { type: 'blink'; x0: number; y0: number; x1: number; y1: number }
   | { type: 'parry_whiff'; x: number; y: number }
   | { type: 'spawn'; id: number; kind: ProjectileKind; dist: number; telegraphTicks: number }
   | { type: 'telegraph'; id: number; rune: number }
@@ -508,4 +525,6 @@ export interface SimState {
   /** The Toller's rings (at most one) and chain. The fields exist only while FEATURES.bossMoves and the Toller are. */
   rings?: Ring[];
   chain?: Chain | null;
+  /** The ward on the ground. The field exists only for a hero whose ability it is (the Mage, FEATURES.newHeroes). */
+  ward?: Ward | null;
 }

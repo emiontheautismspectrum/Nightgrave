@@ -7,7 +7,7 @@
  * the Wisp-style trail term (every dash burns the most trail kills at the max multiplier).
  */
 import { FEATURES, type Features } from '../data/features';
-import { HEROES, HERO_IDS } from '../data/heroes';
+import { heroDef, heroIds } from '../data/heroes';
 import { TICK_RATE, TUNING } from '../data/tuning';
 import { packEntityCaps } from '../sim/patternPack';
 
@@ -95,7 +95,7 @@ export function maxPossibleScore(durationTicks: number, features: Features = FEA
   // parry: one successful pulse per (shortest) cooldown; kills bounded by projectiles that could have spawned
   const pulses = Math.ceil(n / t(T.parry.cooldownSeconds));
   // kills are bounded by the projectiles that could exist AND by maxKillsPerPulse per successful pulse
-  const maxKills = Math.max(T.parry.maxKillsPerPulse, ...HERO_IDS.map((id) => HEROES[id].parry.maxKillsPerPulse ?? T.parry.maxKillsPerPulse));
+  const maxKills = Math.max(T.parry.maxKillsPerPulse, ...heroIds(features).map((id) => heroDef(id, features).parry.maxKillsPerPulse ?? T.parry.maxKillsPerPulse));
   const kills = Math.min(Math.ceil((n / TICK_RATE) * maxSpawnsPerSecond(features) * (1 + T.newThreats.split.children)), pulses * maxKills);
   const firsts = Math.min(pulses, kills);
   const extras = Math.max(0, kills - firsts);
@@ -113,8 +113,8 @@ export function maxPossibleScore(durationTicks: number, features: Features = FEA
   // trail (any hero with a trail ability): the most trail kills on every dash, at the max multiplier, doubled
   const dashes = n > 0 ? Math.floor(n / t(T.dash.cooldownSeconds)) + 1 : 0;
   let trail = 0;
-  for (const id of HERO_IDS) {
-    const a = HEROES[id].ability;
+  for (const id of heroIds(features)) {
+    const a = heroDef(id, features).ability;
     if (a.kind === 'trail') trail = Math.max(trail, a.maxKills * a.killPoints * T.multiplier.cap * dbl * dashes);
   }
   return survival + Math.ceil(parry) + Math.ceil(trail) + pickups + bosses * B_KILL();

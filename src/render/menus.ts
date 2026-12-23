@@ -8,7 +8,7 @@ import { COPYRIGHT_YEAR, legalLinks, owner } from '../legal';
 import { utcDateKey } from '../daily';
 import { clampSensitivity, persist, save, todaysBest, type BestEntry, type Difficulty } from '../storage';
 import { audio } from './audio';
-import { HERO_IDS, HEROES, type HeroId } from '../data/heroes';
+import { heroIds, type HeroId } from '../data/heroes';
 import { ATLAS, frame } from './assets';
 import { BEST_HEADER, fmtBestRow, fmtEntry } from './bestFormat';
 import { HERO_VIEWS, menuSprite } from './heroViews';
@@ -212,16 +212,19 @@ export function creditsPage(back: () => void): MenuPage {
 
 const HERO_LINES = (h: HeroId): readonly string[] => heroLines(h);
 /** Desktop: heroes side by side, evenly spread over the 480 px screen. */
-const heroX = (h: HeroId): number => Math.round((480 * (HERO_IDS.indexOf(h) + 1)) / (HERO_IDS.length + 1));
+const heroX = (heroes: readonly HeroId[], h: HeroId): number => Math.round((480 * (heroes.indexOf(h) + 1)) / (heroes.length + 1));
 
-/** Each hero: sprite, name (the focusable item: "> <" + highlight when focused), two stat lines (HeroDef), a SELECTED tag. */
-export function heroPage(back: () => void, onPick: () => void): MenuPage {
+/**
+ * Each hero: sprite, name (the focusable item: "> <" + highlight when focused), two stat lines (HeroDef), a SELECTED tag.
+ * `heroes`: those of the build (a dev preview passes the ones its flags know).
+ */
+export function heroPage(back: () => void, onPick: () => void, heroes: readonly HeroId[] = heroIds()): MenuPage {
   return {
     title: t('heroPage.title'),
     onBack: back,
-    items: HERO_IDS.map((h) => ({
+    items: heroes.map((h) => ({
       label: () => heroName(h),
-      x: heroX(h),
+      x: heroX(heroes, h),
       y: 132,
       onActivate: () => {
         save().hero = h;
@@ -237,7 +240,7 @@ export function heroPage(back: () => void, onPick: () => void): MenuPage {
       if (touch) {
         // phones: one row per hero: the sprite on the left, the name (the row), its two stat lines under it, SELECTED right
         const W = scene.scale.width;
-        HERO_IDS.forEach((h, i) => {
+        heroes.forEach((h, i) => {
           const y = rowY(i);
           // the sprite (y-22..y+10) sits above the ability line (y+11..y+19): the line can stay centred on any width
           const m = menuSprite(HERO_VIEWS[h], 'row');
@@ -249,8 +252,8 @@ export function heroPage(back: () => void, onPick: () => void): MenuPage {
         });
         return out;
       }
-      HERO_IDS.forEach((h) => {
-        const x = heroX(h);
+      heroes.forEach((h) => {
+        const x = heroX(heroes, h);
         const m = menuSprite(HERO_VIEWS[h], 'page');
         const sp = scene.add.sprite(x, 98 + m.dy, ATLAS, frame(`${h}_idle`)).setScale(m.scale).setDepth(1001);
         if (scene.anims.exists(`${h}_idle`)) sp.play(`${h}_idle`);

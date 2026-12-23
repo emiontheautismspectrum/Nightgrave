@@ -64,7 +64,7 @@ export function sanitizeMeta(m: unknown): ReplayMeta | undefined {
  * replay then carries the variant's fingerprint, which a production build refuses to decode.
  */
 export function encodeReplay(seed: number, difficulty: Difficulty, hero: HeroId, frames: readonly InputFrame[], meta?: ReplayMeta, features: Features = FEATURES): Replay {
-  if (!isHeroId(hero)) throw new Error('replay: unknown hero');
+  if (!isHeroId(hero, features)) throw new Error('replay: unknown hero');
   const runs: Replay['runs'] = [];
   for (const raw of frames) {
     const f = sanitizeInput(raw);
@@ -83,7 +83,7 @@ export function encodeReplay(seed: number, difficulty: Difficulty, hero: HeroId,
  */
 export function replayOf(sim: Sim, meta?: ReplayMeta): Replay {
   const hero = sim.state.heroId;
-  if (!isHeroId(hero)) throw new Error('replay: unknown hero');
+  if (!isHeroId(hero, sim.features)) throw new Error('replay: unknown hero');
   return encodeReplay(sim.state.seed, sim.difficulty, hero, sim.log, meta, sim.features);
 }
 
@@ -101,7 +101,7 @@ export function decodeReplay(data: unknown, features: Features = FEATURES): { se
   if (typeof r.seed !== 'number' || !Number.isInteger(r.seed) || r.seed < 0 || r.seed > 0xffffffff)
     throw new Error('replay: bad seed');
   if (!isDifficulty(r.difficulty)) throw new Error('replay: bad difficulty');
-  if (!isHeroId(r.hero)) throw new Error('replay: missing or unknown hero'); // never a silent default
+  if (!isHeroId(r.hero, features)) throw new Error('replay: missing or unknown hero'); // never a silent default
   if (!Array.isArray(r.runs)) throw new Error('replay: bad runs');
   const frames: InputFrame[] = [];
   for (const run of r.runs) {

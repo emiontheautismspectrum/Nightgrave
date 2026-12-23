@@ -8,7 +8,8 @@ import { dcos, dsin, PI } from './dmath';
 export type AbilityParams =
   | { kind: 'none' }
   | { kind: 'guard'; charges: number; invulnTicks: number }
-  | { kind: 'trail'; ticks: number; halfWidth: number; killPoints: number; maxKills: number };
+  | { kind: 'trail'; ticks: number; halfWidth: number; killPoints: number; maxKills: number }
+  | { kind: 'ward'; ticks: number; radius: number; killPoints: number };
 
 export interface SimParams {
   difficulty: Difficulty;
@@ -45,6 +46,8 @@ export interface SimParams {
   parryCloseFrac: number;
   dashSpeed: number; // px per tick
   dashTicks: number;
+  /** The dash is an instant jump (HeroDef.blink): nothing between its start and its landing counts. */
+  blink: boolean;
   dashInvuln: number;
   dashCooldown: number; // ticks, measured from dash start
   dashBuffer: number;
@@ -144,14 +147,16 @@ function emberTable(active: number): number[] {
 export function makeParams(difficulty: Difficulty, hero: AnyHeroId = 'classic', features: Features = FEATURES): SimParams {
   const T = TUNING;
   const d = T.difficulty[difficulty];
-  const H = heroDef(hero);
-  const dashTicks = ticks(T.dash.durationSeconds);
+  const H = heroDef(hero, features);
+  const blink = H.blink === true;
+  const dashTicks = blink ? 1 : ticks(T.dash.durationSeconds); // a blink: the whole distance on the dash's first tick
   const active = H.parry.activeSeconds ?? T.parry.activeSeconds;
   const half = (Math.min(360, Math.max(0, H.parry.arcDegrees)) / 360) * PI;
   const A = H.ability;
   const ability: AbilityParams =
     A.kind === 'guard' ? { kind: 'guard', charges: A.charges, invulnTicks: ticks(A.invulnSeconds) }
     : A.kind === 'trail' ? { kind: 'trail', ticks: ticks(A.seconds), halfWidth: A.halfWidth, killPoints: A.killPoints, maxKills: A.maxKills }
+    : A.kind === 'ward' ? { kind: 'ward', ticks: ticks(A.seconds), radius: A.radius, killPoints: A.killPoints }
     : { kind: 'none' };
   return {
     difficulty,
@@ -184,8 +189,9 @@ export function makeParams(difficulty: Difficulty, hero: AnyHeroId = 'classic', 
     parryCloseFrac: T.parry.closeFraction,
     dashSpeed: H.dashDistance / dashTicks,
     dashTicks,
+    blink,
     dashInvuln: ticks(T.dash.invulnSeconds),
-    dashCooldown: ticks(T.dash.cooldownSeconds),
+    dashCooldown: ticks(H.dashCooldownSeconds ?? T.dash.cooldownSeconds),
     dashBuffer: ticks(T.dash.bufferSeconds),
     multStart: hundredths(T.multiplier.start),
     multStep: hundredths(T.multiplier.step),
