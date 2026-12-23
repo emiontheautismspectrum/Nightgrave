@@ -22,6 +22,7 @@ describe('production bundle', () => {
       expect(js).not.toMatch(/get\("play"\)|get\('play'\)/);
       expect(js).not.toMatch(/get\("wave"\)|get\('wave'\)/);
       expect(js).not.toMatch(/get\("hero"\)|get\('hero'\)/); // the dev-only ?hero= helper
+      expect(js).not.toMatch(/has\(["'`](hero|flags)["'`]\)|not a hero of this build/); // nor its hero page (previewHero)
       // the dev preview of dark blocks (?flags=, ?boss=, src/web/devPreview.ts) is dead code in production
       expect(js).not.toMatch(/get\("flags"\)|get\('flags'\)|get\("boss"\)|get\('boss'\)/);
       expect(js).not.toMatch(/get\(["'`](attack|chain)["'`]\)/); // ?attack=, &chain=

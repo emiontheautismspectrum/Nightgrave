@@ -4,7 +4,7 @@
  */
 const LANG = process.env.NG_LANG === 'ru' ? 'ru' : 'en';
 const RU = {
-  PLAY: 'ИГРАТЬ', HERO: 'ГЕРОЙ', WISP: 'ОГОНЁК', SETTINGS: 'НАСТРОЙКИ', 'SCREEN SHAKE': 'ТРЯСКА ЭКРАНА', 'BEST SCORES': 'РЕКОРДЫ',
+  PLAY: 'ИГРАТЬ', HERO: 'ГЕРОЙ', WISP: 'ОГОНЁК', MONK: 'МОНАХ', SETTINGS: 'НАСТРОЙКИ', 'SCREEN SHAKE': 'ТРЯСКА ЭКРАНА', 'BEST SCORES': 'РЕКОРДЫ',
   BOARD: 'РЕЙТИНГ', RESUME: 'ПРОДОЛЖИТЬ', SUBMITTED: 'ОТПРАВЛЕНО', MASTER: 'ГРОМКОСТЬ', 'TOUCH CONTROLS': 'СЕНСОР', 'TOUCH SMOOTHING': 'СГЛАЖИВАНИЕ', 'QUIT TO TITLE': 'В ГЛАВНОЕ МЕНЮ', 'TOUCH CONTROLS STICK': 'СЕНСОР: СТИК', 'TOUCH CONTROLS DRAG': 'СЕНСОР: ВЕДЕНИЕ ПАЛЬЦЕМ',
 };
 /** A label as the game shows it in the run's language. */

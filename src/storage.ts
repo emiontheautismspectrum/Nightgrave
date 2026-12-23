@@ -5,7 +5,7 @@
  * Pure TypeScript, no Phaser and no sim imports (render-side helper).
  */
 import { TOUCH_INPUT, type TouchControls, type TouchSmoothing } from './data/input';
-import { HERO_IDS, isHeroId, type HeroId } from './data/heroes';
+import { heroIds, isHeroId, type HeroId } from './data/heroes';
 import { LANG_SETTINGS, type LangSetting } from './i18n/langs';
 export const STORAGE_KEY = 'nightgrave.v1';
 export const BEST_PER_DIFFICULTY = 5;
@@ -16,7 +16,7 @@ export type Difficulty = 'easy' | 'medium' | 'hard';
 export type Hero = HeroId;
 export type Effects = 'high' | 'low';
 export const DIFFICULTIES: readonly Difficulty[] = ['easy', 'medium', 'hard'];
-export const HEROES: readonly Hero[] = HERO_IDS; // the hero list lives in src/data/heroes.ts
+export const HEROES: readonly Hero[] = heroIds(); // the heroes of the live game (src/data/heroes.ts): a dark one is never saved
 
 export interface Settings {
   master: number; // 0..100, steps of 10

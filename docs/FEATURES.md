@@ -409,13 +409,87 @@ keeps the Eye and the old `lich_mage_*` sprites exactly (`tests/boss_art.test.ts
 spot circle, the echo's border ticks and the wind-up lines / rings. The art is render-only: it is not a rules change
 and not in the fingerprint; at the 0.11.0 cut-over the old `lich_mage_*` rows can be dropped.
 
+### `newHeroes` (dark): the Mage and the Monk
+
+Two more playable heroes. Their HeroDefs are the data of the block (`FEATURES.newHeroes.mage` / `.monk`), not rows of the table
+`HEROES`: that table is in the fingerprint. `HERO_IDS` (`knight, wisp, mage, monk`: append only, the index is the replay byte) names
+them, but a build KNOWS a hero only through `heroIds(features)`, `isHeroId(v, features)` and `heroDef(id, features)`. With the flag off
+the hero page, the save data, the board, the Worker and the replay decoder treat `mage` and `monk` like any unknown word
+(`tests/new_heroes.test.ts`, `server/test/worker.test.ts`). Rules: `src/sim/sim.ts`, by `ability.kind` and typed HeroDef fields, never
+by name; no PRNG.
+
+| | Knight | Wisp | Mage | Monk |
+|---|---|---|---|---|
+| Parry zone | arc 120, radius 23 | ring, radius 22 | ring, radius 20 | arc 90, radius 42 |
+| Shots per pulse | 3 | 3 | 3 | 8 |
+| Recovery after a hit / a whiff | 0.9 / 1.4 s | 0.9 / 1.4 s | 1.3 / 2.2 s | 1.85 / 2 s |
+| PERFECT: the edge within | 17.25 px | 16.5 px | 15 px | 14 px |
+| PERFECT: share of the pulses (Hard, reference bot) | 89% | 87% | 83% | 21% |
+| Dash | 80 px in 0.2 s | 100 px in 0.2 s | BLINK: 60 px at once | 80 px in 0.2 s |
+| Dash cooldown | 3 s | 3 s | 2.2 s | 3 s |
+| Ability | guard | ember trail | WARD: 2 s, radius 9, 10 points | none |
+
+- **Blink** (`blink: true`): the whole distance on the dash's first tick, clamped to the arena; the i-frames of a dash (0.12 s, from
+  the jump on); it never turns the aim. Nothing between the start and the landing counts: no hit, no pickup. A ring of the Toller she
+  jumps counts as passed. It frees from an iron chain like a dash; a parry-break chain forbids it like a dash; a chain that lands
+  during its i-frames misses, as it misses a hero who is dashing.
+- **Ward** (`ability.kind: 'ward'`): every successful pulse (the definition of the multiplier step and of the guard charge: a cracked
+  shell, a cut knot or a passed ring alone is none) leaves it where she stands, instead of the last one. It acts from the same tick on:
+  the parryable, non-armored shot that touches it (the nearest, then the older one) is destroyed and the ward is gone. Never a piece of
+  the orb its own pulse just burst. Scored like a trail kill: 10 x the multiplier (x2 under Double Score), no multiplier step, no
+  refresh of the reset timer, not a parry; a splitting orb goes whole. Red threats pass. Its time is real ticks (Slow Time does not
+  stretch it). `SimState.ward` exists only for a hero with the ability.
+- **Palm**: no rule of its own. A cone of 90 degrees through the ONE zone function (`src/sim/parryZone.ts`), long, and slow to come back.
+  His PERFECT is about four times rarer than anyone's: 14 px instead of the common 0.75 x radius (31.5 px). It is a brake on his score:
+  with the common rule his median on seeds 1-2000 is 3201, and the Knight's 23% below it.
+- Optional HeroDef fields, for any hero: `blink`, `dashCooldownSeconds`, `parry.cooldownSeconds`, `parry.whiffCooldownSeconds`,
+  `parry.perfectRadius`. Without them a hero has the common numbers of TUNING.
+- `maxPossibleScore(ticks, features)` takes the heroes of the build: the shortest parry recovery, the most kills per pulse and the best
+  ability term (trail per dash, or one ward kill per pulse). `tests/new_heroes_score.test.ts`.
+
+Parity (Hard, `NG_FLAGS=newHeroes NG_DODGE=0 npx vite-node tools/bot/balance.ts 2000 hard`, or 50, or 150; survival / score):
+
+| Seeds | Knight | Wisp | Mage | Monk | Weakest below the strongest |
+|---|---|---|---|---|---|
+| 1-50, medians | 62 s / 2477 | 58 s / 2282 | 64 s / 2590 | 62 s / 2420 | 9.6% / 11.9% |
+| 1-150, medians | 63 s / 2477 | 58 s / 2477 | 64 s / 2205 | 60 s / 2444 | 9.6% / 11.0% |
+| 1-2000, medians | 62 s / 2477 | 64 s / 2697 | 70 s / 2655 | 64 s / 2812 | 11.4% / 11.9% |
+| 1-2000, means | 76 s / 3488 | 79 s / 3460 | 85 s / 3216 | 78 s / 3638 | 10.1% / 11.6% |
+
+**How to read it.** The first two rows are the gate, and they alone prove little. Hardly anyone dies in the calm after the first boss
+(70-80 s), the medians lie at its edge, and on a few hundred seeds they jump by 10 s: Knight and Wisp alone are within 12% of each
+other in only 10 of 40 blocks of 50 seeds. So a change of a hero is judged on 2000 seeds, medians and means. The Monk's first numbers
+(radius 38, PERFECT 17 px) passed the gate and were 14.1% behind there.
+
+**Limits.** The bot's dash is for what cannot be parried. A player who also dashes out of violet shots while the parry recovers
+(`NG_ESCAPE=1`; the same player for every hero) sets the four 30% apart: 63 s / 2542 (Knight), 84 / 3630 (Wisp), 90 / 3527 (Mage) and
+79 / 3515 (Monk) on seeds 1-2000. The Knight, who was already 25% behind the Wisp there, stays behind. The length of the Mage's blink
+cooldown changes nothing in it. On Easy (seeds 1-150) the four are far apart, medians 70, 173, 146 and 106 s in the order of the table,
+as Knight and Wisp already were; on Medium the medians are too (70, 103, 111, 97 s), the means are not (110, 109, 123, 109 s).
+
+New bosses on Easy with `bossOrder`, `bossMotion`, `bossMoves` and both hunts, fights won (`tools/bot/bosses_report.ts`):
+
+| | Knight | Wisp | Mage | Monk |
+|---|---|---|---|---|
+| Thorn Mother, 10 seeds / 50 seeds | 9 / 78% | 8 / 82% | 9 / 88% | 9 / 84% |
+| The Toller, 10 seeds / 50 seeds | 7 / 80% | 10 / 94% | 9 / 94% | 10 / 86% |
+
+Look (render only, docs/ASSETS_SPEC.md "The palm and the ward"): `palmView.ts` / `monkPalm.ts` and `wardView.ts` / `mageWard.ts` draw with
+and without the effects layer and under every setting. The hero page shows more than two heroes as a grid (desktop) and saves nothing
+in a preview.
+
+To enable it (one pull request, "Enabling a block" above): the flag, the version, the pinned fingerprint and the golden corpus; then
+README.md ("Two heroes"), CLAUDE.md, and the pictures of the hero page. The rules page names no hero.
+
 ### Dev preview (`npm run dev` only)
 
 Play dark blocks without editing a file. The parameters are read only when `import.meta.env.DEV` is true: in a
 production build the code is dead (`tests/prodbundle.test.ts`).
 
-- `?flags=bosses,knot,briar,patternPack,bossOrder,bossMotion,bossMoves`: any subset by block name (`thorn`, `toller`
+- `?flags=bosses,knot,briar,patternPack,bossOrder,bossMotion,bossMoves,newHeroes`: any subset by block name (`thorn`, `toller`
   for one new boss);
+- `?hero=knight|wisp`, with `flags=newHeroes` also `mage|monk`: the hero of every run. The title's hero page offers every hero of the
+  flags, a pick there replaces this one until the page is reloaded; neither is ever saved. `http://localhost:5173/?flags=newHeroes&hero=mage`;
 - `?boss=thorn|toller|eye|lich`: the FIRST boss of the run (an unrecorded option, like `?wave=`; ignored for a disabled
   boss);
 - with `?wave=3` the first boss comes at once, `&play=1` skips the title;
@@ -447,7 +521,7 @@ Examples: `http://localhost:5173/?fx=2`, `http://localhost:5173/?flags=bosses&bo
 `http://localhost:5173/?flags=bosses,bossOrder,bossMotion,bossMoves&play=1` (with `&boss=toller&wave=3` for the
 Toller at once).
 
-One attack again and again (append `&hero=knight` or `&hero=wisp`):
+One attack again and again (append `&hero=knight` or `&hero=wisp`; `newHeroes` in the flags for `mage` and `monk`):
 
 | Boss | URL |
 |---|---|

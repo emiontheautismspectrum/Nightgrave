@@ -11,7 +11,7 @@ import { bestPage, controlsPage, creditsPage, DIFF_LABEL, heroPage, settingsPage
 import { cardLines, controlsLine, hintText, type Device } from '../src/render/hints';
 import { reasonText } from '../src/net/api';
 import { BEST_HEADER, fmtEntry } from '../src/render/bestFormat';
-import { HERO_IDS, HEROES } from '../src/data/heroes';
+import { heroDef, heroIds } from '../src/data/heroes';
 import { save } from '../src/storage';
 import type { MenuPage } from '../src/render/ui';
 
@@ -45,7 +45,7 @@ describe('English UI output (frozen)', () => {
     out.hintText = { parry: hintText('parry'), dash: hintText('dash') };
     out.reasons = ['outdated', 'rate', 'date', 'name', 'message', 'words', 'too_high', 'paused', 'busy', 'not_best', 'other', undefined].map((r) => reasonText(r));
     out.best = [BEST_HEADER(), fmtEntry(0, undefined), fmtEntry(1, { score: 1234, hero: 'knight', date: '2026-11-08', secs: 61.4 } as never)];
-    out.heroes = HERO_IDS.map((h) => [HEROES[h].name, ...HEROES[h].lines]);
+    out.heroes = heroIds().map((h) => [heroDef(h).name, ...heroDef(h).lines]);
     expect(out).toMatchSnapshot();
   });
 });

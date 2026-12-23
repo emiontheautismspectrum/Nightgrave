@@ -11,7 +11,7 @@ import { FEATURES, type Features } from '../data/features';
 import { isFading, moveProjectile, runDirector, sigilHits, spawnProjectile, splitBurst, type DirectorOptions } from './waves';
 import { runPatternPack } from './patternPack';
 import { moveWalls, runKnots, wallHits } from './hunts';
-import { breakBound, freeChain, inRingGap, moveRings, ringGap, ringHits, runChain } from './tollerMoves';
+import { breakBound, freeChain, jumpedRings, inRingGap, moveRings, ringGap, ringHits, runChain } from './tollerMoves';
 import type { Ring } from './state';
 
 export { spawnProjectile } from './waves';
@@ -101,6 +101,7 @@ export function createState(seed: number, difficulty: Difficulty, hero: AnyHeroI
     ...(p.knot ? { knots: [] } : {}),
     ...(p.briar ? { walls: [] } : {}),
     ...(tollerMoves(p) ? { rings: [], chain: null } : {}), // FEATURES.bossMoves with the Toller only
+    ...(p.ability.kind === 'ward' ? { ward: null } : {}), // a hero with the ward only
   };
 }
 
@@ -250,6 +251,10 @@ export function step(s: SimState, rawInput: InputFrame, p: SimParams, opts: SimO
     }
   }
   [h.x, h.y] = clampToArena(h.x + mx, h.y + my, p);
+  if (p.blink && h.dashStart === t) {
+    s.events.push({ type: 'blink', x0: px0, y0: py0, x1: h.x, y1: h.y });
+    if (s.rings) jumpedRings(s, px0, py0);
+  }
   if (mx > 0.01) h.facing = 1;
   else if (mx < -0.01) h.facing = -1;
   if (!isDashing(s, p)) updateAim(h, ix, iy, want, p); // a dash never turns the aim
@@ -278,7 +283,7 @@ export function step(s: SimState, rawInput: InputFrame, p: SimParams, opts: SimO
     // a projectile counts only while it is inside the pulse during the active window; at most parryMaxKills per pulse
     // (nearest first). Every SUCCESSFUL pulse (at least one parryable destroyed; an armored crack alone does not count)
     // steps the multiplier once, after its first kill has scored; a PERFECT parry (a destroyed projectile whose EDGE is
-    // within parryRadius * parryCloseFrac of the hero) steps it once more (at most once per pulse). Every destroyed
+    // within parryPerfect of the hero) steps it once more (at most once per pulse). Every destroyed
     // projectile, perfect or not, refreshes the reset timer; a whiff or a crack alone neither steps nor refreshes.
     // the hero's parry zone (radius + arc around the aim): THE shared zone function (src/sim/parryZone.ts)
     const cand: ({ pr: Projectile; d2: number; id: number } | { knot: Knot; d2: number; id: number })[] = [];
@@ -295,7 +300,7 @@ export function step(s: SimState, rawInput: InputFrame, p: SimParams, opts: SimO
       }
     cand.sort((a, b) => a.d2 - b.d2 || a.id - b.id);
     const hit = new Set<number>();
-    const perfectEdge = p.parryRadius * p.parryCloseFrac;
+    const perfectEdge = p.parryPerfect;
     for (const c of cand) {
       if (h.parryKills >= p.parryMaxKills) break;
       h.parryKills++;
@@ -344,6 +349,11 @@ export function step(s: SimState, rawInput: InputFrame, p: SimParams, opts: SimO
           s.events.push({ type: 'guard_gain', charges: h.guardCharges });
           if (h.guardCharges === p.ability.charges) s.events.push({ type: 'guard_ready' });
         }
+        // the Mage's ward: every successful pulse (the same definition) leaves one where she stands, instead of the last
+        if (p.ability.kind === 'ward') {
+          s.ward = { x: h.x, y: h.y, until: t + p.ability.ticks, pulse: h.parryStart };
+          s.events.push({ type: 'ward_set', x: h.x, y: h.y });
+        }
       }
       if (step > 0) {
         s.multiplier = after;
@@ -362,6 +372,7 @@ export function step(s: SimState, rawInput: InputFrame, p: SimParams, opts: SimO
 
   // 6b. the Wisp's trail: parryable, non-armored projectiles touching it burn (after the pulse: never a double kill)
   if (s.trail.length) runTrail(s, p);
+  if (s.ward) runWard(s, p); // the Mage's ward, by the same rules
 
   // 7. hits: one hit = death (fading projectiles are harmless); a FULL Knight guard absorbs one parryable hit
   if (p.ability.kind === 'guard' && !isInvulnerable(s, p, true)) guardHits(s, p);
@@ -547,6 +558,41 @@ function runTrail(s: SimState, p: SimParams): void {
       s.knots = s.knots.filter((q) => q.id !== k.id);
       s.events.push({ type: 'knot_end', id: k.id, x: k.x, y: k.y, how: 'parry' });
     }
+}
+
+/**
+ * The Mage's ward: gone after its time (real ticks); else the parryable, non-armored projectile touching it is destroyed
+ * (the nearest, then the older one, if several do) and the ward with it. Scored like a trail kill: no multiplier step, no
+ * reset-timer refresh, not a parry, no split. Never a piece of the orb its own pulse burst, nor one still harmless.
+ */
+function runWard(s: SimState, p: SimParams): void {
+  const w = s.ward;
+  const A = p.ability;
+  if (!w || A.kind !== 'ward') return;
+  if (s.tick >= w.until) {
+    s.ward = null;
+    s.events.push({ type: 'ward_end', x: w.x, y: w.y });
+    return;
+  }
+  let hit: Projectile | null = null;
+  let best = Infinity;
+  for (const pr of s.projectiles) {
+    if (!pr.parryable || pr.kind === 'orb_armored' || isFading(s, pr) || pr.crackedBy === w.pulse || s.tick < pr.safeUntil) continue;
+    const dx = pr.x - w.x;
+    const dy = pr.y - w.y;
+    const d2 = dx * dx + dy * dy;
+    const r = A.radius + pr.radius;
+    if (d2 > r * r || d2 > best || (d2 === best && hit && pr.id > hit.id)) continue;
+    best = d2;
+    hit = pr;
+  }
+  if (!hit) return;
+  const { id, x, y } = hit;
+  const points = A.killPoints * s.multiplier * (isDouble(s) ? p.pickups.doubleScore.factor : 1); // hundredths
+  s.parryScoreHundredths += points;
+  s.projectiles = s.projectiles.filter((pr) => pr.id !== id);
+  s.ward = null;
+  s.events.push({ type: 'ward_kill', id, x, y, points: points / 100 });
 }
 
 function die(s: SimState, by: number): void {

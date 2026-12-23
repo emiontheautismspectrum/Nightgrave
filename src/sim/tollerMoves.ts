@@ -173,7 +173,10 @@ export function launchRing(s: SimState, p: SimParams, b: Boss, echo: boolean, se
   return true;
 }
 
-/** The chain lands (the attack's launch): a hero inside the spot (not dashing; IRON: with the dash ready) is bound. */
+/**
+ * The chain lands (the attack's launch): a hero inside the spot (not dashing; IRON: with the dash ready) is bound. A blink is
+ * over at once: it counts as a dash for as long as its i-frames.
+ */
 export function landChain(s: SimState, p: SimParams): void {
   const c = s.chain;
   if (!c) return;
@@ -181,7 +184,7 @@ export function landChain(s: SimState, p: SimParams): void {
   const h = s.hero;
   c.land = s.tick;
   const inside = dist(h.x, h.y, c.x, c.y) <= c.r;
-  const dashing = s.tick - h.dashStart < p.dashTicks;
+  const dashing = s.tick - h.dashStart < Math.max(p.dashTicks, p.dashInvuln);
   if (inside && !dashing && (c.kind === 'break' || dashReady(s, p))) {
     c.bound = true;
     c.until = s.tick + ticks(c.kind === 'iron' ? m.ironSeconds : m.maxSeconds);
@@ -265,6 +268,15 @@ export function moveRings(s: SimState, p: SimParams, f: number): void {
     keep.push(ring);
   }
   s.rings = keep;
+}
+
+/**
+ * A blink from (x0, y0) to where the hero stands now jumped over a ring's line: the ring counts as having just passed
+ * him (a glide always spends a tick near it, see `near` above), so the boss keeps the same pause after it.
+ */
+export function jumpedRings(s: SimState, x0: number, y0: number): void {
+  const h = s.hero;
+  for (const ring of s.rings ?? []) if (dist(x0, y0, ring.x, ring.y) < ring.r !== dist(h.x, h.y, ring.x, ring.y) < ring.r) ring.near = s.tick;
 }
 
 /**

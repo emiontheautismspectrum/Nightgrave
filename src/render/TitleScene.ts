@@ -13,7 +13,7 @@ import { addDays } from '../shared/daily';
 import { DIFFICULTIES, persist, save } from '../storage';
 import { audio } from './audio';
 import { ARENA_PROPS, ATLAS, MANIFEST, bgKey, createAnimations, frame, preloadAssets, type SpriteName } from './assets';
-import { bestPage, creditsPage, DIFF_LABEL, heroName, heroPage, heroShort, settingsPage, type MenuCtx } from './menus';
+import { bestPage, creditsPage, DIFF_LABEL, heroName, heroPage, heroShort, savedHero, settingsPage, type HeroChoice, type MenuCtx } from './menus';
 import { chooseLang, getLang, LANGS, OWN_NAME, t, type Key } from '../i18n';
 import { fmtDate, fmtInt } from '../i18n/format';
 import { boardHeader, boardRow } from './boardTable';
@@ -42,6 +42,8 @@ function markIntroSeen(): void {
 export interface TitleConfig {
   isTouch: () => boolean;
   startRun: (scene: Phaser.Scene) => void;
+  /** Dev preview only (src/web/devPreview.ts): its heroes and its own pick; the live game offers and saves the heroes of the build. */
+  hero?: HeroChoice;
 }
 
 export class TitleScene extends Phaser.Scene {
@@ -260,6 +262,7 @@ export class TitleScene extends Phaser.Scene {
 
   private showMain(focus = 0): void {
     const sv = save();
+    const hero = this.cfg.hero ?? savedHero;
     const page: MenuPage = {
       title: TITLE.toUpperCase(),
       top: 72,
@@ -281,7 +284,7 @@ export class TitleScene extends Phaser.Scene {
           },
           disabled: true,
         },
-        { label: () => t('title.hero', { hero: heroName(sv.hero) }), onActivate: () => this.menu.show(heroPage(() => this.showMain(3), () => this.showMain(3))) },
+        { label: () => t('title.hero', { hero: heroName(hero.get()) }), onActivate: () => this.menu.show(heroPage(() => this.showMain(3), () => this.showMain(3), hero)) },
         { label: () => t('title.settings'), onActivate: () => this.menu.show(settingsPage(this.ctx(), () => this.showMain(4))) },
         { label: () => t('title.bestScores'), onActivate: () => this.showBest() },
         // phones: the full-screen board overlay (same content as the desktop side panel)

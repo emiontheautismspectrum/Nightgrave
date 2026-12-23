@@ -1,6 +1,7 @@
 /**
  * New-boss report (FEATURES.bosses): every boss at its FIRST encounter (wave 3, the dev option firstBoss), the skilled
- * bot, both heroes, the new rows ENABLED. The old bosses are measured the same way for comparison.
+ * bot, every hero of the build (four with newHeroes in NG_FLAGS), the new rows ENABLED. The old bosses are measured the
+ * same way for comparison.
  * Run: npx vite-node tools/bot/bosses_report.ts [seeds=50] [difficulty=hard] [bosses=eye,lich,thorn,toller]
  *
  * Targets (Hard, 50 seeds; docs/ROADMAP_V2.md package B, stages B3 and B5):
@@ -8,32 +9,27 @@
  *   per fight with a new boss (today's bosses: 0.2-0.6);
  * - heroes within +-15% per boss (deaths per fight, and the share of fights the mortal bot survives);
  * - fights last 22-32 s (intro to defeat, immortal bot);
- * - entity caps per fight: Toller toll orbs alive (one toll <= 30), knell rings alive <= 1, blooms <= 3, walls <= 1.
+ * - entity caps per fight: Toller toll orbs alive (one toll <= 30), knell rings alive <= 1, blooms <= 3, walls <= 1;
+ * - the new heroes (stage H3; Easy, 10 seeds, moves and hunts on): every hero beats each new boss in >= 8 of 10 fights.
  */
 import { withFeatures } from '../../src/data/features';
-import type { HeroId } from '../../src/data/heroes';
+import { heroIds, type HeroId } from '../../src/data/heroes';
 import type { Difficulty } from '../../src/data/tuning';
 import { Sim } from '../../src/sim/sim';
 import type { BossKind, SimState } from '../../src/sim/state';
 import { SkilledBot } from '../../tests/skilled';
 import { immortalStep } from './immortal';
+import { flagsOf, heroOverrides, merge } from './variant';
 
 const N = Number(process.argv[2] ?? 50);
 const D = (process.argv[3] ?? 'hard') as Difficulty;
 const KINDS = (process.argv[4] ?? 'eye,lich,thorn,toller').split(',') as BossKind[];
-/** Row overrides for tuning (tools only): NG_ROWS='{"toller":{"toll":{"count":8}}}' deep-merges into the rows. */
-function merge(a: unknown, b: unknown): unknown {
-  if (!b || typeof b !== 'object' || Array.isArray(b)) return b;
-  const out: Record<string, unknown> = { ...(a as Record<string, unknown>) };
-  for (const [k, v] of Object.entries(b)) out[k] = merge(out[k], v);
-  return out;
-}
-/** The flags of the run: NG_FLAGS=bosses,bossOrder,bossMotion,bossMoves (default: bosses). */
-const BASE = withFeatures(...((process.env.NG_FLAGS ?? 'bosses').split(',').filter(Boolean) as Parameters<typeof withFeatures>));
-/** NG_MOVES='{"toller":{"peal":{"weight":1}}}' deep-merges into the FEATURES.bossMoves rows (tuning only). */
+/** The flags of the run: NG_FLAGS=bosses,bossOrder,bossMotion,bossMoves (default: bosses). NG_HEROES as in balance.ts. */
+const BASE = heroOverrides(withFeatures(...flagsOf(process.env.NG_FLAGS, 'bosses')), process.env.NG_HEROES);
+/** Row overrides for tuning (tools only): NG_ROWS='{"toller":{"toll":{"count":8}}}' deep-merges into the rows, NG_MOVES='{"toller":{"peal":{"weight":1}}}' into the FEATURES.bossMoves rows. */
 const F0 = (process.env.NG_ROWS ? { ...BASE, bosses: merge(BASE.bosses, JSON.parse(process.env.NG_ROWS)) } : BASE) as typeof BASE;
 const F = (process.env.NG_MOVES ? { ...F0, bossMoves: merge(F0.bossMoves, JSON.parse(process.env.NG_MOVES)) } : F0) as typeof BASE;
-const HEROES: HeroId[] = ['knight', 'wisp'];
+const HEROES = heroIds(F);
 
 interface Caps { toll: number; knell: number; blooms: number; walls: number; rings: number; chains: number; soul: number; hands: number; handBlades: number }
 interface Fight { deaths: number; secs: number; causes: Record<string, number>; caps: Caps; picks: Record<string, number>; binds: number; bindDeaths: number }
@@ -123,7 +119,9 @@ const median = (a: number[]): number => {
   const m = s.length >> 1;
   return s.length % 2 ? (s[m] ?? 0) : ((s[m - 1] ?? 0) + (s[m] ?? 0)) / 2;
 };
-const rel = (a: number, b: number): number => Math.abs(a - b) / Math.max(a, b, 1e-9);
+/** How far the lowest value is below the highest, in %. */
+const apart = (v: number[]): string => (((Math.max(...v) - Math.min(...v)) / Math.max(...v, 1e-9)) * 100).toFixed(0);
+const sum = (v: number[]): number => v.reduce((a, b) => a + b, 0);
 
 console.log(`boss report: ${D}, ${N} seeds per hero, first encounter, flags ${process.env.NG_FLAGS ?? 'bosses'}`);
 for (const kind of KINDS) {
@@ -147,17 +145,17 @@ for (const kind of KINDS) {
     const bindDeaths = fights.reduce((a, f) => a + f.bindDeaths, 0);
     per[hero] = { dpf: fights.reduce((a, f) => a + f.deaths, 0) / N, win: win / N, secs: fights.map((f) => f.secs), causes, caps, picks, binds, bindDeaths };
   }
-  const k = per.knight!;
-  const w = per.wisp!;
-  const all = [...k.secs, ...w.secs];
-  console.log(`${kind.padEnd(6)} deaths/fight knight ${k.dpf.toFixed(2)} wisp ${w.dpf.toFixed(2)} (both ${((k.dpf + w.dpf) / 2).toFixed(2)}, heroes ${(rel(k.dpf, w.dpf) * 100).toFixed(0)}% apart)` +
-    ` | mortal wins knight ${(k.win * 100).toFixed(0)}% wisp ${(w.win * 100).toFixed(0)}% (${(rel(k.win, w.win) * 100).toFixed(0)}% apart)` +
+  const rows = HEROES.map((h) => per[h]!);
+  const each = (f: (r: (typeof rows)[number]) => string): string => HEROES.map((h, i) => `${h} ${f(rows[i]!)}`).join(' ');
+  const all = rows.flatMap((r) => r.secs);
+  console.log(`${kind.padEnd(6)} deaths/fight ${each((r) => r.dpf.toFixed(2))} (mean ${(sum(rows.map((r) => r.dpf)) / rows.length).toFixed(2)}, heroes ${apart(rows.map((r) => r.dpf))}% apart)` +
+    ` | mortal wins ${each((r) => `${(r.win * 100).toFixed(0)}%`)} (${apart(rows.map((r) => r.win))}% apart)` +
     ` | fight s median ${median(all).toFixed(1)} min ${Math.min(...all).toFixed(1)} max ${Math.max(...all).toFixed(1)}`);
-  console.log(`       causes knight ${JSON.stringify(k.causes)} wisp ${JSON.stringify(w.causes)} | caps ${JSON.stringify(k.caps)} ${JSON.stringify(w.caps)}`);
-  const all2 = { ...k.causes };
-  for (const [c, v] of Object.entries(w.causes)) all2[c] = (all2[c] ?? 0) + v;
-  const total = Object.values(all2).reduce((a, v) => a + v, 0) || 1;
-  const shares = Object.entries(all2).map(([c, v]) => `${c} ${((v / total) * 100).toFixed(0)}%`).join(', ');
-  const binds = k.binds + w.binds;
-  console.log(`       death shares ${shares} | picks ${JSON.stringify(k.picks)} | binds ${binds}, survived ${binds ? (((binds - k.bindDeaths - w.bindDeaths) / binds) * 100).toFixed(0) : '-'}%`);
+  console.log(`       causes ${each((r) => JSON.stringify(r.causes))} | caps ${rows.map((r) => JSON.stringify(r.caps)).join(' ')}`);
+  const deaths: Record<string, number> = {};
+  for (const r of rows) for (const [c, v] of Object.entries(r.causes)) deaths[c] = (deaths[c] ?? 0) + v;
+  const total = sum(Object.values(deaths)) || 1;
+  const shares = Object.entries(deaths).map(([c, v]) => `${c} ${((v / total) * 100).toFixed(0)}%`).join(', ');
+  const binds = sum(rows.map((r) => r.binds));
+  console.log(`       death shares ${shares} | picks ${JSON.stringify(rows[0]!.picks)} | binds ${binds}, survived ${binds ? (((binds - sum(rows.map((r) => r.bindDeaths))) / binds) * 100).toFixed(0) : '-'}%`);
 }

@@ -3,18 +3,21 @@
  * then base64. Header (format 2): 0x00, the format byte 2, the hero index in HERO_IDS (the hero is part of the
  * replay CORE: it changes the rules). Per run: varint count, one flag byte (bit0 cursor, bits1-2 buttons), zigzag
  * varint mx, zigzag varint my. A format-1 log (no header: it starts with a non-zero run count) or an unknown hero is
- * rejected (null), never given a default. Pure (no DOM): btoa/atob exist in browsers, Workers and Node.
+ * rejected (null), never given a default. `features` (default: production): a hero behind a flag that is off is an
+ * unknown hero. Pure (no DOM): btoa/atob exist in browsers, Workers and Node.
  */
 import { AXIS_MAX, sanitizeInput, type InputFrame } from '../sim/input';
+import { FEATURES, type Features } from '../data/features';
 import { HERO_IDS, isHeroId, type HeroId } from '../data/heroes';
 
 export const LOG_FORMAT = 2;
 const HEADER = 3;
 
 /** The hero of an encoded log (format 2 header), or null for a format-1 / malformed / unknown-hero log. */
-function headerHero(bin: string): HeroId | null {
+function headerHero(bin: string, features: Features): HeroId | null {
   if (bin.length < HEADER || bin.charCodeAt(0) !== 0 || bin.charCodeAt(1) !== LOG_FORMAT) return null;
-  return HERO_IDS[bin.charCodeAt(2)] ?? null;
+  const hero = HERO_IDS[bin.charCodeAt(2)];
+  return isHeroId(hero, features) ? hero : null;
 }
 
 export const MAX_REPLAY_BYTES = 256 * 1024;
@@ -30,8 +33,8 @@ function pushVar(out: number[], v: number): void {
 const zig = (v: number): number => ((v << 1) ^ (v >> 31)) >>> 0;
 const unzig = (v: number): number => (v >>> 1) ^ -(v & 1);
 
-export function encodeInputLog(frames: readonly InputFrame[], hero: HeroId): string {
-  if (!isHeroId(hero)) throw new Error('replay: unknown hero');
+export function encodeInputLog(frames: readonly InputFrame[], hero: HeroId, features: Features = FEATURES): string {
+  if (!isHeroId(hero, features)) throw new Error('replay: unknown hero');
   const out: number[] = [0, LOG_FORMAT, HERO_IDS.indexOf(hero)];
   let i = 0;
   while (i < frames.length) {
@@ -54,7 +57,7 @@ export function encodeInputLog(frames: readonly InputFrame[], hero: HeroId): str
 }
 
 /** Decode an untrusted base64 log (hero + frames). Returns null on any malformed input (never throws). */
-export function decodeInputLog(b64: string, maxTicks = 60 * 60 * 120, strict = false): { hero: HeroId; frames: InputFrame[] } | null {
+export function decodeInputLog(b64: string, maxTicks = 60 * 60 * 120, strict = false, features: Features = FEATURES): { hero: HeroId; frames: InputFrame[] } | null {
   let bin: string;
   try {
     if (typeof b64 !== 'string' || b64.length > Math.ceil((MAX_REPLAY_BYTES * 4) / 3) + 4) return null;
@@ -63,7 +66,7 @@ export function decodeInputLog(b64: string, maxTicks = 60 * 60 * 120, strict = f
     return null;
   }
   if (bin.length > MAX_REPLAY_BYTES) return null;
-  const hero = headerHero(bin);
+  const hero = headerHero(bin, features);
   if (!hero) return null;
   let p = HEADER;
   const readVar = (): number | null => {
@@ -100,7 +103,7 @@ export function decodeInputLog(b64: string, maxTicks = 60 * 60 * 120, strict = f
  * Tick count of an encoded log WITHOUT materialising frames (cheap: sums run lengths, validates the structure).
  * Stops with null as soon as the total exceeds maxTicks.
  */
-export function countTicks(b64: string, maxTicks = 60 * 60 * 120): number | null {
+export function countTicks(b64: string, maxTicks = 60 * 60 * 120, features: Features = FEATURES): number | null {
   let bin: string;
   try {
     if (typeof b64 !== 'string' || b64.length > Math.ceil((MAX_REPLAY_BYTES * 4) / 3) + 4) return null;
@@ -108,7 +111,7 @@ export function countTicks(b64: string, maxTicks = 60 * 60 * 120): number | null
   } catch {
     return null;
   }
-  if (!headerHero(bin)) return null; // a format-1 log or an unknown hero
+  if (!headerHero(bin, features)) return null; // a format-1 log or an unknown hero
   let p = HEADER;
   const readVar = (): number | null => {
     let v = 0;
@@ -133,10 +136,10 @@ export function countTicks(b64: string, maxTicks = 60 * 60 * 120): number | null
 }
 
 /** The hero stored in an encoded log's core, or null (format 1, malformed, unknown hero). Cheap: reads the header. */
-export function logHero(b64: string): HeroId | null {
+export function logHero(b64: string, features: Features = FEATURES): HeroId | null {
   try {
     if (typeof b64 !== 'string' || b64.length > Math.ceil((MAX_REPLAY_BYTES * 4) / 3) + 4) return null;
-    return headerHero(atob(b64.slice(0, 8)));
+    return headerHero(atob(b64.slice(0, 8)), features);
   } catch {
     return null;
   }

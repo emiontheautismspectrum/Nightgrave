@@ -1,10 +1,12 @@
 import { readFileSync } from 'node:fs';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { cleanup, clearMemCache, handle, LIMITS, resetAuthFailState, type Env } from '../src/index';
+import { withFeatures } from '../../src/data/features';
 import { dailySeed } from '../../src/shared/daily';
 import { maxPossibleScore } from '../../src/shared/maxScore';
 import { encodeInputLog } from '../../src/shared/replayCodec';
 import { CLIENT_VERSION, tuningFingerprint } from '../../src/shared/version';
+import { tuningHash } from '../../src/sim/replay';
 import { makeD1 } from './d1shim';
 
 const ORIGIN = 'https://nightgrave.pages.dev';
@@ -22,6 +24,9 @@ beforeEach(() => {
   env = { DB: d.DB as Env['DB'], ADMIN_TOKEN: 'secret-admin-token-0123456789abcdef', IP_SALT: 'salt-0123456789abcdef', VERIFIER_TOKEN: VTOKEN, ALLOWED_ORIGINS: `${ORIGIN},http://localhost:5173` };
 });
 
+/** FEATURES.newHeroes is dark: a 600-tick log whose core really carries the Mage's / the Monk's hero byte (2, 3). */
+const NEW_HEROES = withFeatures('newHeroes');
+const darkLog = (hero: 'mage' | 'monk') => encodeInputLog(Array.from({ length: 600 }, () => ({ cursor: true, mx: 240, my: 135, buttons: 0 })), hero, NEW_HEROES);
 const pid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 function body(over: Record<string, unknown> = {}): Record<string, unknown> {
   const ticks = (over.durationTicks as number) ?? 600;
@@ -69,6 +74,10 @@ describe('POST /api/submit: every rejection path', () => {
     ['float score', { score: 1.5 }, {}, 'invalid'],
     ['unsafe integer', { score: 2 ** 60 }, {}, 'invalid'],
     ['bad hero', { hero: 'mage' }, {}, 'invalid'],
+    ['a dark hero, with his own replay (mage)', { hero: 'mage', replay: darkLog('mage') }, {}, 'invalid'],
+    ['a dark hero, with his own replay (monk)', { hero: 'monk', replay: darkLog('monk') }, {}, 'invalid'],
+    ['a dark hero\'s replay claimed as a knight run', { replay: darkLog('mage') }, {}, 'replay'],
+    ['a dark hero\'s replay under the variant fingerprint', { replay: darkLog('monk'), tuningFingerprint: tuningHash(NEW_HEROES) }, {}, 'outdated'],
     ['claimed hero differs from the replay core', { replay: encodeInputLog(Array.from({ length: 600 }, () => ({ cursor: true, mx: 240, my: 135, buttons: 0 })), 'wisp') }, {}, 'invalid'],
     ['old-format replay (no hero header)', { replay: btoa(String.fromCharCode(0xd8, 0x04, 1, 0xe0, 0x03, 0x8e, 0x02)) }, {}, 'replay'],
     ['bad view', { view: 'tiny' }, {}, 'invalid'],

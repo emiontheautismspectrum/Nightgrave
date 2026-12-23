@@ -25,6 +25,9 @@ const RUNS = [
   ['thorn', L.boss('thorn', '2026-11-04'), 1100],
   ['toller', L.boss('toller', '2026-11-25'), 1100],
   ['lich', L.boss('lich', '2026-11-17'), 1100],
+  // FEATURES.newHeroes (dark): the palm and the ward are drawn in both looks, here with the layer round them
+  ['mage', { ...L.day('2026-11-04'), query: 'play=1&flags=newHeroes&hero=mage' }, 1500],
+  ['monk', { ...L.day('2026-11-05'), query: 'play=1&flags=newHeroes&hero=monk' }, 1500],
 ];
 
 /** In the page: the objects to check with their opaque pixels, the popup boxes, and the canvas. */
@@ -44,7 +47,7 @@ function look() {
   for (const q of s.children.list) {
     if (!q.visible || !q.frame || q.alpha < 1 || q.angle || q.scaleX !== 1 || q.scaleY !== 1 || q.depth < 3) continue;
     const n = q.frame.name;
-    const kind = VIOLET.test(n) ? 'violet' : RED.test(n) ? 'red' : TELE.test(n) ? 'tele' : /^(knight|wisp)_/.test(n) && q.depth > 9 ? 'hero' : null;
+    const kind = VIOLET.test(n) ? 'violet' : RED.test(n) ? 'red' : TELE.test(n) ? 'tele' : /^(knight|wisp|mage|monk)_/.test(n) && q.depth > 9 ? 'hero' : null;
     if (!kind) continue;
     const key = `${n}|${q.flipX}`;
     if (!masks[key]) {

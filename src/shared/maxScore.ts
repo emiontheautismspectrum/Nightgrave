@@ -3,11 +3,12 @@
  * densest difficulty, every cap at its maximum). Used by the server's plausibility check. It assumes the impossible
  * best case everywhere: Double Score always on, every parry pulse at the max multiplier with the shortest cooldown,
  * the maximum number of kills per pulse bounded by the number of projectiles that can exist, every pickup taken,
- * every boss killed as early as the schedule allows. It bounds EVERY hero: the most kills per pulse of any hero, plus
- * the Wisp-style trail term (every dash burns the most trail kills at the max multiplier).
+ * every boss killed as early as the schedule allows. It bounds EVERY hero of the build (`features`): the most kills per
+ * pulse and the shortest parry recovery of any hero, plus the best ability term: the Wisp-style trail (every dash burns
+ * the most trail kills at the max multiplier) or the Mage-style ward (every pulse was successful and its ward killed).
  */
 import { FEATURES, type Features } from '../data/features';
-import { HEROES, HERO_IDS } from '../data/heroes';
+import { heroDef, heroIds, type HeroAbility } from '../data/heroes';
 import { TICK_RATE, TUNING } from '../data/tuning';
 import { packEntityCaps } from '../sim/patternPack';
 
@@ -90,12 +91,13 @@ export function maxPossibleScore(durationTicks: number, features: Features = FEA
   const T = TUNING;
   const n = Math.max(0, Math.floor(durationTicks));
   const dbl = T.pickups.doubleScore.factor;
+  const heroes = heroIds(features).map((id) => heroDef(id, features));
   // survival: every tick counted twice (Double Score always on)
   const survival = Math.floor((n * dbl * T.score.survivalPerSecond) / TICK_RATE);
   // parry: one successful pulse per (shortest) cooldown; kills bounded by projectiles that could have spawned
-  const pulses = Math.ceil(n / t(T.parry.cooldownSeconds));
+  const pulses = Math.ceil(n / t(Math.min(...heroes.map((h) => h.parry.cooldownSeconds ?? T.parry.cooldownSeconds))));
   // kills are bounded by the projectiles that could exist AND by maxKillsPerPulse per successful pulse
-  const maxKills = Math.max(T.parry.maxKillsPerPulse, ...HERO_IDS.map((id) => HEROES[id].parry.maxKillsPerPulse ?? T.parry.maxKillsPerPulse));
+  const maxKills = Math.max(T.parry.maxKillsPerPulse, ...heroes.map((h) => h.parry.maxKillsPerPulse ?? T.parry.maxKillsPerPulse));
   const kills = Math.min(Math.ceil((n / TICK_RATE) * maxSpawnsPerSecond(features) * (1 + T.newThreats.split.children)), pulses * maxKills);
   const firsts = Math.min(pulses, kills);
   const extras = Math.max(0, kills - firsts);
@@ -110,14 +112,12 @@ export function maxPossibleScore(durationTicks: number, features: Features = FEA
   // bosses: every boss that could possibly be defeated in that time
   let bosses = 0;
   while (earliestBossDefeat(bosses + 1, features) <= n) bosses++;
-  // trail (any hero with a trail ability): the most trail kills on every dash, at the max multiplier, doubled
-  const dashes = n > 0 ? Math.floor(n / t(T.dash.cooldownSeconds)) + 1 : 0;
-  let trail = 0;
-  for (const id of HERO_IDS) {
-    const a = HEROES[id].ability;
-    if (a.kind === 'trail') trail = Math.max(trail, a.maxKills * a.killPoints * T.multiplier.cap * dbl * dashes);
-  }
-  return survival + Math.ceil(parry) + Math.ceil(trail) + pickups + bosses * B_KILL();
+  // the best ability of any hero, at the max multiplier, doubled: the most trail kills on every dash (as often as that
+  // hero can dash), or one ward kill for every successful pulse (one ward at a time, and it is gone with its kill)
+  const kill = (a: HeroAbility, dashSeconds: number): number =>
+    a.kind === 'trail' ? a.maxKills * a.killPoints * (n > 0 ? Math.floor(n / t(dashSeconds)) + 1 : 0) : a.kind === 'ward' ? a.killPoints * pulses : 0;
+  const ability = Math.max(0, ...heroes.map((h) => kill(h.ability, h.dashCooldownSeconds ?? T.dash.cooldownSeconds) * T.multiplier.cap * dbl));
+  return survival + Math.ceil(parry) + Math.ceil(ability) + pickups + bosses * B_KILL();
 }
 
 const B_KILL = (): number => TUNING.bosses.killScore;

@@ -4,7 +4,7 @@
  */
 import { BTN_DASH, BTN_PARRY, type InputFrame } from '../src/sim/input';
 import { inParryZone } from '../src/sim/parryZone';
-import { dashCooldownLeft, isFading, parryCooldownLeft, type Sim } from '../src/sim/sim';
+import { clampToArena, dashCooldownLeft, isFading, isParryActive, parryCooldownLeft, type Sim } from '../src/sim/sim';
 import type { Ring } from '../src/sim/state';
 import { breakBound, inRingGap } from '../src/sim/tollerMoves';
 
@@ -25,6 +25,12 @@ export interface BotOptions {
    * the pulse covers it, if `parry`).
    */
   ringParry?: boolean;
+  /**
+   * Dash (any hero) out of a VIOLET shot about to hit while the parry is still cooling down. Default false: a dash is for
+   * what cannot be parried, which is how the reference player of the balance gate plays every hero. The balance report
+   * shows both (NG_ESCAPE=1): the trick is worth far more to a hero who blinks.
+   */
+  escape?: boolean;
 }
 
 /**
@@ -162,6 +168,47 @@ export function ringSlot(sim: Sim, parry: boolean): { x: number; y: number; t: n
   return { x: b.x + Math.cos(mid) * dh, y: b.y + Math.sin(mid) * dh, t: Math.min(...shots.map((x) => x.t)), ids: new Set(shots.map((x) => x.id)) };
 }
 
+/**
+ * Which way to BLINK (HeroDef.blink only: a glide hero never asks). A blink is over at once, so the landing decides, not
+ * the way there: of the wanted direction and the ones around it (every 30 degrees) the calmest landing, the nearest to the
+ * wanted one if several are as calm. Calm = no shot the bot sees comes close within the next 25 ticks (the i-frames cover
+ * the first ones), no blood sigil, no thorns, not a wall that cuts the jump short.
+ */
+export function blinkDirection(sim: Sim, want: readonly [number, number]): [number, number] {
+  const s = sim.state;
+  const p = sim.params;
+  const h = s.hero;
+  let best: [number, number] = [want[0], want[1]];
+  let bestCost = Infinity;
+  for (let k = 0; k < 12; k++) {
+    const a = ((k % 2 ? 1 : -1) * Math.ceil(k / 2) * Math.PI) / 6; // 0, 30, -30, 60, -60, ... 180 degrees
+    const dx = want[0] * Math.cos(a) - want[1] * Math.sin(a);
+    const dy = want[0] * Math.sin(a) + want[1] * Math.cos(a);
+    const [x, y] = clampToArena(h.x + dx * p.dashSpeed, h.y + dy * p.dashSpeed, p);
+    let cost = Math.abs(a) * 0.05;
+    if (Math.hypot(x - h.x, y - h.y) < p.dashSpeed * 0.6) cost += 0.5;
+    for (const pr of s.projectiles) {
+      if (isFading(s, pr)) continue;
+      const rx = pr.x - x;
+      const ry = pr.y - y;
+      const v2 = pr.vx * pr.vx + pr.vy * pr.vy || 1e-9;
+      const t = Math.min(25, Math.max(p.dashInvuln - 1, -(rx * pr.vx + ry * pr.vy) / v2));
+      const miss = Math.hypot(rx + pr.vx * t, ry + pr.vy * t);
+      if (miss < p.heroRadius + pr.radius + 4) cost += (pr.parryable ? 1 : 2) * (1 - t / 40);
+    }
+    for (const g of s.sigils) if (s.tick + p.dashInvuln < g.end && Math.hypot(x - g.x, y - g.y) < g.r + p.heroRadius + 4) cost += 2;
+    for (const w of s.walls ?? []) {
+      const along = (w.axis === 'x' ? x : y) - w.pos;
+      if (Math.abs(along) < w.halfWidth + p.heroRadius + w.speed * p.dashInvuln && Math.abs((w.axis === 'x' ? y : x) - w.gap) > w.gapHalf - p.heroRadius - 2) cost += 2;
+    }
+    if (cost < bestCost - 1e-9) {
+      bestCost = cost;
+      best = [dx, dy];
+    }
+  }
+  return best;
+}
+
 export function botInput(sim: Sim, opts: BotOptions = {}): InputFrame {
   const s = sim.state;
   const p = sim.params;
@@ -173,6 +220,9 @@ export function botInput(sim: Sim, opts: BotOptions = {}): InputFrame {
   let nearT = Infinity;
   let nearPerp: [number, number] = [0, 0];
   let parryTarget = false;
+  // opts.escape: how long the parry cannot answer; a ward under her feet takes the first violet shot by itself
+  const spent = opts.escape && !isParryActive(s, p) ? parryCooldownLeft(s, p) : 0;
+  let warded = !!s.ward && p.ability.kind === 'ward' && Math.hypot(s.ward.x - h.x, s.ward.y - h.y) < p.ability.radius;
   // the Toller's rings (FEATURES.bosses.toller only): the ring the bot slides into is handled by the slide alone (the
   // single-shot sidesteps of its radial shots flip sign every tick and cancel out)
   const slot0 = s.boss?.kind === 'toller' ? ringSlot(sim, opts.parry !== false) : null;
@@ -216,6 +266,10 @@ export function botInput(sim: Sim, opts: BotOptions = {}): InputFrame {
         const vl = Math.sqrt(v2);
         dashAway = [-pr.vy / vl, pr.vx / vl];
         if (dashAway[0] * -cx + dashAway[1] * -cy < 0) dashAway = [-dashAway[0], -dashAway[1]];
+      }
+      if (pr.parryable && opts.escape && spent > t && t < 6 && miss < p.heroRadius + pr.radius + 1) {
+        if (warded) warded = false;
+        else dashAway ??= [ax / al, ay / al];
       }
     }
   }
@@ -368,6 +422,8 @@ export function botInput(sim: Sim, opts: BotOptions = {}): InputFrame {
   if (ra && ra.gap < 7 && !(opts.ringParry === true && parryCooldownLeft(s, p) <= ra.ticks)) dashAway = [ra.ux, ra.uy];
   if (bound?.kind === 'iron' && s.tick - bound.land >= 12) dashAway ??= [(p.cx - h.x) / (Math.hypot(p.cx - h.x, p.cy - h.y) || 1), (p.cy - h.y) / (Math.hypot(p.cx - h.x, p.cy - h.y) || 1)];
   if (bound?.kind === 'break') dashAway = null; // no dash while parry-bound
+  // a blink picks its landing, but never the side of a beam, a ring or a thorn line: there the way across is the answer
+  if (p.blink && dashAway && !(bt && opts.beamDash) && !(ra && ra.gap < 7) && !(wa && wa.tc < 4)) dashAway = blinkDirection(sim, dashAway);
   if (dashAway && dashCooldownLeft(s, p) === 0) {
     buttons |= BTN_DASH;
     tx = h.x + dashAway[0] * 40;

@@ -6,14 +6,14 @@
  */
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import type { HeroId } from '../../src/data/heroes';
+import type { ShippedHeroId } from '../../src/data/heroes';
 import { encodeInputLog } from '../../src/shared/replayCodec';
 import { CLIENT_VERSION, tuningFingerprint } from '../../src/shared/version';
 import { Sim } from '../../src/sim/sim';
 import { SkilledBot } from '../../tests/skilled';
 
 /** Bot seeds per hero (the sim seed is botSeed * 7919, as in tools/bot/balance.ts): short, median and boss runs. */
-const SEEDS: Record<HeroId, number[]> = {
+const SEEDS: Record<ShippedHeroId, number[]> = {
   knight: [4, 26, 10, 8, 7, 5, 1, 15, 6, 19],
   wisp: [53, 2, 4, 20, 13, 5, 10, 7, 6, 44],
 };
@@ -25,7 +25,7 @@ if (!/^[0-9a-f]{40}$/.test(commit)) {
   process.exit(2);
 }
 const runs = [];
-for (const hero of Object.keys(SEEDS) as HeroId[])
+for (const hero of Object.keys(SEEDS) as ShippedHeroId[])
   for (const botSeed of SEEDS[hero]) {
     const seed = botSeed * 7919;
     const sim = new Sim(seed, 'hard', { hero });

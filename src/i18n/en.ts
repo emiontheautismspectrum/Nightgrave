@@ -19,9 +19,18 @@ export const en = {
   'hero.wisp.name': 'WISP',
   'hero.wisp.line1': 'FULL RING PARRY',
   'hero.wisp.line2': 'DASH BURNS SHOTS',
+  // FEATURES.newHeroes (dark): shown only while the flag is on
+  'hero.mage.name': 'MAGE',
+  'hero.mage.line1': 'PARRY LEAVES A WARD',
+  'hero.mage.line2': 'DASH = SHORT BLINK',
+  'hero.monk.name': 'MONK',
+  'hero.monk.line1': 'LONG NARROW PALM',
+  'hero.monk.line2': 'SWATS ALL IN FRONT',
   /** A board / best-score hero column (fits 6 characters). */
   'hero.knight.short': 'KNIGHT',
   'hero.wisp.short': 'WISP',
+  'hero.mage.short': 'MAGE',
+  'hero.monk.short': 'MONK',
   'boss.eye': 'EYE SENTINEL',
   'boss.lich': 'LICH MAGE',
   'boss.thorn': 'THORN MOTHER',
@@ -146,6 +155,8 @@ export const en = {
   'link.contact': 'CONTACT',
   'heroPage.title': 'HERO',
   'heroPage.facing': 'THE SHIELD FACES WHERE YOU MOVE',
+  /** The same rule on a page of more than two heroes (FEATURES.newHeroes, dark); one line on every phone (26 characters). */
+  'heroPage.facingAll': 'HEROES FACE WHERE YOU MOVE',
 
   // ---- the run
   'hud.wave': 'WAVE {n}',

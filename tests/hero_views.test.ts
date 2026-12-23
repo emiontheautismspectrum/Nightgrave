@@ -7,13 +7,14 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
 import manifest from '../assets/atlas/manifest.json';
 import atlas from '../assets/atlas/nightgrave.json';
-import { HERO_IDS } from '../src/data/heroes';
-import { FEATURES } from '../src/data/features';
+import { heroIds } from '../src/data/heroes';
+import { FEATURES, withFeatures } from '../src/data/features';
 import {
-  FACING_HYSTERESIS, FEET_Y, flipSide, heroAnchor, heroBox, heroRate, HERO_VIEWS, MENU_BOX, menuSprite, pickFacing, poseKeys, resolveKey, ringPixels, SKIN_IDS,
+  chevronAt, FACING_HYSTERESIS, FEET_Y, flipSide, heroAnchor, heroBox, heroRate, HERO_VIEWS, MENU_BOX, menuSprite, pickFacing, poseKeys, resolveKey, ringPixels, SKIN_IDS,
   type Facing, type HeroAnim,
 } from '../src/render/heroViews';
 import { CLIENT_VERSION, tuningFingerprint } from '../src/shared/version';
+import { makeParams } from '../src/sim/params';
 import { parseDevPreview } from '../src/web/devPreview';
 import OLD from './fixtures/atlas_frames.json';
 
@@ -26,10 +27,10 @@ const FACINGS: Facing[] = ['side', 'down', 'up'];
 const SIZES = [[16, 16], [24, 24], [16, 24], [16, 18], [20, 20]] as const;
 
 describe('the table', () => {
-  it('has a row per skin; the skins that are not heroes stay out of HERO_IDS (the replay byte order)', () => {
+  it('has a row per skin; the skins of the dark heroes are no heroes of the live game (FEATURES.newHeroes)', () => {
     expect(SKIN_IDS).toEqual(['knight', 'wisp', 'mage', 'monk']);
-    expect(HERO_IDS).toEqual(['knight', 'wisp']);
-    for (const id of HERO_IDS) expect(HERO_VIEWS[id].available).toBe(true);
+    expect(heroIds()).toEqual(['knight', 'wisp']);
+    for (const id of heroIds()) expect(HERO_VIEWS[id].available).toBe(true);
   });
 
   it('`available` says whether the frames are in the atlas, and the atlas has them in the size of the table', () => {
@@ -65,6 +66,23 @@ describe('the table', () => {
       // (the Wisp's dash arrow stands 2 px higher: by the rule it would lie on his crown when he faces up)
       expect([pipsY, labelY, chevronY], s).toEqual([3 - h, -2 - h, 6 - h / 2 - (s === 'wisp' ? 2 : 0)]);
     }
+  });
+
+  it('the dash arrow clears the head and the feet of every hero who has one (the arc heroes have none)', () => {
+    const NEW = withFeatures('newHeroes');
+    const shown = heroIds(NEW).filter((h) => makeParams('hard', h, NEW).parryFull);
+    expect(shown).toEqual(['wisp', 'mage']);
+    for (const h of shown) {
+      const v = HERO_VIEWS[h];
+      const top = FEET_Y - v.size[1];
+      const [up, down, left, right] = [chevronAt(v, 0, -1), chevronAt(v, 0, 1), chevronAt(v, -1, 0), chevronAt(v, 1, 0)];
+      // the arrow is 3 px long each way; the point of a hat or a crown may reach 2 px into it
+      expect(up[1] + 3, `${h} up`).toBeLessThanOrEqual(top + 2);
+      expect(down[1] - 3, `${h} down`).toBeGreaterThanOrEqual(FEET_Y - 2);
+      for (const gap of [top - up[1], down[1] - FEET_Y]) expect(gap, `${h}: near him`).toBeLessThanOrEqual(6);
+      expect([left, right], h).toEqual([[-10, v.chevronY], [10, v.chevronY]]);
+    }
+    expect([chevronAt(HERO_VIEWS.wisp, 0, -1), chevronAt(HERO_VIEWS.wisp, 0.6, 0.8)]).toEqual([[0, -15], [6, 3]]); // the live game: as it was
   });
 
   it('menu scales are the largest whole ones that fit the boxes (32 and 48 px); the feet stay put', () => {
@@ -142,7 +160,7 @@ describe('resolveKey', () => {
   });
 
   it('with the atlas of today: the Knight has a view of his own for every side but the death, the Wisp one set', () => {
-    for (const s of HERO_IDS) {
+    for (const s of heroIds()) {
       const keys = poseKeys(s, has);
       for (const a of ANIMS) for (const f of FACINGS) {
         const own = s === 'knight' && a !== 'death' ? { side: '', down: '_dn', up: '_up' }[f] : '';
@@ -271,9 +289,11 @@ describe('nothing else moved', () => {
 
   it('the atlas still holds every frame it had before the stage, in the same size (the Knight and the Wisp: in the size of their new art)', () => {
     const old = OLD as unknown as Record<string, [number, number, number]>;
+    // the one sprite that has grown since, at its END (stage H3: the lamp of the Mage's ward, off and on)
+    const grew: Record<string, number> = { shell_lamp: 2 };
     expect(Object.keys(old).length).toBeGreaterThan(150);
     for (const [n, [w, h, frames]] of Object.entries(old)) {
-      expect(SPRITES[n], n).toMatchObject({ w, h, frames });
+      expect(SPRITES[n], n).toMatchObject({ w, h, frames: frames + (grew[n] ?? 0) });
       for (let i = 0; i < frames; i++) expect(FRAMES[`${n}_${i}`]?.sourceSize, `${n}_${i}`).toEqual({ w, h });
     }
   });

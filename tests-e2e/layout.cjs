@@ -229,7 +229,11 @@ async function runHud(page, label) {
       const page = await ctx.newPage();
       const L = () => page.evaluate(() => window.__ngLayout);
       const key = async (k, n = 1) => {
-        for (let i = 0; i < n; i++) await page.keyboard.press(k);
+        // one press to a frame, as from a person: Phaser hands the key events of a frame out again with every further one
+        for (let i = 0; i < n; i++) {
+          await page.keyboard.press(k);
+          await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+        }
         await sleep(250);
       };
       await page.goto('http://localhost:4183/');
@@ -246,8 +250,9 @@ async function runHud(page, label) {
         console.log(`${okIns ? 'ok  ' : 'FAIL'} ${label} canvas inside the insets (${r.map((v) => v.toFixed(1)).join(' / ')})`);
       }
       // pages reachable from the title: DIFF(1) HERO(2) SETTINGS(3) BEST(4) TODAY(5) CREDITS(6) (disabled rows skipped)
-      for (const [name, downs, sub] of [['hero', 2], ['settings', 3], ['best scores', 4], ["today's best", 5], ['credits', 6], ['controls', 3, true]]) {
-        await page.goto('http://localhost:4183/');
+      // and the hero page of the dark FEATURES.newHeroes (the preview flag: dev and smoke builds only)
+      for (const [name, downs, sub, query = ''] of [['hero', 2], ['four heroes', 2, false, '?flags=newHeroes'], ['settings', 3], ['best scores', 4], ["today's best", 5], ['credits', 6], ['controls', 3, true]]) {
+        await page.goto(`http://localhost:4183/${query}`);
         await sleep(1500);
         await key('ArrowDown', downs);
         await key('Enter');
@@ -258,6 +263,11 @@ async function runHud(page, label) {
           await key('Enter');
         }
         check(`${label} ${name}`, await L());
+        const rows = name.endsWith('hero') || name.endsWith('heroes') ? (await L()).targets.filter((t) => t.kind === 'row').length : 0;
+        if (rows && rows !== (query ? 4 : 2)) {
+          failed++;
+          console.log(`FAIL ${label} ${name}: ${rows} heroes on the page`);
+        }
       }
       await page.goto('http://localhost:4183/');
       await sleep(1500);

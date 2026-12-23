@@ -63,6 +63,8 @@ body.phone .orn { display: none; }
 .bp-icon { width: 8px; height: 8px; display: inline-block; flex: none; image-rendering: pixelated; background-size: 8px 8px; }
 .bp-knight { background-image: url("/icons/hero-knight.png"); }
 .bp-wisp { background-image: url("/icons/hero-wisp.png"); }
+.bp-mage { background-image: url("/icons/hero-mage.png"); }
+.bp-monk { background-image: url("/icons/hero-monk.png"); }
 .bp-phone { background-image: url("/icons/view-zoomed.png"); }
 .bp-you { color: #ffb347; }
 

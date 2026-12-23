@@ -3,7 +3,7 @@
  * guard, the Wisp's ember trail and their interactions, and daily fairness (no hero code touches the PRNG).
  */
 import { describe, expect, it } from 'vitest';
-import { HEROES, HERO_IDS, HERO_RULES, type HeroId } from '../src/data/heroes';
+import { heroDef, HEROES, HERO_IDS, heroIds, HERO_RULES, type HeroId } from '../src/data/heroes';
 import type { Difficulty } from '../src/data/tuning';
 import { BTN_DASH, BTN_PARRY, NEUTRAL_INPUT, type InputFrame } from '../src/sim/input';
 import { makeParams } from '../src/sim/params';
@@ -28,8 +28,8 @@ const rad = (deg: number): [number, number] => [Math.cos(deg * DEG), Math.sin(de
 
 describe('hero data', () => {
   it('every shipped hero has a definition with sane numbers and two stat lines', () => {
-    for (const id of HERO_IDS) {
-      const h = HEROES[id];
+    for (const id of heroIds()) {
+      const h = heroDef(id);
       expect(h.id).toBe(id);
       expect(h.lines).toHaveLength(2);
       expect(h.parry.radius).toBeGreaterThan(HERO_RULES.overlapPx);
@@ -76,7 +76,7 @@ describe('daily fairness: the hero never changes the spawn schedule', () => {
 });
 
 describe('hero code never touches the PRNG', () => {
-  for (const hero of HERO_IDS)
+  for (const hero of heroIds())
     it(`${hero}: parries, guard gains / breaks, dashes and trail burns leave the PRNG state unchanged`, () => {
       const sim = new Sim(99, 'hard', { spawner: false, hero });
       const rng0 = sim.state.rng;
@@ -406,7 +406,7 @@ describe('Wisp ember trail', () => {
 });
 
 describe('ember charge works for both heroes', () => {
-  for (const hero of HERO_IDS)
+  for (const hero of heroIds())
     it(`${hero}: charges widen the parry window`, () => {
       const late = (charges: number) => {
         const sim = fresh(hero);
@@ -450,7 +450,8 @@ describe('the hero in the replay core', () => {
     const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
     const mut = (f: (b: Uint8Array) => void) => { const b = bytes.slice(); f(b); return btoa(String.fromCharCode(...b)); };
     expect(decodeInputLog(mut((b) => { b[1] = 1; }))).toBeNull(); // the old format
-    expect(decodeInputLog(mut((b) => { b[2] = HERO_IDS.length; }))).toBeNull(); // unknown hero index
+    // the first index that is no hero of the live game (2, 3: FEATURES.newHeroes, dark) and the first that is none at all
+    for (const n of [heroIds().length, 3, HERO_IDS.length]) expect(decodeInputLog(mut((b) => { b[2] = n; })), String(n)).toBeNull();
     expect(decodeInputLog(mut((b) => { b[2] = 255; }))).toBeNull();
     expect(logHero(mut((b) => { b[2] = 9; }))).toBeNull();
     expect(() => encodeInputLog(K.log, 'classic' as HeroId)).toThrow();
@@ -481,7 +482,7 @@ describe('maxPossibleScore bounds every hero', () => {
   it('skilled bot runs of both heroes on Hard stay under the bound; the bound includes the trail term', async () => {
     const { maxPossibleScore } = await import('../src/shared/maxScore');
     const { SkilledBot } = await import('./skilled');
-    for (const hero of HERO_IDS)
+    for (const hero of heroIds())
       for (let seed = 1; seed <= 6; seed++) {
         const sim = new Sim(seed * 7919, 'hard', { hero });
         const bot = new SkilledBot(seed);
@@ -498,7 +499,7 @@ describe('maxPossibleScore bounds every hero', () => {
 
 describe('hero render helpers (read-only)', () => {
   it('stat lines fit the hero select screen and name the real guard size', () => {
-    for (const id of HERO_IDS) for (const l of HEROES[id].lines) expect(l.length).toBeLessThanOrEqual(19);
+    for (const id of heroIds()) for (const l of heroDef(id).lines) expect(l.length).toBeLessThanOrEqual(19);
     const g = HEROES.knight.ability;
     expect(g.kind === 'guard' && HEROES.knight.lines.join(' ').includes(`${g.charges} PARRIES`)).toBe(true);
   });

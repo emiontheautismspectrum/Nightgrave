@@ -8,7 +8,7 @@ import { COPYRIGHT_YEAR, legalLinks, owner } from '../legal';
 import { utcDateKey } from '../daily';
 import { clampSensitivity, persist, save, todaysBest, type BestEntry, type Difficulty } from '../storage';
 import { audio } from './audio';
-import { HERO_IDS, HEROES, type HeroId } from '../data/heroes';
+import { heroIds, type HeroId } from '../data/heroes';
 import { ATLAS, frame } from './assets';
 import { BEST_HEADER, fmtBestRow, fmtEntry } from './bestFormat';
 import { HERO_VIEWS, menuSprite } from './heroViews';
@@ -210,53 +210,97 @@ export function creditsPage(back: () => void): MenuPage {
   };
 }
 
-const HERO_LINES = (h: HeroId): readonly string[] => heroLines(h);
-/** Desktop: heroes side by side, evenly spread over the 480 px screen. */
-const heroX = (h: HeroId): number => Math.round((480 * (HERO_IDS.indexOf(h) + 1)) / (HERO_IDS.length + 1));
+/** Who can be picked on the hero page, and whose choice it is. */
+export interface HeroChoice {
+  readonly heroes: readonly HeroId[];
+  get: () => HeroId;
+  set: (h: HeroId) => void;
+}
+/** The live game: the saved hero, one of the heroes of the build. (A dev preview brings its own: src/main.ts.) */
+export const savedHero: HeroChoice = {
+  heroes: heroIds(),
+  get: () => save().hero,
+  set: (h) => {
+    save().hero = h;
+    persist();
+  },
+};
 
-/** Each hero: sprite, name (the focusable item: "> <" + highlight when focused), two stat lines (HeroDef), a SELECTED tag. */
-export function heroPage(back: () => void, onPick: () => void): MenuPage {
+/** Desktop: the centre of a hero's sprite box (48 px), the centre x of his texts and the y of each, what takes the mouse. */
+interface HeroSpot {
+  sprite: readonly [number, number];
+  x: number;
+  name: number;
+  lines: number;
+  selected: number;
+  box?: { x: number; y: number; w: number; h: number };
+}
+/** The cell of a hero (more than two of them): the sprite, and right of it room for a stat line of 19 characters. */
+const CELL = { w: 216, h: 56, gapX: 8, gapY: 10, top: 62 } as const;
+
+/** Two heroes side by side, evenly spread over the 480 px screen; more of them two to a row, each in a cell. */
+function heroSpots(n: number): HeroSpot[] {
+  return Array.from({ length: n }, (_, i): HeroSpot => {
+    if (n <= 2) {
+      const x = Math.round((480 * (i + 1)) / (n + 1));
+      return { sprite: [x, 98], x, name: 132, lines: 146, selected: 170 };
+    }
+    const x = 240 - CELL.w - CELL.gapX / 2 + (i % 2) * (CELL.w + CELL.gapX);
+    const y = CELL.top + Math.floor(i / 2) * (CELL.h + CELL.gapY);
+    return { sprite: [x + 28, y + 28], x: x + 136, name: y + 10, lines: y + 24, selected: y + 47, box: { x, y, w: CELL.w, h: CELL.h } };
+  });
+}
+
+/**
+ * Each hero: sprite, name (the focusable item: "> <" + highlight when focused), two stat lines (HeroDef), a SELECTED tag.
+ * Phones: one row per hero. Desktop: two side by side, more in a grid (src/render/ui.ts `cols`).
+ */
+export function heroPage(back: () => void, onPick: () => void, choice: HeroChoice = savedHero): MenuPage {
+  const { heroes } = choice;
+  const spots = heroSpots(heroes.length);
+  const grid = heroes.length > 2;
   return {
     title: t('heroPage.title'),
     onBack: back,
-    items: HERO_IDS.map((h) => ({
+    items: heroes.map((h, i) => ({
       label: () => heroName(h),
-      x: heroX(h),
-      y: 132,
+      x: spots[i]!.x,
+      y: spots[i]!.name,
+      ...(spots[i]!.box ? { box: spots[i]!.box } : {}),
       onActivate: () => {
-        save().hero = h;
-        persist();
+        choice.set(h);
         onPick();
       },
     })),
-    lines: () => [t('heroPage.facing')],
-    linesTop: 186,
+    ...(grid ? { cols: 2 } : {}),
+    lines: () => [t(grid ? 'heroPage.facingAll' : 'heroPage.facing')],
+    linesTop: grid ? CELL.top + Math.ceil(heroes.length / 2) * (CELL.h + CELL.gapY) : 186,
     gap: 60, // phones: room for SELECTED above the name and the two stat lines under it in one row
     decorate: (scene: Phaser.Scene, rowY: (i: number) => number, touch: boolean) => {
       const out: Phaser.GameObjects.GameObject[] = [];
       if (touch) {
         // phones: one row per hero: the sprite on the left, the name (the row), its two stat lines under it, SELECTED right
         const W = scene.scale.width;
-        HERO_IDS.forEach((h, i) => {
+        heroes.forEach((h, i) => {
           const y = rowY(i);
           // the sprite (y-22..y+10) sits above the ability line (y+11..y+19): the line can stay centred on any width
           const m = menuSprite(HERO_VIEWS[h], 'row');
           const sp = scene.add.sprite(40, Math.round(y - 6) + m.dy, ATLAS, frame(`${h}_idle`)).setScale(m.scale); // clear of the frame
           if (scene.anims.exists(`${h}_idle`)) sp.play(`${h}_idle`);
           out.push(sp);
-          HERO_LINES(h).forEach((l, k) => out.push(snap(addText(scene, W / 2, Math.round(y + 12 + k * 9), l, { color: C.dim }).setOrigin(0.5))));
-          if (save().hero === h) out.push(snap(addText(scene, W - 20 - 32, Math.round(y - 14), t('common.selected'), { color: C.gold }).setOrigin(0.5))); // top-right of the row, inside the frame
+          heroLines(h).forEach((l, k) => out.push(snap(addText(scene, W / 2, Math.round(y + 12 + k * 9), l, { color: C.dim }).setOrigin(0.5))));
+          if (choice.get() === h) out.push(snap(addText(scene, W - 20 - 32, Math.round(y - 14), t('common.selected'), { color: C.gold }).setOrigin(0.5))); // top-right of the row, inside the frame
         });
         return out;
       }
-      HERO_IDS.forEach((h) => {
-        const x = heroX(h);
+      heroes.forEach((h, i) => {
+        const { sprite, x, lines, selected } = spots[i]!;
         const m = menuSprite(HERO_VIEWS[h], 'page');
-        const sp = scene.add.sprite(x, 98 + m.dy, ATLAS, frame(`${h}_idle`)).setScale(m.scale).setDepth(1001);
+        const sp = scene.add.sprite(sprite[0], sprite[1] + m.dy, ATLAS, frame(`${h}_idle`)).setScale(m.scale).setDepth(1001);
         if (scene.anims.exists(`${h}_idle`)) sp.play(`${h}_idle`);
         out.push(sp);
-        HERO_LINES(h).forEach((l, k) => out.push(snap(addText(scene, x, 146 + k * 10, l, { color: C.dim }).setOrigin(0.5).setDepth(1001))));
-        if (save().hero === h) out.push(snap(addText(scene, x, 170, t('common.selected'), { color: C.gold }).setOrigin(0.5).setDepth(1001)));
+        heroLines(h).forEach((l, k) => out.push(snap(addText(scene, x, lines + k * 10, l, { color: C.dim }).setOrigin(0.5).setDepth(1001))));
+        if (choice.get() === h) out.push(snap(addText(scene, x, selected, t('common.selected'), { color: C.gold }).setOrigin(0.5).setDepth(1001)));
       });
       return out;
     },

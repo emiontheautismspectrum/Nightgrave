@@ -17,8 +17,12 @@ The title lives in ONE constant (`TITLE` in `src/config.ts`); it must be trivial
   - Wisp (ember spirit): full ring, radius 22; dash 100 px; ability EMBER TRAIL: the dash leaves a 0.8 s burning line
     that destroys parryable, non-armored projectiles (max 5 per dash; never the pieces of a split orb the pulse just burst), each 10 x the current multiplier (x2 under
     Double Score); no multiplier step, no reset-timer refresh, not a parry.
+  - DARK until the release (`FEATURES.newHeroes`, stage H3; numbers, rules, parity and limits in docs/FEATURES.md): the MAGE (ring 20,
+    dash = a 60 px BLINK every 2.2 s, a successful pulse leaves a WARD that takes one parryable shot within 2 s) and the MONK (the PALM:
+    a cone of 90 degrees, radius 42, a slow recovery, no ability). A build knows a hero only through `heroIds(features)` /
+    `isHeroId(v, features)` / `heroDef(id, features)`, never through `HERO_IDS`. Preview: `?flags=newHeroes&hero=mage|monk`.
   - Frozen by the balance pass (`npx vite-node tools/bot/balance.ts 50`): on Hard the median survival and median score
-    of the two heroes are within +-12%. A test-only `classic` hero (full circle 22, dash 80, no ability) keeps the old
+    of the two heroes (with `NG_FLAGS=newHeroes` of all four) are within +-12%; a hero is judged on 2000 seeds (docs/FEATURES.md). A test-only `classic` hero (full circle 22, dash 80, no ability) keeps the old
     rules for the old golden numbers.
   - FACING (0.10.0, the author's rule: ONLY where the hero goes): `aimX/aimY` in the sim. For every input source
     (cursor, keys, gamepad, stick) the aim becomes this tick's movement intent direction (moveIntent ix, iy) when the
@@ -35,11 +39,11 @@ The title lives in ONE constant (`TITLE` in `src/config.ts`); it must be trivial
     Hero code never consumes the PRNG (tests: the PRNG state is unchanged by parries, guard, dashes and trail kills;
     a standing hero gets the identical spawn schedule with either hero; spawns depend on the hero's POSITION, so
     different movement legitimately changes them). One shared daily board.
-  - Adding a hero: append its id to `HERO_IDS` (append only: the index is the replay byte), add a HeroDef in `HEROES`
-    (two stat lines <= 19 chars), sprites (`<id>_idle`, `_run`, `_dash`, ... in tools/ and the atlas), a new
+  - Adding a hero: append its id to `HERO_IDS` (append only: the index is the replay byte), add a HeroDef in `HEROES`, or in a
+    feature block while it ships dark, like `newHeroes` (two stat lines <= 19 chars), sprites (`<id>_idle`, `_run`, `_dash`, ... in tools/ and the atlas), a new
     `ability` kind + its sim branch only for a new mechanic, a balance run, then bump CLIENT_VERSION (the fingerprint
     covers the hero table) and follow docs/DEPLOY.md "Upgrading the game".
-  - Later: Mage, mythical beast.
+  - Later: mythical beast.
 - ONE HIT = death. Restart in under 1 second by click/Space, with a mini score panel.
 - Mood: meditative flow with a competitive score chase.
 
@@ -93,7 +97,7 @@ The title lives in ONE constant (`TITLE` in `src/config.ts`); it must be trivial
   layout into one canvas texture (`src/render/shellView.ts`; rebuilt on resize / rotation / Left-handed / stick-drag /
   hero / WebGL restore, the old texture destroyed). Lamps (steady, never blinking): DASH ready (amber), GUARD x3 for
   the Knight / the burning TRAIL for the Wisp (amber), SLOW (teal), DOUBLE (gold); each lamp has its own place and
-  glyph, on = filled lens, off = outlined. Caps: up / pressed (flat, 1 px down), cooldown = a dark shade draining from
+  glyph, on = filled lens, off = outlined. (Dark: the Mage has a WARD lamp, the Monk none.) Caps: up / pressed (flat, 1 px down), cooldown = a dark shade draining from
   the bottom up with a thin amber edge. Drag mode: the well is drawn empty and dimmed. Decoration (screws, grille, rune)
   only where free; dropped first: rune, grille, screws (lamps last); controls never shrink. Colour rule: NO red / blood
   and NO violet in the shell (they mean unparryable / parryable); the page under the notch / home indicator takes the
@@ -111,7 +115,7 @@ The title lives in ONE constant (`TITLE` in `src/config.ts`); it must be trivial
 - Hints (render-only, never in the sim or the replay): one controls line under PLAY for the active device; on the first
   run per device a card with the controls and "Violet: parry it. Red: dodge or dash." (any input after 250 ms closes it,
   without acting); two one-time contextual hints ("Parry!", "Can't parry - dash!") away from the hero; "Show tips again"
-  in Settings. A small amber chevron next to the hero shows where a dash would go (not for the Knight: its arc does).
+  in Settings. A small amber chevron next to the hero shows where a dash would go (not for an arc hero: the ends of the zone do).
 - Hero poses are picked per SIM tick, never per render frame (`src/render/heroPose.ts`): the same at every refresh rate; a
   parry pose shows all its frames, only a dash or a death cuts it.
 - Hero visuals (render-only, `src/render/heroView.ts`, `src/render/knightArc.ts`): Knight = a thin always-visible
@@ -122,7 +126,9 @@ The title lives in ONE constant (`TITLE` in `src/config.ts`); it must be trivial
   `window.__nightgrave.arc`. Guard pips above the Knight (a slow pulse when
   full, steady with reduced flashes); guard i-frames blink the hero (steady and dimmed with reduced flashes). Wisp
   ember-trail particles. Sounds `guard_gain`, `guard_ready`, `guard_break`, `trail` (synthesized until files exist).
-  Hero select: two stat lines per hero from HeroDef. Dev only: `?hero=knight|wisp` (import.meta.env.DEV).
+  Hero select: two stat lines per hero from HeroDef; two heroes side by side, more in a grid (`cols` / `box` of a menu page, src/render/ui.ts:
+  the four arrows move between neighbours, a whole cell takes the mouse), phones one row each. Dev only: `?hero=knight|wisp`, with
+  `?flags=newHeroes` also `mage|monk` (import.meta.env.DEV); a preview's hero, picked on the page or in the URL, is never saved.
   The real hit zone is a little more forgiving than the drawn arc (+ projectile radius and the asin(r/d) edge).
 
 ## Core mechanics (all values live in `src/data/tuning.ts`, tunable)

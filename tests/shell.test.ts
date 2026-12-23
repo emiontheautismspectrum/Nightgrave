@@ -7,8 +7,9 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import manifest from '../assets/atlas/manifest.json';
 import { TITLE } from '../src/config';
+import { withFeatures } from '../src/data/features';
 import { heroDef } from '../src/data/heroes';
-import { SHELL, SHELL_PALETTE } from '../src/data/shell';
+import { LAMP_FRAMES, SHELL, SHELL_PALETTE } from '../src/data/shell';
 import { STICK } from '../src/data/input';
 import { HUD_BOTTOM, HUD_RIGHT, portraitLayout, rectHitsCircle, rectsOverlap, type Btn, type PortraitLayout, type Rect } from '../src/render/portraitLayout';
 import { capParts, discRows, heroLamps, shellParts, type Part } from '../src/render/shellParts';
@@ -222,6 +223,14 @@ describe('shell parts', () => {
     expect(heroLamps(heroDef('knight').ability)).toEqual(['dash', 'guard', 'guard', 'guard', 'slow', 'double']);
     expect(heroLamps(heroDef('wisp').ability)).toEqual(['dash', 'trail', 'slow', 'double']);
     expect(heroLamps({ kind: 'none' })).toEqual(['dash', 'slow', 'double']);
+  });
+
+  it('the new heroes (dark): the Mage has a lamp for her ward, the Monk none of his own; the frames of the others stay where they were', () => {
+    const f = withFeatures('newHeroes');
+    expect(heroLamps(heroDef('mage', f).ability)).toEqual(['dash', 'ward', 'slow', 'double']);
+    expect(heroLamps(heroDef('monk', f).ability)).toEqual(['dash', 'slow', 'double']);
+    expect(LAMP_FRAMES).toEqual(['dash', 'guard', 'trail', 'slow', 'double', 'ward']);
+    expect(manifest.sprites.shell_lamp).toMatchObject({ w: 11, h: 11, frames: 2 * LAMP_FRAMES.length });
   });
 
   it('9-slice caps: corners 1:1, one middle row / column repeated, exact size', () => {

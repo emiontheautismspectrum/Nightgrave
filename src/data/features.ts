@@ -11,6 +11,8 @@
  *   and the cut-over of docs/DEPLOY.md.
  */
 
+import type { HeroDef } from './heroes'; // a type only: heroes.ts reads this file, never the other way round
+
 /** The set pieces of the pattern pack, in pool order (they come AFTER the existing patterns of TUNING.patterns). */
 export const PACK_KEYS = ['spiral', 'gapRing', 'pincer', 'curtain', 'echoFan', 'crossfire', 'pulseRings', 'heavyLine', 'slowThenFast', 'stalkerPair'] as const;
 export type PackKey = (typeof PACK_KEYS)[number];
@@ -343,6 +345,27 @@ export interface LichMoves {
   readonly grasp: AttackRow & { readonly count: number; readonly maxCount: number; readonly telegraphSeconds: number; readonly staggerSeconds: number; readonly minHeroDist: number; readonly spacingPx: number; readonly edgeInset: number; readonly blades: number; readonly gapRad: number; readonly gapAimRad: number; readonly speedFactor: number };
 }
 
+/**
+ * NEW HEROES (stage H3): the Mage and the Monk. Their HeroDefs live here while they are dark: with the flag off the hero
+ * lookups of src/data/heroes.ts do not know them (menus, saves, board, Worker, replay codec, score bound), and the hashed
+ * hero table stays the one of the two shipped heroes. Their place in the replay byte order is reserved in HERO_IDS.
+ *
+ * FROZEN after the balance pass (Hard; NG_FLAGS=newHeroes npx vite-node tools/bot/balance.ts 50 | 150 | 2000 hard;
+ * tests/new_heroes_balance): the weakest of the four is 9.6% below the strongest in median survival and 11.9% / 11.0% in
+ * median score on seeds 1-50 / 1-150, and on seeds 1-2000 11.4% / 11.9% in the medians and 10.1% / 11.6% in the means. The
+ * start values were far off: Mage (recovery 0.9 / 1.4 s, ward radius 12) survival x1.5, because the ward covers exactly the
+ * gap in which the others die; Monk (reach 30, 0.9 / 1.4 s) x0.6. Hence her slow recovery, and his long reach with a slow
+ * palm. His PERFECT has a distance of its own (14 px) as a brake on his score: with the common share of the reach (31.5 px)
+ * the Knight's median score is 23% below his. The price: he gets PERFECT on 21% of his pulses, the others on 83-89%.
+ */
+export interface NewHeroes {
+  readonly enabled: boolean;
+  /** The MAGE: a small full ring; her dash is a BLINK (an instant, shorter jump that is back sooner); WARD. */
+  readonly mage: HeroDef;
+  /** The MONK: the PALM, a narrow cone that reaches farther than the Knight's shield and takes everything in it. */
+  readonly monk: HeroDef;
+}
+
 export interface Features {
   readonly patternPack: PatternPack;
   readonly knot: HexKnot;
@@ -352,11 +375,12 @@ export interface Features {
   readonly bossOrder: BossOrder;
   readonly bossMotion: BossMotion;
   readonly bossMoves: BossMoves;
+  readonly newHeroes: NewHeroes;
 }
 export type FeatureKey = keyof Features;
 /** Every switch: the plain blocks and the rows of the `bosses` group. */
 export type FeatureFlag = Exclude<FeatureKey, 'bosses'> | NewBossKind;
-export const FEATURE_FLAGS: readonly FeatureFlag[] = ['patternPack', 'knot', 'briar', ...NEW_BOSS_KINDS, 'bossOrder', 'bossMotion', 'bossMoves'];
+export const FEATURE_FLAGS: readonly FeatureFlag[] = ['patternPack', 'knot', 'briar', ...NEW_BOSS_KINDS, 'bossOrder', 'bossMotion', 'bossMoves', 'newHeroes'];
 /** Is this switch on (exactly true)? */
 export function flagOn(features: Features, flag: FeatureFlag): boolean {
   return flag === 'thorn' || flag === 'toller' ? features.bosses[flag].enabled === true : features[flag].enabled === true;
@@ -438,6 +462,27 @@ export const FEATURES: Features = deepFreeze({
     lich: {
       soulfire: { weight: 3.2, count: 10, maxCount: 12, durationSeconds: 1.0, turns: 1, gapRad: 0.5, speedFactor: 0.95 },
       grasp: { weight: 3.8, count: 3, maxCount: 3, telegraphSeconds: 0.75, staggerSeconds: 0.3, minHeroDist: 90, spacingPx: 60, edgeInset: 30, blades: 6, gapRad: 0.5, gapAimRad: 1.0, speedFactor: 1.2 },
+    },
+  },
+  newHeroes: {
+    enabled: false,
+    mage: {
+      id: 'mage',
+      name: 'MAGE',
+      lines: ['PARRY LEAVES A WARD', 'DASH = SHORT BLINK'],
+      parry: { radius: 20, arcDegrees: 360, maxKillsPerPulse: 3, cooldownSeconds: 1.3, whiffCooldownSeconds: 2.2 },
+      dashDistance: 60,
+      blink: true,
+      dashCooldownSeconds: 2.2,
+      ability: { kind: 'ward', seconds: 2, radius: 9, killPoints: 10 },
+    },
+    monk: {
+      id: 'monk',
+      name: 'MONK',
+      lines: ['LONG NARROW PALM', 'SWATS ALL IN FRONT'],
+      parry: { radius: 42, arcDegrees: 90, maxKillsPerPulse: 8, cooldownSeconds: 1.85, whiffCooldownSeconds: 2, perfectRadius: 14 },
+      dashDistance: 80,
+      ability: { kind: 'none' },
     },
   },
 });

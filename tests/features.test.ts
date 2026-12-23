@@ -59,7 +59,7 @@ export function guarded(features: Features): Features {
 describe('feature flags: the production build is dark', () => {
   it('every block is disabled and the table is frozen', () => {
     expect(KEYS.length).toBeGreaterThan(0);
-    expect(FLAGS).toEqual(['patternPack', 'knot', 'briar', 'thorn', 'toller', 'bossOrder', 'bossMotion', 'bossMoves']);
+    expect(FLAGS).toEqual(['patternPack', 'knot', 'briar', 'thorn', 'toller', 'bossOrder', 'bossMotion', 'bossMoves', 'newHeroes']);
     for (const k of FLAGS) expect(flagOn(FEATURES, k), k).toBe(false);
     expect(Object.isFrozen(FEATURES)).toBe(true);
     for (const k of KEYS) expect(Object.isFrozen(FEATURES[k])).toBe(true);
@@ -229,7 +229,7 @@ describe('feature flags: an enabled variant', () => {
         expect(() => decodeReplay(r, withFeatures(...other)), `${combo.join('+')} vs ${other.join('+')}`).toThrow(/different tuning/);
       }
     }
-  });
+  }, 30_000); // every block doubles the number of combinations
 
   it('a replay is never re-simulated under flags other than the ones its fingerprint names', () => {
     const prod = encodeReplay(77, 'hard', 'wisp', mulberryInputs(5, 600));

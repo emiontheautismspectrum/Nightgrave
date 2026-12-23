@@ -103,7 +103,7 @@ SHELL = {
     "shell_fill": (8, 8, 1), "shell_bezel_h": (8, 5, 2), "shell_bezel_v": (5, 8, 2), "shell_bezel_corner": (5, 5, 4),
     "shell_rivet": (3, 3, 1), "shell_screw": (5, 5, 1), "shell_rune": (10, 10, 1), "shell_grille": (4, 4, 1),
     "shell_pause": (19, 11, 1), "shell_plate_end": (4, 9, 2), "shell_plate_mid": (1, 9, 1),
-    "shell_cap_l": (11, 12, 2), "shell_cap_s": (9, 10, 2), "shell_lamp": (11, 11, 10), "shell_glyph": (3, 5, 37),
+    "shell_cap_l": (11, 12, 2), "shell_cap_s": (9, 10, 2), "shell_lamp": (11, 11, 12), "shell_glyph": (3, 5, 37),
 }
 
 # Boss families (stage ART-B). `validate_palette.py` checks their colour language per row: a boss BODY never uses
