@@ -7,6 +7,15 @@ import { parseDevPreview } from '../src/web/devPreview';
 
 const parse = (query: string) => parseDevPreview(new URLSearchParams(query));
 
+describe('?relief=1', () => {
+  it('is read with any value of the others, and only as 1', () => {
+    expect(parse('fx=2&relief=1')).toMatchObject({ fx: true, relief: true });
+    expect(parse('flags=bosses&boss=toller&fx=2&relief=1')).toMatchObject({ firstBoss: 'toller', relief: true });
+    for (const q of ['relief=', 'relief=0', 'relief=2']) expect(parse(q)).toBeNull();
+    expect(parse('fx=2')).not.toHaveProperty('relief');
+  });
+});
+
 describe('FX_V2 switch', () => {
   it('is off in production', () => {
     expect(FX_V2).toBe(false);

@@ -421,6 +421,10 @@ production build the code is dead (`tests/prodbundle.test.ts`).
 - with `?wave=3` the first boss comes at once, `&play=1` skips the title;
 - `?fx=2`: the dark effects FX_V2 (render-only: `src/render/fxV2.ts`, docs/ASSETS_SPEC.md "Effects v2"); works alone or
   with the others and changes nothing in the Sim. Cut-over = `FX_V2 = true` in that file.
+- `?relief=1`: every boss of the run comes with two attacks left, so the end of the boss scene (docs/ASSETS_SPEC.md "Effects
+  v2") is seconds away. It changes the state of the run, so such a run is a preview run like every other here: not
+  recorded, no best score, never sent. `http://localhost:5173/?fx=2&relief=1&flags=bosses,bossOrder,bossMotion,bossMoves&play=1&wave=3&boss=toller`
+  (or `boss=lich`, `thorn`, `eye`);
 - `?skin=knight|wisp|mage|monk`: the look of that skin (docs/HERO_ART_SPEC.md) over the hero of the run (`?hero=`, else the
   saved one): the rules, the hurtbox and the replay hero stay his. A skin whose idle frame is not in the atlas yet is
   ignored with a console warning;

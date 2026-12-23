@@ -3,6 +3,7 @@ import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { FEATURES, withFeatures } from '../src/data/features';
 import type { BossKind } from '../src/sim/state';
 import { dailySeed } from '../src/daily';
+import { SCENE } from '../src/render/bossScene';
 import { FX, FX_COL, FX_DEPTH } from '../src/render/fxV2';
 import { fakeBrowser, type FakeObject } from './fake_phaser';
 import { describeObject, startScene, type LookRun, type Scene } from './look_tools';
@@ -191,6 +192,7 @@ describe('cues of the new boss moves (flagged runs)', () => {
   });
 });
 
+const SCENE_SPRITE = /^fx_(mist|vine|eyes|wisp|ripple|bird|lamp)/;
 describe('guarantees of the layer', () => {
   it('the automatic drop to low effects still triggers on slow frames, and quiets the layer', async () => {
     const run = await startScene(day('2026-11-02'));
@@ -207,9 +209,11 @@ describe('guarantees of the layer', () => {
       await play(r, 900, (s) => {
         for (const o of s.drawList()) {
           const fx = o.frame.startsWith('fx_');
+          if (SCENE_SPRITE.test(o.frame)) continue; // the boss scene fades (its own rules: tests/boss_scene_view.test.ts)
           if (fx && !/^fx_glow_(teal|gold)/.test(o.frame)) expect(isFx(o), o.frame).toBe(true);
           // alpha: fog and the vignette pulse; sprites and particles are opaque pixels
-          if (fx && o.frame.startsWith('fx_fog')) expect(o.alpha).toBeLessThanOrEqual(FX.fog.alpha);
+          if (fx && o.frame.startsWith('fx_fog')) expect(o.alpha).toBeLessThanOrEqual(FX.fog.alpha * SCENE.fogLift);
+          else if (o.frame.startsWith('fx_light')) expect(o.alpha).toBeGreaterThanOrEqual(SCENE.lampLow - 1e-6); // (a boss dims the lamps)
           else if (fx) expect(o.alpha, o.frame).toBe(1);
           if (!isFx(o) || o.type !== 'Graphics') continue;
           expect(o.alpha).toBe(1);

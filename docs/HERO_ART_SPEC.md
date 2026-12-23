@@ -103,7 +103,7 @@ contrast of at least 4.0 against the floor everywhere in the arena, also over hi
 
 `assets/atlas/nightgrave.png` is 512 x 2048 since stage H0 (it was 512 x 1024). Three sets of 71 frames (Knight 24x24, Mage
 16x24, Monk 20x20) are 96,560 px, 105,861 with the 1 px gaps; at 1024 only 68,324 px were unused, 38,192 with the gaps. With
-all three added the packer uses 1211 rows of the 2048 (1008 with stage H0, 1073 with the Mage, 1136 with the Monk). The build stops
+all three added the packer uses 1225 rows of the 2048 (1008 with stage H0, 1073 with the Mage, 1136 with the Monk; the boss scene took the rest). The build stops
 if the atlas would grow again: more texture memory is a decision, not an accident.
 
 ## In the hero menu

@@ -103,7 +103,7 @@ export interface RunConfig {
    * no replay, is never saved, never submitted, never a best, and shows a PREVIEW tag. `skin`: the look of another
    * skin over the same sim hero; `hitbox`: the true hurtbox is drawn (both render-only).
    */
-  preview?: { features: Features; firstBoss?: BossKind; forceAttack?: ForceAttack; fx?: boolean; light?: boolean; skin?: SkinId; hitbox?: boolean };
+  preview?: { features: Features; firstBoss?: BossKind; forceAttack?: ForceAttack; fx?: boolean; light?: boolean; relief?: boolean; skin?: SkinId; hitbox?: boolean };
   isTouch: () => boolean;
   /** Quit to the title screen. */
   quit: (scene: Phaser.Scene) => void;
@@ -158,6 +158,7 @@ export class GameScene extends Phaser.Scene {
   private runes: Phaser.GameObjects.Sprite[] = [];
   private runeOverlay: Phaser.GameObjects.Sprite[] = [];
   private overhang!: Phaser.GameObjects.Image;
+  private ground!: Phaser.GameObjects.Image;
   private parallax: { sprite: Phaser.GameObjects.TileSprite; k: number }[] = [];
   /** Placed props, y-sorted with the actors; `alpha` eases toward 1 or the translucency target. */
   private props: { s: Phaser.GameObjects.Sprite; x0: number; y0: number; x1: number; y1: number; base: number; fade: number }[] = [];
@@ -347,6 +348,9 @@ export class GameScene extends Phaser.Scene {
         heroParts: [this.hero, this.pulse, this.heroFx, this.chevron],
         score: this.hudScore,
         hero: () => this.view,
+        forest: this.parallax,
+        floor: [this.ground, ...(this.mist ? [this.mist] : []), ...this.parallax.map((l) => l.sprite)],
+        props: this.props,
         // the edge of the screen: the arena, cut by the zoomed camera window
         view: () => {
           const [x0, y0, x1, y1] = ARENA_RECT;
@@ -776,7 +780,7 @@ export class GameScene extends Phaser.Scene {
         k: f.parallax,
       }));
     this.mist = this.add.image(0, 0, bgKey('forest_mist')).setOrigin(0).setAlpha(MANIFEST.layout.alphas.forest_mist ?? 1);
-    this.add.image(0, 0, bgKey('arena_ground')).setOrigin(0);
+    this.ground = this.add.image(0, 0, bgKey('arena_ground')).setOrigin(0);
     // Runes rest on frame 0 (dim carved stone); they only glow as a rune-burst telegraph.
     this.runes = RUNES.map((r, g) => this.add.sprite(r.x, r.y, ATLAS, frame(`rune_glow_${g}` as SpriteName)));
     this.runes.forEach((r) => r.setDepth(D_GROUND_TELE));
@@ -1030,6 +1034,9 @@ export class GameScene extends Phaser.Scene {
     const h = this.sim.state.hero;
     this.bossView.onEvent(e, this.sim.state);
     if (FX_BUILD) this.fx2?.onEvent(e, this.sim.state);
+    // ?relief=1 (a preview run only, never recorded or sent): the boss has two attacks left, so its end is soon to be seen
+    // (not FX_BUILD: that is true in production once FX_V2 is)
+    if ((import.meta.env.DEV || import.meta.env.VITE_SMOKE === '1') && this.cfg.preview?.relief && e.type === 'boss_intro' && this.sim.state.boss) this.sim.state.boss.remaining = 2;
     switch (e.type) {
       case 'parry_start': {
         // Knight: the pulse flash IS the shield arc (drawKnightArc: brighter and thicker while active, centred on the hero,

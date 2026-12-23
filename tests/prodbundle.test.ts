@@ -31,6 +31,13 @@ describe('production bundle', () => {
       // the FX_V2 effects (?fx=2, src/render/fxV2.ts) are dark: neither the parameter nor the layer is in the bundle
       expect(js).not.toMatch(/get\("fx"\)|get\('fx'\)/);
       expect(js).not.toContain('fx_v2_layer');
+      // the boss scene (src/render/bossScene.ts) and its preview parameter ?relief=1 likewise (property names survive)
+      expect(js).not.toMatch(/get\(["'`]relief["'`]\)|\.relief\b/);
+      const bossScene = readFileSync(join(__dirname, '../src/render/bossScene.ts'), 'utf8');
+      for (const name of ['lampLow', 'echoTicks', 'fogLift']) {
+        expect(bossScene).toContain(`${name}:`);
+        expect(js).not.toContain(name);
+      }
       // the LIGHT_V2 layer (?light=1, src/render/lightV2.ts) likewise: its textures' names, its parameter, its debug object
       expect(js).not.toMatch(/get\(["'`]light["'`]\)/);
       expect(js).not.toMatch(/light_v2|__ngLight|swayTicks/);

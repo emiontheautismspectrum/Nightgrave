@@ -71,6 +71,13 @@ export const FX_RULES = {
   motes: { low: 'off', flashes: 'quiet', motion: 'off' },
   /** Pools of light under the lamps. Quiet: steady. */
   light: { low: 'off', flashes: 'quiet', motion: 'quiet' },
+  // the boss scene (src/render/bossScene.ts)
+  /** The lamps die and return, the dusk. Quiet: one slow fade, all lamps together, no flare. */
+  lamps: { low: 'off', flashes: 'quiet', motion: 'quiet' },
+  /** Birds, sway, the mist at the edges, extra motes. Quiet: only fades (the crows, the mist), nothing flies or sways. */
+  clearing: { low: 'off', flashes: 'quiet', motion: 'quiet' },
+  /** What each boss does to the clearing. Quiet: a still picture that fades in and out. */
+  signature: { low: 'off', flashes: 'quiet', motion: 'quiet' },
 } as const satisfies Record<string, { low: FxMode; flashes: FxMode; motion: FxMode }>;
 export type FxEffect = keyof typeof FX_RULES;
 export type FxModes = Readonly<Record<FxEffect, FxMode>>;
@@ -152,6 +159,7 @@ export const P_MOTE = 1; // belongs to the atmosphere's share
 export const P_TOP = 2; // drawn at the pickup's depth (the pickup's cues only)
 export const P_FALL = 4; // dirt: pulled down
 export const P_FADE = 8; // flickers out (skips every other tick) in its last third
+export const P_AIR = 16; // keeps its speed like a mote, outside the atmosphere's share (the boss scene's few extra ones)
 
 /** A fixed pool (typed arrays: no allocation after the start). A full pool drops the new particle. */
 export class Particles {
@@ -201,7 +209,7 @@ export class Particles {
       this.y[i] = this.y[i]! + this.vy[i]!;
       const f = this.flags[i]!;
       if (f & P_FALL) this.vy[i] = this.vy[i]! + 0.06;
-      else if (!(f & P_MOTE)) {
+      else if (!(f & (P_MOTE | P_AIR))) {
         this.vx[i] = this.vx[i]! * 0.94;
         this.vy[i] = this.vy[i]! * 0.94;
       }

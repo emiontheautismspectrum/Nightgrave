@@ -2,7 +2,8 @@
  * Pixel audit of FX_V2: the same run is played twice by the same bot, without and with `?fx=2`, and the two canvases are
  * compared around every threat, telegraph and the hero (their masks come from the atlas frames themselves):
  *  - own pixels: no opaque pixel of a threat, a telegraph or the hero may look different (nothing covers it, nothing
- *    tints it). Next to a pickup the layer lifts threats over props, so there they must only be at least as true;
+ *    tints it). Next to a pickup the layer lifts threats over props, so there they must only be at least as true (the same
+ *    where a crow of the gallows sat over one: the boss scene sends the crows away);
  *  - contrast: body (the pixels of its signal colour) against the 3 px ring round it, the WCAG ratio of
  *    tools/check_readability.py: on >= its threshold
  *    (violet 3.0, red 2.5) or within 5% of the old look at the line; where the old look is already below it (over a prop)
@@ -67,6 +68,7 @@ function look() {
   const labels = s.children.list.filter((q) => q.type === 'BitmapText' && q.visible && q.depth === 1007).map((q) => { const b = q.getBounds(); return [b.x - 1, b.y - 1, b.right + 1, b.bottom + 1]; });
   const st = s.sim.state;
   return { tick: st.tick, alive: st.alive, w: o.width, h: o.height, px: (() => { const d = cx.getImageData(0, 0, o.width, o.height).data; let b = ''; for (let i = 0; i < d.length; i += 0x8000) b += String.fromCharCode(...d.subarray(i, i + 0x8000)); return btoa(b); })(), items, lines, labels, masks: Object.fromEntries(items.map((i) => [i.m, masks[i.m]])),
+    crows: s.children.list.filter((q) => q.frame && /^crow_/.test(q.frame.name)).map((q) => [q.x, q.y]),
     pickup: st.pickup && [st.pickup.x, st.pickup.y], score: st.score };
 }
 
@@ -127,7 +129,9 @@ const HUE = { violet: 0x9b6bff, red: 0xd12b3a };
       sum.pixels += seen;
       sum.kinds.add(it.n.replace(/_\d+$/, ''));
       if (near) sum.near++;
-      if (near ? errOn > errOff * 1.02 + 6 * seen : diff) bad.push(`${at}: ${it.n} at ${it.x},${it.y}: ${diff} of ${seen} own pixels changed`);
+      // the crows of the gallows leave when a boss comes (the boss scene): what they covered may only become truer
+      const crow = off.crows.some(([x, y]) => x < it.x + it.fw && x + 8 > it.x && y < it.y + it.fh && y + 6 > it.y);
+      if (near ? errOn > errOff * 1.02 + 6 * seen : crow ? errOn > errOff : diff) bad.push(`${at}: ${it.n} at ${it.x},${it.y}: ${diff} of ${seen} own pixels changed`);
       if ((it.kind !== 'violet' && it.kind !== 'red') || !body[2]) continue;
       // the ring: 3 px round the silhouette, without other objects and popups
       const ring = new Set();

@@ -6,6 +6,7 @@
  * run's Sim with `withFeatures(...)`, `?boss=thorn|toller|eye|lich` forces the first boss (an unrecorded option, like
  * `?wave=`), and `?attack=<pattern>` (with `&chain=iron|break` for the chains) every attack of that boss. A preview run is never saved, never submitted, never counts as a best and shows a PREVIEW tag.
  * `?fx=2` (alone or with the others) draws the dark effects of src/render/fxV2.ts; it changes nothing in the Sim.
+ * `?relief=1` (with a boss: any of the above) gives every boss two attacks only, so that its end is soon to be seen.
  * `?light=1` (alone or with the others) draws the light layer of src/render/lightV2.ts.
  * `?skin=knight|wisp|mage|monk` draws that skin's sprites (src/render/heroViews.ts) over the sim hero of `?hero=`, and
  * `?hitbox=1` the true hurtbox: both alone or with the others, render-only.
@@ -27,6 +28,8 @@ export interface DevPreview {
   fx?: true;
   /** `?light=1`: the LIGHT_V2 layer is drawn (render-only). */
   light?: true;
+  /** `?relief=1`: a boss has only two attacks (to see how it ends). */
+  relief?: true;
   /** `?skin=`: the look of this skin over the sim hero (render-only). */
   skin?: SkinId;
   /** `?hitbox=1`: the true hurtbox is drawn (render-only). */
@@ -88,8 +91,9 @@ export function parseDevPreview(q: URLSearchParams): DevPreview | null {
   const firstBoss = boss ?? forceAttack?.boss; // `attack` alone picks its boss
   const fx = q.get('fx') === '2';
   const light = q.get('light') === '1';
+  const relief = q.get('relief') === '1';
   const skin = parseSkin(q);
   const hitbox = q.get('hitbox') === '1';
-  if (!flags.length && !firstBoss && !fx && !light && !skin && !hitbox) return null;
-  return { features, flags, ...(firstBoss ? { firstBoss } : {}), ...(forceAttack ? { forceAttack } : {}), ...(fx ? { fx } : {}), ...(light ? { light } : {}), ...(skin ? { skin } : {}), ...(hitbox ? { hitbox } : {}) };
+  if (!flags.length && !firstBoss && !fx && !light && !relief && !skin && !hitbox) return null;
+  return { features, flags, ...(firstBoss ? { firstBoss } : {}), ...(forceAttack ? { forceAttack } : {}), ...(fx ? { fx } : {}), ...(light ? { light } : {}), ...(relief ? { relief } : {}), ...(skin ? { skin } : {}), ...(hitbox ? { hitbox } : {}) };
 }

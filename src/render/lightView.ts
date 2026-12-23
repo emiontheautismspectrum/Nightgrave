@@ -67,7 +67,7 @@ export class LightView {
       const s = m.shafts === 'full' ? sway(i, st.tick) : 0;
       b.setVisible(on('shafts')).setAlpha(LIGHT.beams[i]!.k * dim).setPosition(LIGHT.beams[i]!.x + s * LIGHT_DIR.y, -s * LIGHT_DIR.x);
     });
-    for (const l of this.lamps) l.setVisible(on('lamps')).setAlpha(LIGHT.lamp.k * dim);
+    this.lamps.forEach((l, i) => l.setVisible(on('lamps')).setAlpha(LIGHT.lamp.k * dim * (fx ? fx.lampLevel(i) : 1))); // (the lamps die for a boss)
     // (bracket access: they are private to FxView, which sets them again every frame)
     if (fx && on('lamps')) for (const o of fx['lights']) o.setVisible(false);
     if (fx && on('hero')) fx['heroGlow'].setVisible(false);
