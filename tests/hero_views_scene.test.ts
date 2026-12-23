@@ -153,7 +153,7 @@ it('a preview skin is a dev run: no replay, nothing saved', async () => {
   expect(JSON.stringify((await import('../src/storage')).save())).toBe(before);
 });
 
-it('production: a pose is started when it begins and never again (as many plays as poses)', async () => {
+it('production: a pose is started when it begins and never again (as many plays as poses, plus the turns of a loop)', async () => {
   for (const [hero, poses] of [['knight', 5], ['wisp', 4]] as const) {
     const run = await startScene({ seed: 77, hero });
     const o = (run.scene as unknown as Inner).hero;
@@ -163,11 +163,15 @@ it('production: a pose is started when it begins and never again (as many plays 
     let presses = 0;
     for (let i = 0; i < 1500 && run.scene.sim.state.alive; i++) presses += run.tick().events.filter((e) => e.type === 'parry_start' || e.type === 'dash_start').length;
     expect(plays.length).toBeGreaterThan(presses);
-    expect(new Set(plays).size).toBeLessThanOrEqual(poses);
+    const name = (k: string): string => k.replace(' (turned)', '');
+    const pose = (k: string): string => name(k).replace(/_(dn|up)$/, '');
+    expect(new Set(plays.map(pose)).size).toBeLessThanOrEqual(poses);
     plays.forEach((k, i) => {
-      if (/_(idle|run)$/.test(k)) expect(k, `play ${i}`).not.toBe(plays[i - 1]); // a loop never starts over
-      expect(k).not.toContain('turned');
+      const last = plays[i - 1] ?? '';
+      if (/_(idle|run)$/.test(pose(k))) expect(name(k), `play ${i}`).not.toBe(name(last)); // a loop never starts over
+      // only the Knight has other sides to turn to, and only a loop turns: into another view of the same pose
+      if (k.endsWith('(turned)')) expect([hero, pose(k)], `play ${i}: ${k}`).toEqual(['knight', expect.stringMatching(/_(idle|run)$/)]);
     });
-    expect(plays.filter((k) => /_(parry|pulse|dash)$/.test(k)).length).toBeLessThanOrEqual(presses * 2); // (a dash goes on after a parry in it)
+    expect(plays.filter((k) => /_(parry|pulse|dash)$/.test(pose(k))).length).toBeLessThanOrEqual(presses * 2); // (a dash goes on after a parry in it)
   }
 });

@@ -13,7 +13,7 @@ not easier to hit, so the art must not promise a bigger body than it needs.
 
 | Skin | Frame | Facings | State |
 |---|---|---|---|
-| `knight` | 16x16 today, **24x24** with his new art | side, front, back (front and back not drawn yet) | in the game |
+| `knight` | **24x24** | side, front, back | in the game (`tools/nglib/knight.py`) |
 | `wisp` | **16x18** (was 16x16) | omni (one set) | in the game, with his new art (`tools/nglib/wisp.py`) |
 | `mage` | **16x24** | side, front, back | drawn (`tools/nglib/mage.py`); a look only, dev preview `?skin=mage` |
 | `monk` | **20x20** | side, front, back | drawn (`tools/nglib/monk.py`); a look only, dev preview `?skin=monk` |
@@ -25,11 +25,13 @@ not easier to hit, so the art must not promise a bigger body than it needs.
 | idle (loop) | 6 | side, front, back | `<skin>_idle`, `_idle_dn`, `_idle_up` |
 | run (loop) | 8 | side, front, back | `<skin>_run`, `_run_dn`, `_run_up` |
 | parry (once) | 4 | side, front, back | `<skin>_parry`, `_parry_dn`, `_parry_up`; the Mage's is `cast`: `mage_cast`, ... |
-| dash (loop) | 3 | side, front, back | `<skin>_dash`, `_dash_dn`, `_dash_up` (the Monk's plays once, at 15 fps); the Mage's is `blink` (played once, at 15 fps: its 3 frames fill the 0.2 s of a dash): `mage_blink`, ... |
+| dash (loop; the Knight's and the Monk's once, at 15 fps: their 3 frames fill the 0.2 s of a dash) | 3 | side, front, back | `<skin>_dash`, `_dash_dn`, `_dash_up`; the Mage's is `blink` (played once, at 15 fps: its 3 frames fill the 0.2 s of a dash): `mage_blink`, ... |
 | death (once) | 8 | side only | `<skin>_death` |
 
 - One set = 71 frames: side 29 (with the death), front 21, back 21. `_dn` = front (he walks down, towards the player),
   `_up` = back. A front or back animation has exactly as many frames as its side animation: a turn keeps the frame index.
+- The Knight's effects: `knight_cloak_trail` 24x24 3f (his `dashTrail`), `knight_bash` 32x32 4f (unchanged since Polish 1) and
+  `hero_shadow_knight` 18x8 (his `shadow`).
 - The Mage's effects (side only, no pose): `mage_ward` 24x24 4f (loop: the glyph her parry will leave on the ground, not used by
   the game yet) and `mage_blink_flash` 16x16 3f (once: the motes where she vanished, her `dashTrail`).
 - The Wisp has a set of his own, one for every direction (omni: a slight 3/4 front): idle 8 (at 8 fps), pulse 4 (his parry),
@@ -77,6 +79,20 @@ silhouette and its size; these rules keep it from coming back, `tests/hero_art_w
   down it lies under his feet (`docs/screenshots/hero_views/skin_wisp_chevron.png`). Known limit: on a 24 px skin that shows the
   chevron (the Mage) no `chevronY` clears both the head and the feet; the vertical radius has to grow with the height.
 
+## Legs in a run
+
+A hero who shows legs must show how they move, at 1x, in every view (`STRIDE`, `_run_leg` in `tools/nglib/knight.py`;
+`tests/hero_art_knight.test.ts` holds the Knight to it; the Monk's robe hides his on purpose):
+
+- **Both legs, always.** Cloak, tabard and shield end at least 2 px above the soles while he runs (the run may have its own shorter
+  cloth), and a dark gap divides the feet.
+- **Two values.** One leg is lit (bone), the other one palette step darker (moon). In the side view the near leg is the lit one; from
+  the front and from behind it is the leg that stands on the ground, so the light jumps from foot to foot with every step.
+- **Four beats**: contact, passing, contact on the other leg, passing; the body is 1 px higher in the passing frames. Side: at least
+  3 px between the feet at the contact; a foot on the ground only goes back, 1 to 4 px a frame, a foot in the air only comes forward,
+  at most 8 px a frame. Front and back: the passing foot is 2 px off the ground.
+- **A light boot**: a light rim, a shaded toe. The feet stand on the black contact shadow, where an all dark sole disappears.
+
 ## Facing and light
 
 - The side view faces RIGHT; the game mirrors it when the hero goes left. Front and back are never mirrored.
@@ -98,18 +114,18 @@ opaque pixels:
 - `amber` + `ember` + `gold` up to the cap of the skin (`HERO_WARM_MAX`), on the living rows. The death and the effect
   sprites (`knight_bash`, `knight_cloak_trail`) have no cap.
 
-| Skin | Warm cap now | With the new art |
+| Skin | Warm cap | Measured |
 |---|---|---|
-| knight | 0.049 (measured 0.039) | 0.22 |
-| wisp | 0.68 (measured 0.670 in `wisp_pulse`; 0.737 before his crown) | 0.68 |
-| mage | 0.12 (measured 0.100 in `mage_blink_up`) | 0.12 |
-| monk | 0.06 (measured 0.025 in `monk_idle`, 4 pixels and the glint) | 0.06 |
+| knight | 0.22 | 0.178 in `knight_parry` |
+| wisp | 0.68 (his crown lowered it from 0.737) | 0.670 in `wisp_pulse` |
+| mage | 0.12 | 0.100 in `mage_blink_up` |
+| monk | 0.06 | 0.025 in `monk_idle`, 4 pixels and the glint |
 
 The Monk is ash-gray, and the palette has no neutral gray between `stone` and `bone` (`moon` is blue and an accent): his robe is
 pleated, narrow folds of `bone`, `stone` and a little `moon` (at most 8.0% of a frame) that the eye mixes to gray. Do not paint
 it in plain `stone`: that reads as a navy suit (the rejected first pass). `tests/hero_art_monk.test.ts` compares him with the Mage.
 
-One exception from before the rule: `knight_death` has 8 px of `blood_dark` (`HERO_LEGACY`). The new Knight removes the row.
+No skin has an exception (`HERO_LEGACY` is empty since the 24x24 Knight).
 
 Readability (`tools/check_readability.py`): the body of every `<skin>_idle` (all pixels but the `bg0` outline) must have a
 contrast of at least 4.0 against the floor everywhere in the arena, also over his glow.
@@ -118,8 +134,8 @@ contrast of at least 4.0 against the floor everywhere in the arena, also over hi
 
 `assets/atlas/nightgrave.png` is 512 x 2048 since stage H0 (it was 512 x 1024). Three sets of 71 frames (Knight 24x24, Mage
 16x24, Monk 20x20) are 96,560 px, 105,861 with the 1 px gaps; at 1024 only 68,324 px were unused, 38,192 with the gaps. With
-all three added the packer uses 1218 rows of the 2048 (1008 with stage H0, 1073 with the Mage, 1136 with the Monk, 1140 with the new Wisp; 1147 with the effects of the boss scenes, which came after that count). The build stops if the atlas would grow again: more texture memory is a decision, not
-an accident.
+all three added the packer uses 1225 rows of the 2048 (1008 with stage H0, 1073 with the Mage, 1136 with the Monk; the boss scene took the rest; the new Wisp's crown is counted in `npm run assets`). The build stops
+if the atlas would grow again: more texture memory is a decision, not an accident.
 
 ## In the hero menu
 
@@ -128,7 +144,6 @@ the bottom of the box. Heights on the screen, in game px:
 
 | Skin | Phone row | Desktop page |
 |---|---|---|
-| knight 16x16 (today) | 2x = 32 | 3x = 48 |
 | knight 24x24 | 1x = 24 | 2x = 48 |
 | wisp 16x18 | 1x = 18 | 2x = 36 |
 | mage 16x24 | 1x = 24 | 2x = 48 |
@@ -140,17 +155,17 @@ the bottom of the box. Heights on the screen, in game px:
    `gameplay_sprites()` in `tools/gen_assets.py`.
 2. Register the rows in `tools/nglib/spec.py`:
    `**hero_set("mage", 16, 24, {"idle": 6, "run": 8, "cast": 4, "blink": 3, "death": 8})` (it adds the `_dn` / `_up` rows;
-   `views=("side",)` while only the side is drawn). For the Knight, replace his old rows and set his cap to 0.22.
+   `views=("side",)` while only the side is drawn).
 3. `HERO_VIEWS` in `src/render/heroViews.ts`: `available: true` (`tests/hero_views.test.ts` compares it, the size and the frame
-   counts with the atlas). For the 24x24 Knight also `size: [24, 24]`, `pipsY: -21`, `labelY: -26`, `chevronY: -6`,
-   `menuScale: { row: 1, page: 2 }`.
+   counts with the atlas). A skin whose size is not in its row
+   yet also needs `size`, `pipsY`, `labelY`, `chevronY` ("Placement") and `menuScale` ("In the hero menu").
 4. Frame rates come by rule (`heroRate`): `_dn` / `_up` play at the rate of the side animation. A skin without rows of its own
    in `ANIM` (`src/render/assets.ts`) uses the defaults of `heroViews.ts`; add side rows there only to change the rate.
-5. `npm run assets`, then `npm test`. `tests/fixtures/atlas_frames.json` (every frame of before stage H0) and
-   `tests/fixtures/look_production.json` protect the production look: they change only in the stage that is meant to replace
-   the 16x16 Knight (the new Wisp has replaced his rows). That stage also updates, in `tests/hero_views.test.ts`, "the Knight
-   keeps the numbers the game had before the table" and "with the atlas of today", and the size of `fx_ghost_knight` in `spec.py` (the afterimage of the
-   dark effects is cut from his dash frame).
+5. `npm run assets`, then `npm test`. `tests/fixtures/atlas_frames.json` (every frame of before stage H0,
+   the Knight's since his new art) and
+   `tests/fixtures/look_production.json` protect the production look: they change only in a stage that is meant to replace
+   the art of a hero of the game (`RECORD_LOOK=1`; last: the 24x24 Knight). `fx_ghost_knight`, the afterimage of the dark
+   effects, is cut from the Knight's dash frame and has its size.
 6. Not covered by the table: the chain coils of the dark Toller (`chain_wrap_*`, 16x16, 4 px above the sim position). The Mage
    and the Monk borrow the Knight's afterimage, the Monk also the Knight's gray cloak trail (`knight_cloak_trail`: look at
    `?skin=monk` when it is redrawn), until they get their own.
@@ -181,7 +196,7 @@ A skin becomes a HERO (selectable, with rules) only through CLAUDE.md "Adding a 
 - `anim.gif`: the poses in motion at 4x.
 
 In the game: `npm run dev`, then `http://localhost:5173/?skin=<skin>&hero=knight&hitbox=1&play=1` (docs/FEATURES.md "Dev
-preview"; `docs/screenshots/hero_views/skin_wisp_hitbox.png` shows the Wisp in his own run (`hero=wisp`), with the hurtbox;
-`skin_wisp_poses.png`, `skin_wisp_toller.png` and `skin_wisp_chevron.png` beside it show him in his own runs, `skin_mage_poses.png` and
-`skin_mage_toller.png` the Mage, `skin_monk_*.png` the Monk. Screenshots of the game go there: a `hero_<skin>/` folder
+preview"; `docs/screenshots/hero_views/skin_wisp_hitbox.png` shows the Wisp over the Knight, with the hurtbox;
+`skin_mage_poses.png` and `skin_mage_toller.png` beside it show the Mage, `skin_monk_*.png` the Monk, `skin_knight_*.png` the
+Knight. Screenshots of the game go there: a `hero_<skin>/` folder
 holds generated files only, `check_repro.py` refuses any other).

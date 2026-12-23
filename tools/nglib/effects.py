@@ -86,24 +86,6 @@ def knight_bash():
     return frames
 
 
-def knight_cloak_trail():
-    """Knight dash: dark cloak streaks with one bone glint (the Wisp keeps the flame streak, dash_trail)."""
-    frames = []
-    rows = [(5, "stone_dark"), (7, "fog"), (9, "stone_dark"), (11, "fog")]
-    for i, keep in enumerate((1.0, 0.5, 0.25)):
-        a = C.new(16, 16)
-        for k, (y, col) in enumerate(rows):
-            x0 = (k * 3) % 4 + i * 3
-            for x in range(x0, 15 - (k % 2) * 3):
-                C.put(a, x, y, col)
-        C.put(a, 12 - i * 2, 7, "bone")
-        a = C.outline(a, color="bg0") if i == 0 else a
-        if keep < 1.0:
-            a = C.dither_out(a, keep, ox=i, oy=1)  # oy=1: the streaks sit on odd rows
-        frames.append(a)
-    return frames
-
-
 def dust_puff():
     """Small dust puff on sharp direction changes (render-only), 8x8, 4 frames."""
     frames = []
@@ -250,7 +232,7 @@ def parry_fizzle():
 
 SPRITES = {
     "parry_pulse": parry_pulse, "parry_spark": parry_spark, "dash_trail": dash_trail,
-    "knight_bash": knight_bash, "knight_cloak_trail": knight_cloak_trail, "dust_puff": dust_puff,
+    "knight_bash": knight_bash, "dust_puff": dust_puff,
     "hit_flash": hit_flash, "death_burst": death_burst, "ember_particle": ember_particle,
     "cursor_reticle": cursor_reticle, "icon_parry": icon_parry, "icon_dash": icon_dash,
     "icon_ring": icon_ring, "parry_fizzle": parry_fizzle,
