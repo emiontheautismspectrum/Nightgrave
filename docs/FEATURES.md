@@ -424,6 +424,7 @@ by name; no PRNG.
 | Shots per pulse | 3 | 3 | 3 | 8 |
 | Recovery after a hit / a whiff | 0.9 / 1.4 s | 0.9 / 1.4 s | 1.3 / 2.2 s | 1.85 / 2 s |
 | PERFECT: the edge within | 17.25 px | 16.5 px | 15 px | 14 px |
+| PERFECT: share of the pulses (Hard, reference bot) | 89% | 87% | 83% | 21% |
 | Dash | 80 px in 0.2 s | 100 px in 0.2 s | BLINK: 60 px at once | 80 px in 0.2 s |
 | Dash cooldown | 3 s | 3 s | 2.2 s | 3 s |
 | Ability | guard | ember trail | WARD: 2 s, radius 9, 10 points | none |
@@ -439,6 +440,8 @@ by name; no PRNG.
   refresh of the reset timer, not a parry; a splitting orb goes whole. Red threats pass. Its time is real ticks (Slow Time does not
   stretch it). `SimState.ward` exists only for a hero with the ability.
 - **Palm**: no rule of its own. A cone of 90 degrees through the ONE zone function (`src/sim/parryZone.ts`), long, and slow to come back.
+  His PERFECT is about four times rarer than anyone's: 14 px instead of the common 0.75 x radius (31.5 px). It is a brake on his score:
+  with the common rule his median on seeds 1-2000 is 3201, and the Knight's 23% below it.
 - Optional HeroDef fields, for any hero: `blink`, `dashCooldownSeconds`, `parry.cooldownSeconds`, `parry.whiffCooldownSeconds`,
   `parry.perfectRadius`. Without them a hero has the common numbers of TUNING.
 - `maxPossibleScore(ticks, features)` takes the heroes of the build: the shortest parry recovery, the most kills per pulse and the best

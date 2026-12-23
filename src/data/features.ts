@@ -355,7 +355,8 @@ export interface LichMoves {
  * median score on seeds 1-50 / 1-150, and on seeds 1-2000 11.4% / 11.9% in the medians and 10.1% / 11.6% in the means. The
  * start values were far off: Mage (recovery 0.9 / 1.4 s, ward radius 12) survival x1.5, because the ward covers exactly the
  * gap in which the others die; Monk (reach 30, 0.9 / 1.4 s) x0.6. Hence her slow recovery, and his long reach with a slow
- * palm. His PERFECT has a distance of its own (14 px), or nearly every palm at that reach would be one.
+ * palm. His PERFECT has a distance of its own (14 px) as a brake on his score: with the common share of the reach (31.5 px)
+ * the Knight's median score is 23% below his. The price: he gets PERFECT on 21% of his pulses, the others on 83-89%.
  */
 export interface NewHeroes {
   readonly enabled: boolean;
