@@ -25,7 +25,7 @@ const projectile = (st: SimState, o: Partial<Projectile>): Projectile => ({
   expires: -1, fadeEnd: -1, boss: 0, armor: 0, crackedBy: -1, safeUntil: -1, ...o,
 });
 // (two things are no effects and stay under every control: the Knight's magic shield, which is his parry zone, tests/knight_shield.test.ts,
-// and the dark rim under every threat, tests/threat_rim.test.ts)
+// and the small glow under every threat, tests/threat_rim.test.ts)
 const layer = (s: Scene): FakeObject[] => s.drawList().filter((o) => (o.depth >= 2 && o.depth < 3 && o.depth !== FX_DEPTH.shield && o.depth !== FX_DEPTH.rim) || Math.abs(o.depth - 996.9) < 1e-3);
 const cmds = (s: Scene): readonly (readonly unknown[])[] => layer(s).filter((o) => o.type === 'Graphics').flatMap((o) => o.cmds as unknown[][]);
 const rects = (s: Scene): number => cmds(s).filter((c) => c[0] === 'fillRect').length;

@@ -7,7 +7,7 @@ import { dailySeed } from '../src/daily';
 import { productionWith } from '../src/data/features';
 import { FX_DEPTH } from '../src/render/fxV2';
 import { spriteHalf } from '../src/render/keepOut';
-import { bandRects, discRects, RIM, threatRims } from '../src/render/threatRim';
+import { bandRects, discRects, RIM, RimCover, threatRims } from '../src/render/threatRim';
 import { Sim } from '../src/sim/sim';
 import type { Projectile, Wall } from '../src/sim/state';
 import { fakeBrowser, type FakeObject } from './fake_phaser';
@@ -134,6 +134,42 @@ describe('where it lies', () => {
   });
 });
 
+/** What is drawn of the rims: every rectangle of the cover, each pixel with its strength and colour. */
+function covered(sim: Sim, cover: RimCover): { rects: [number, number, number, number][]; at: Map<string, [number, number]> } {
+  const rects: [number, number, number, number][] = [];
+  const at = new Map<string, [number, number]>();
+  threatRims(sim.state, sim.params, cover.add);
+  cover.drain((x, y, w, h, k, col) => {
+    rects.push([x, y, w, h]);
+    for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) at.set(`${i},${j}`, [k, col]);
+  });
+  return { rects, at };
+}
+
+describe('where two overlap', () => {
+  it('every pixel is shaded once: never stronger than under one threat alone, red before violet', () => {
+    const sim = empty();
+    const cover = new RimCover();
+    // two blades and an orb in one knot, and a wraith half faded away over the orb
+    sim.state.projectiles.push(
+      shot({ kind: 'blade', parryable: false, x: 200, y: 100 }), shot({ id: 2, kind: 'blade', parryable: false, x: 206, y: 100 }),
+      shot({ id: 3, x: 213, y: 103 }), shot({ id: 4, kind: 'wraith', x: 216, y: 106, expires: 90, fadeEnd: 110 }),
+    );
+    const want = pixels(rims(sim).map((q) => q.r));
+    expect(Math.max(...want.values()), 'the threats do overlap').toBeGreaterThan(1);
+    const { rects, at } = covered(sim, cover);
+    expect(Math.max(...pixels(rects).values())).toBe(1);
+    expect(new Set(at.keys())).toEqual(new Set(want.keys()));
+    expect(at.get('203,100'), 'blade over blade').toEqual([1, BLOOD_DARK]);
+    expect(at.get('213,103'), 'blade and orb').toEqual([1, BLOOD_DARK]);
+    expect(at.get('216,104'), 'orb over a fading wraith: the stronger one').toEqual([1, VIOLET_DARK]);
+    expect(at.get('222,106'), 'the wraith alone').toEqual([0.5, VIOLET_DARK]);
+    // nothing of it stays for the next tick
+    sim.state.projectiles = [shot({ x: 300, y: 60 })];
+    expect(new Set(covered(sim, cover).at.keys())).toEqual(new Set(pixels(rims(sim).map((q) => q.r)).keys()));
+  });
+});
+
 describe('when it is there', () => {
   it('comes up with a new projectile and goes with the fade of a wraith, never back and forth', () => {
     const sim = empty();
@@ -173,15 +209,32 @@ describe('in the game', () => {
     let threats = 0;
     for (let i = 0; i < 500 && run.tick().alive; i++) {
       const st = run.scene.sim.state;
-      const want: unknown[][] = [];
-      threatRims(st, run.scene.sim.params, (x, y, w, h, k, col) => want.push([x, y, w, h, col, RIM.alpha * k]));
-      // every rectangle with the fill it is drawn with
-      const got: unknown[][] = [];
+      // every pixel of the rims once, with the strength and colour of the strongest one over it (red before violet)
+      const want = new Map<string, unknown[]>();
+      threatRims(st, run.scene.sim.params, (x, y, w, h, k, col) => {
+        for (let j = y; j < y + h; j++)
+          for (let q = x; q < x + w; q++) {
+            const have = want.get(`${q},${j}`);
+            if (!have || RIM.alpha * k > Number(have[1]) || (RIM.alpha * k === have[1] && col === BLOOD_DARK)) want.set(`${q},${j}`, [col, RIM.alpha * k]);
+          }
+      });
+      const got = new Map<string, unknown[]>();
+      let twice = 0;
       let fill: unknown[] = [];
       for (const c of drawn(run.scene))
         if (c[0] === 'fillStyle') fill = c.slice(1);
-        else if (c[0] === 'fillRect') got.push([...c.slice(1), ...fill]);
-      expect(got, `tick ${st.tick}`).toEqual(want);
+        else if (c[0] === 'fillRect') {
+          const [x, y, w, h] = c.slice(1).map(Number) as [number, number, number, number];
+          for (let j = y; j < y + h; j++)
+            for (let q = x; q < x + w; q++) {
+              if (got.has(`${q},${j}`)) twice++;
+              got.set(`${q},${j}`, fill);
+            }
+        }
+      expect(twice, `tick ${st.tick}`).toBe(0);
+      // (one comparison a tick: thousands of pixels)
+      const flat = (m: Map<string, unknown[]>): string => [...m].map(([q, v]) => `${q} ${v.join(' ')}`).sort().join(';');
+      expect(flat(got) === flat(want), `tick ${st.tick}: the pixels drawn are not those of the rims`).toBe(true);
       threats += st.projectiles.length;
     }
     expect(threats).toBeGreaterThan(500);

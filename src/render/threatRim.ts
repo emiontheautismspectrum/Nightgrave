@@ -1,12 +1,12 @@
 /**
  * The small glow under every threat, the "rim" (pure: no Phaser; part of the effects layer, src/render/fxView.ts): a
  * tight halo on the floor in the dark shade of the threat's own colour (violet_dark: a parry takes it; blood_dark: it does
- * not). The layer and the light brighten the floor here and there; the rim takes most of that back right where it matters:
- * the floor round a threat stays darker than its signal colour. (Never that signal colour itself: a bright halo would eat
- * the contrast.) It lies above everything that shines on the floor and below everything that has to be read, so it changes
- * no pixel of a threat, a telegraph or the hero.
- * It is information, not an effect: no control and no automatic drop takes it away, and it never moves or blinks.
- * The numbers were chosen with tools/check_readability.py (every place of the arena) and tests-e2e/fx_audit.cjs (real runs).
+ * not). Never the signal colour itself: a bright halo would eat the contrast. Both shades are a little lighter than the
+ * darkest floor, so the glow is a look and not a gain: on such floor it costs a threat a little contrast (the worst places
+ * stay above the limits of tools/check_readability.py), on lit floor it gives a little. Where glows overlap each pixel is
+ * shaded once (RimCover): two on top of each other would take the red ones below their limit.
+ * It lies above everything that shines on the floor and below everything that has to be read, so it changes no pixel of a
+ * threat, a telegraph or the hero. No control and no automatic drop takes it away, and it never moves or blinks.
  */
 import type { SimParams } from '../sim/params';
 import type { Projectile, SimState } from '../sim/state';
@@ -60,6 +60,69 @@ function presence(pr: Projectile, tick: number): number {
 
 /** What draws one rectangle of a rim: whole pixels, its strength (0..1) and its colour. */
 export type RimRect = (x: number, y: number, w: number, h: number, k: number, col: number) => void;
+
+/** The pixels the cover holds: the screen and a margin for what is still outside it. */
+const PAD = 32;
+const CW = 480 + 2 * PAD;
+const CH = 270 + 2 * PAD;
+
+/**
+ * The union of the rims of one tick: each pixel once, with the strongest glow over it (the same strength: red before
+ * violet). `add` takes the rectangles of threatRims, `drain` gives them back without overlaps, row by row, and empties
+ * the cover. Everything is made once: no allocation per tick.
+ */
+export class RimCover {
+  private readonly k = new Float64Array(CW * CH);
+  private readonly col = new Int32Array(CW * CH);
+  /** The part of each row that is used, and the used rows. */
+  private readonly from = new Int16Array(CH).fill(CW);
+  private readonly to = new Int16Array(CH);
+  private top = CH;
+  private bottom = 0;
+
+  readonly add: RimRect = (x, y, w, h, k, col) => {
+    const a = Math.max(0, x + PAD);
+    const b = Math.min(CW, x + w + PAD);
+    const c = Math.max(0, y + PAD);
+    const d = Math.min(CH, y + h + PAD);
+    if (a >= b || c >= d) return;
+    this.top = Math.min(this.top, c);
+    this.bottom = Math.max(this.bottom, d);
+    for (let j = c; j < d; j++) {
+      this.from[j] = Math.min(this.from[j]!, a);
+      this.to[j] = Math.max(this.to[j]!, b);
+      for (let q = j * CW + a; q < j * CW + b; q++) {
+        const have = this.k[q]!;
+        if (k > have || (k === have && col === RIM.red)) {
+          this.k[q] = k;
+          this.col[q] = col;
+        }
+      }
+    }
+  };
+
+  drain(rect: RimRect): void {
+    for (let j = this.top; j < this.bottom; j++) {
+      const row = j * CW;
+      const end = this.to[j]!;
+      for (let i = this.from[j]!; i < end; ) {
+        const k = this.k[row + i]!;
+        const col = this.col[row + i]!;
+        let n = i + 1;
+        while (n < end && this.k[row + n] === k && (k === 0 || this.col[row + n] === col)) n++;
+        if (k > 0) {
+          rect(i - PAD, j - PAD, n - i, 1, k, col);
+          this.k.fill(0, row + i, row + n);
+        }
+        i = n;
+      }
+      this.from[j] = CW;
+      this.to[j] = 0;
+    }
+    this.top = CH;
+    this.bottom = 0;
+  }
+}
 
 /** Every rim of the state as rectangles. */
 export function threatRims(st: SimState, p: SimParams, rect: RimRect): void {

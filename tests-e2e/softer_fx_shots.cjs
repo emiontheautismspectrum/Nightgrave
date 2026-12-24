@@ -15,9 +15,9 @@ const OUT = path.join(L.ROOT, 'docs', 'screenshots', 'softer_fx');
 const SHOTS = [
   // eight violet shots and two blades over the moon pool in the middle
   ['1_threats', { ...L.day('2026-11-04'), query: 'play=1&wave=6' }, 381, [240, 135], 200, 120],
-  ['2_slow_time_lying', L.day('2026-11-04'), 1262, null, 120, 80],
-  ['3_slow_time_appears', L.day('2026-11-04'), 1207, null, 120, 80],
-  ['4_double_score_lying', L.day('2026-11-02'), 1262, null, 120, 80],
+  ['2_slow_time_lying', L.day('2026-11-10'), 1248, null, 120, 80],
+  ['3_slow_time_appears', L.day('2026-11-10'), 1207, null, 120, 80],
+  ['4_double_score_lying', L.day('2026-11-02'), 1248, null, 120, 80],
   // (the bot takes it at tick 1399)
   ['5_double_score_taken', L.day('2026-11-02'), 1406, null, 120, 80],
 ];

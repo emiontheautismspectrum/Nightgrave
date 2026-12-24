@@ -22,7 +22,7 @@ import {
 } from './fxV2';
 import { BossSceneView, type SceneHost } from './bossSceneView';
 import { KnightShieldView } from './knightShieldView';
-import { RIM, threatRims } from './threatRim';
+import { RIM, RimCover, threatRims } from './threatRim';
 import type { ViewRect } from './camera';
 import type { EdgeMarker } from './edgeMarkers';
 import { clusterMarkers, drawMarkers, MARKER_RULES, MarkerMemory, type MarkerPen } from './markerView';
@@ -68,6 +68,7 @@ export class FxView {
   private readonly edge: Phaser.GameObjects.Graphics;
   /** The small glow under every threat (src/render/threatRim.ts): in every mode, it is what keeps them readable. */
   private readonly rim: Phaser.GameObjects.Graphics;
+  private readonly rimCover = new RimCover();
   private readonly pickGlow: Img;
   private readonly glows: Img[] = [];
   private readonly heroGlow: Img;
@@ -609,7 +610,8 @@ export class FxView {
     this.drawGround(st, m);
     this.drawGlows(st, m);
     this.rim.clear();
-    threatRims(st, p, this.rimRect);
+    threatRims(st, p, this.rimCover.add);
+    this.rimCover.drain(this.rimRect); // (every pixel once: overlapping glows never add up)
     this.drawEdge(m);
     this.drawCues(st, m);
     this.drawDash(st, m);

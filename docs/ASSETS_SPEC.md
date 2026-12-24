@@ -383,10 +383,12 @@ atlas so that no older frame moves (`ATLAS_FILL`), at most 6% of 512 x 1024 (the
   in the floor): every projectile, knot, sigil and hedge has a tight halo on the floor, 2 px beyond its sprite, 35% of the dark
   shade of its own colour (`violet_dark`: a parry takes it; `blood_dark`: blades, blood sigils, hedges, anything unparryable), at
   depth 2.65: over every glow and light on the floor, under every prop, telegraph and threat, so it changes no pixel of what has
-  to be read. Never the signal colour: a bright halo eats the contrast (a red one fails `tools/check_readability.py`). The layer
-  and the light lift the floor here and there; this takes most of that back where the contrast of a threat is decided, with little
-  to spare for red (2.51, the limit is 2.5). It fades in with the sprite (7 ticks), goes with a fading wraith, is a band while a
-  sigil only warns and a disc once it can kill. It is information and no effect: no setting and no automatic drop takes it away.
+  to be read. Never the signal colour: a bright halo eats the contrast (a red one fails `tools/check_readability.py`). It is a
+  look, not a gain in contrast: both shades are a little lighter than the darkest floor, so on the worst places a threat has a
+  little less contrast with it than without any (red: 2.51, the limit is 2.5). The dark rim of 0.11.0 made up what the light
+  lifts; without it `tests-e2e/fx_audit.cjs` finds spots in real runs that lose more than that audit allows. Where glows overlap
+  each pixel is shaded once (`RimCover`), so two never add up. It fades in with the sprite (7 ticks), goes with a fading wraith,
+  is a band while a sigil only warns and a disc once it can kill. No setting and no automatic drop takes it away.
   `tests/threat_rim.test.ts`.
 - Order: everything lies below the ground telegraphs (depth < 3). Only the pickup, its cues, the peal frame and the cut
   posts lie higher (997); a threat or the hero near a raised pickup is raised above it. Bright pixels drawn in code skip a

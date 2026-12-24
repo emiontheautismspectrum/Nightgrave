@@ -13,7 +13,7 @@
  * The pixels under the Knight's old arc (drawn over everything) are left out: the golden shield took its place.
  * The table at the end has every kind of threat: how many, the worst contrast and how many below the target, off -> on.
  * Run: node tests-e2e/fx_audit.cjs [names]   (starts its own dev server; writes nothing)
- * One layer alone: LOOK=light=0 (the effects), LOOK=fx=0 (the light, docs/LIGHT_V2.md; it has no dark rim of its own under
+ * One layer alone: LOOK=light=0 (the effects), LOOK=fx=0 (the light, docs/LIGHT_V2.md; it has no glow of its own under
  * the threats, so there a few fall short). BELOW=1 names every threat below the target.
  */
 const L = require('./fx_lab.cjs');

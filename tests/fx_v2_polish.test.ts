@@ -102,12 +102,16 @@ function strayRed(o: FakeObject, st: SimState): unknown[] {
     if (c[0] === 'fillStyle') col = Number(c[1]);
     if (c[0] !== 'fillRect' || !reddish(col)) continue;
     const [x, y, w, h] = c.slice(1).map(Number) as [number, number, number, number];
-    // (a hedge: a band across the arena, its posts the widest)
-    const hedge = (st.walls ?? []).some((q) => {
-      const [a, size] = q.axis === 'x' ? [x, w] : [y, h];
-      return a >= Math.round(q.pos) - 6 - RIM.px && a + size <= Math.round(q.pos) + 6 + RIM.px;
-    });
-    if (col !== RIM.red || !(hedge || spots.some(([px, py, r]) => x >= px - r && x + w <= px + r && y >= py - r && y + h <= py + r))) out.push([st.tick, col, x, y, w, h]);
+    // pixel by pixel: overlapping shades are drawn as one, so a rectangle may run over several threats
+    for (let j = y; j < y + h; j++)
+      for (let i = x; i < x + w; i++) {
+        // (a hedge: a band across the arena, its posts the widest)
+        const hedge = (st.walls ?? []).some((q) => {
+          const a = q.axis === 'x' ? i : j;
+          return a >= Math.round(q.pos) - 6 - RIM.px && a < Math.round(q.pos) + 6 + RIM.px;
+        });
+        if (col !== RIM.red || !(hedge || spots.some(([px, py, r]) => i >= px - r && i < px + r && j >= py - r && j < py + r))) out.push([st.tick, col, i, j]);
+      }
   }
   return out;
 }
@@ -146,7 +150,7 @@ describe('1. no red on boss waves', () => {
           }
           if (o.type === 'Graphics' && Math.abs(o.depth - FX_DEPTH.rim) < 1e-9) {
             const stray = strayRed(o, st);
-expect(stray, 'the shade under the threats: red with no unparryable threat there').toEqual([]);
+            expect(stray, 'the shade under the threats: red with no unparryable threat there').toEqual([]);
             continue;
           }
           const used = o.type === 'Graphics' ? o.cmds.filter((c) => c[0] === 'fillStyle' || c[0] === 'lineStyle').map((c) => Number(c[c[0] === 'fillStyle' ? 1 : 2])) : colours(o.frame);
