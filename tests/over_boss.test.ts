@@ -69,16 +69,21 @@ const shot = (kind: ProjectileKind, x: number, y: number, tick: number): Project
 function probe(scene: Scene, x: number, y: number, n: number, look: (s: Scene) => void): void {
   const st = scene.sim.state;
   const draw = (): void => (scene as unknown as { draw(): void }).draw();
-  const keep = { projectiles: st.projectiles, sigils: st.sigils, hero: [st.hero.x, st.hero.y] };
+  const keep = { projectiles: st.projectiles, sigils: st.sigils, casters: st.casters, hero: [st.hero.x, st.hero.y] };
   st.projectiles = [];
   for (let dy = -44; dy <= 48; dy += 12)
     for (let dx = -24; dx <= 24; dx += 12) st.projectiles.push(shot(KINDS[(st.projectiles.length + n) % KINDS.length]!, x + dx, y + dy, st.tick));
   st.sigils = [{ id: id++, x: x + ((n % 5) - 2) * 12, y: y + ((n % 7) - 3) * 14, r: 14, start: st.tick - 60, fill: st.tick - 20, end: st.tick + 20, gone: st.tick + 40 }] as SimState['sigils'];
+  // a caster of the wave before, who still finishes: both kinds, in each of his phases (telegraph, rise, idle, cast, dissolve)
+  const at = [5, 15, 25, 35, 45][n % 5]!;
+  const start = st.tick - at;
+  st.casters = [{ id: id++, kind: n % 2 ? 'shade' : 'stalker', source: -1, x: x + ((n % 3) - 1) * 10, y: y + ((n % 6) - 2) * 10, start,
+    appear0: start + 10, appear: start + 20, castStart: start + 30, fire: start + 40, end: start + 50, attack: 'orbFan' }] as unknown as SimState['casters'];
   // the hero: 12 px under the centre (the report), then all over the body
   [st.hero.x, st.hero.y] = n % 4 === 0 ? [x, y + 12] : [x + ((n % 7) - 3) * 8, y - 40 + ((n * 5) % 12) * 8];
   draw();
   look(scene);
-  Object.assign(st, { projectiles: keep.projectiles, sigils: keep.sigils });
+  Object.assign(st, { projectiles: keep.projectiles, sigils: keep.sigils, casters: keep.casters });
   [st.hero.x, st.hero.y] = keep.hero as [number, number];
   draw();
 }
@@ -126,6 +131,7 @@ describe('a boss body never hides a threat or the hero', () => {
       const seen = new Set<string>();
       const bad = new Map<string, number>();
       const want = rowsOf(FAMILY[kind]);
+      const cast = new Set<string>();
       let probes = 0;
       for (let seed = 1; seed <= 12 && seen.size < want.length; seed++) {
         const { scene, tick } = await startScene({ seed, hero: RUNS[kind], startWave: 3, preview: { features: FEATURES, firstBoss: kind }, ...(kind === 'lich' ? { settings: QUIET } : {}) });
@@ -143,12 +149,14 @@ describe('a boss body never hides a threat or the hero', () => {
             // (the centre of the body: the sim position, and for a figure left behind by a teleport its own)
             probe(scene, o.x, o.y, probes++, (s) => {
               for (const h of hidden(s)) bad.set(h, (bad.get(h) ?? 0) + 1);
+              for (const q of s.drawList()) if (/^(portal_ignite|shade_|stalker_)/.test(q.frame)) cast.add(q.frame.replace(/_\d+$/, ''));
             });
           }
         }
       }
       expect([...seen].sort()).toEqual(want); // every row of the atlas was on the screen
       expect(probes).toBeGreaterThan(200);
+      expect([...cast].sort()).toEqual(['portal_ignite', 'shade_cast', 'shade_dissolve', 'shade_idle', 'shade_rise', 'stalker_cast', 'stalker_emerge', 'stalker_idle', 'stalker_vanish']);
       expect([...bad.keys()].sort().slice(0, 12), `${bad.size} pairs in ${probes} pictures`).toEqual([]);
     });
 });

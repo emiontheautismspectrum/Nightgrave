@@ -14,8 +14,9 @@ export const OVER_BOSS = true;
 
 /**
  * How near a body (px between the two pictures) something is lifted. The bigger reach of what may lie over something else
- * keeps the order: over a lifted sigil or caster (`floor`, up to 32 px wide) the hero is lifted too, and near a lifted hero (at
- * most 28 px) every shot is.
+ * keeps the order where it matters: over a lifted sigil or caster (`floor`, up to 32 px wide) the hero is lifted too, and near a lifted hero (at
+ * most 28 px) every shot is. The one exception errs on the side of the threat: a shot near a body, over a hero who is just too far
+ * from it, is drawn over him also when it is behind him.
  */
 export const REACH = { floor: 1, hero: 34, shot: 64 } as const;
 

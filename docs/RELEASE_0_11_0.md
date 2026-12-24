@@ -198,7 +198,7 @@ database), a player who had picked one gets the Knight, and their local bests go
 ### The old page and a new champion
 
 If a Mage or a Monk leads the board, the page of 0.10.0 shows **the champion's name and message with the score and the hero of the next
-row it knows**, and the rows under it one rank too high. (The Worker sends the champion apart from the rows, and the old page takes the score
+row it knows**, and the rows under it too high by one rank for every row left out. (The Worker sends the champion apart from the rows, and the old page takes the score
 and the hero from the first row that is left.) If it knows no row at all, the name and the message stand there without a score.
 
 - Who sees it: everybody after a rollback; on the day of the release only a tab that was open before the merge, until it is reloaded.
