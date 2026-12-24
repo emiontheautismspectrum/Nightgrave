@@ -27,9 +27,9 @@
 
 7. THE LIVE LOOK (gating): what a player sees, everything at once: scenes of section 5 and the plain floor with a bank of fog,
    the light of section 6 over them at the strength it has beside the effects (LIGHT.withFx) with both pools at their
-   strongest everywhere, the glow of each threat and the dark rim under it (src/render/threatRim.ts). The first number is the
-   lowest without the rim: the floor alone needs none. It is there for what else lies on the floor in a run, which only
-   tests-e2e/fx_audit.cjs sees.
+   strongest everywhere, the glow of each threat and the small glow right round it, the "rim" (src/render/threatRim.ts):
+   violet_dark under what a parry takes, blood_dark under what it does not. The first number is the lowest without the rim:
+   the floor alone needs none. It is there for what else lies on the floor in a run, which only tests-e2e/fx_audit.cjs sees.
 
 If a value is below target, fix the GROUND (darker/calmer), never recolor threats.
 Usage: python3 tools/check_readability.py
@@ -105,19 +105,19 @@ def lum_rgb(rgb):
 def ring_lum(lum, ring, ys, xs, glow=None, dy=0, rim=None):
     """Mean luminance of the ring round a silhouette at every position; `glow` (palette indices) lies under it, centred
     on the ring's box (`dy` px lower), and its pixels replace the ground's. `rim` = (the scene with the rim's shade over
-    everything, the shape of the rim in the ring's box, its alpha): it lies over the glow."""
+    everything, the shape of the rim in the ring's box, its alpha, its colour): it lies over the glow."""
     if rim is not None:
-        dark, disc, a = rim
-        out = shifted_sum(dark, ring & disc, ys, xs) + shifted_sum(lum, ring & ~disc, ys, xs)
+        shaded, disc, a, col = rim
+        out = shifted_sum(shaded, ring & disc, ys, xs) + shifted_sum(lum, ring & ~disc, ys, xs)
         if glow is not None:
             gh, gw = glow.shape
             oy, ox = ring.shape[0] // 2 - gh // 2 + dy, ring.shape[1] // 2 - gw // 2
-            shade = lum_rgb(np.array(RGB, dtype=np.float64) * (1 - a) + np.array(RGB[IDX["bg0"]]) * a)
+            shade = lum_rgb(np.array(RGB, dtype=np.float64) * (1 - a) + col * a)
             for yy, xx in np.argwhere(ring):
                 q = glow[yy - oy, xx - ox] if 0 <= yy - oy < gh and 0 <= xx - ox < gw else -1
                 if q != -1:
                     at = np.ix_(ys + yy, xs + xx)
-                    out += (shade[q] - dark[at]) if disc[yy, xx] else (LUM[q] - lum[at])
+                    out += (shade[q] - shaded[at]) if disc[yy, xx] else (LUM[q] - lum[at])
         return out / ring.sum()
     if glow is None:
         return shifted_sum(lum, ring, ys, xs) / ring.sum()
@@ -135,8 +135,8 @@ def ring_lum(lum, ring, ys, xs, glow=None, dy=0, rim=None):
 def sweep(lum, fog_mask, fog_rgb, alpha, frames, hue, glow=None, rim=None):
     """Contrast of a projectile at every position in the arena. `lum` = luminance of the scene under the projectile
     (fog already blended in); body pixels under fog are blended with the fog colour at the same alpha. `glow`: the
-    sprite drawn under it, centred on it (palette indices): its pixels replace the ground's. `rim`: (the darkened scene,
-    a function: the rim's shape round frame i in a box of h x w, its alpha)."""
+    sprite drawn under it, centred on it (palette indices): its pixels replace the ground's. `rim`: (the shaded scene,
+    a function: the rim's shape round frame i in a box of h x w, its alpha, its colour)."""
     x0, y0, x1, y1 = L.ARENA
     hue_rgb = np.array(RGB[IDX[hue]], dtype=np.float64)
     l_hue = float(lum_rgb(hue_rgb))
@@ -161,7 +161,7 @@ def sweep(lum, fog_mask, fog_rgb, alpha, frames, hue, glow=None, rim=None):
         fogged = shifted_sum(fog_mask.astype(float), body, ys, xs)
         nb = body.sum()
         body_l = (fogged * l_hue_fog + (nb - fogged) * l_hue) / nb
-        ring_l = ring_lum(lum, ring, ys - pad, xs - pad, glow, rim=rim and (rim[0], rim[1](i, *ring.shape), rim[2]))
+        ring_l = ring_lum(lum, ring, ys - pad, xs - pad, glow, rim=rim and (rim[0], rim[1](i, *ring.shape), rim[2], rim[3]))
         hi, lo = np.maximum(body_l, ring_l), np.minimum(body_l, ring_l)
         allr.append(((hi + 0.05) / (lo + 0.05)).ravel())
     return np.concatenate(allr)
@@ -499,21 +499,28 @@ def live_look(scenes, floor, props, put, rgb, al, fog_mask, fog_rgb):
     rd = lambda n: open(os.path.join(ROOT, "src", "render", n), encoding="utf-8").read()  # noqa: E731
     rim_px, rim_a = int(ts(r"\n  px: (\d+)", rd("threatRim.ts"), "RIM.px")), float(ts(r"\n  alpha: ([\d.]+)", rd("threatRim.ts"), "RIM.alpha"))
     beside, bank_a = float(ts(r"withFx: ([\d.]+)", rd("lightV2.ts"), "LIGHT.withFx")), float(ts(r"fog: \{ alpha: ([\d.]+)", rd("fxV2.ts"), "FX.fog.alpha"))
-    G, lamps, fa, dark = Light(), lamp_places(props), al.get("fog_overlay", 1.0), np.array(RGB[IDX["bg0"]], dtype=np.float64)
+    hexcol = lambda k: ts(rf"\n  {k}: 0x([0-9a-f]{{6}})", rd("threatRim.ts"), f"RIM.{k}")  # noqa: E731
+    shades = {hue: np.array([int(hexcol(k)[i:i + 2], 16) for i in (0, 2, 4)], dtype=np.float64) for hue, k in (("violet", "violet"), ("blood", "red"))}
+    for hue, col in shades.items():
+        if not np.array_equal(col, np.array(RGB[IDX[f"{hue}_dark"]], dtype=np.float64)):
+            raise SystemExit(f"check_readability: the rim under {hue} threats is not {hue}_dark of the palette")
+    G, lamps, fa = Light(), lamp_places(props), al.get("fog_overlay", 1.0)
 
     def lums(img):
-        """Its luminance under the overlays, without and with the shade of the rim: at each pixel the brightest of three moments of the sway."""
-        out = []
-        for shade in (0.0, rim_a):
+        """Its luminance under the overlays, without the rim and with each of its two shades: at each pixel the brightest of
+        three moments of the sway."""
+        out = {}
+        for hue, col in ((None, 0.0), *shades.items()):
+            shade = 0.0 if hue is None else rim_a
             each = []
             for s in (-G.sway, 0.0, G.sway):
-                q = G.over(img, lamps, s, G.hero["k"] + G.hero["parry"], G.boss["k"], beside) * (1 - shade) + dark * shade
+                q = G.over(img, lamps, s, G.hero["k"] + G.hero["parry"], G.boss["k"], beside) * (1 - shade) + col * shade
                 put(q, rgb("fog_overlay"), fa)
                 put(q, rgb("vignette"), al.get("vignette", 1.0))
                 put(q, rgb("vignette_outer"), al.get("vignette_outer", 1.0))
                 put(q, rgb("forest_overhang"), OVERHANG_FADE)
                 each.append(lum_rgb(q))
-            out.append(np.maximum.reduce(each))
+            out[hue] = np.maximum.reduce(each)
         return out
 
     def disc(r, h, w):
@@ -536,7 +543,7 @@ def live_look(scenes, floor, props, put, rgb, al, fog_mask, fog_rgb):
         shape = lambda i, h, w_: (np.ones((h, w_), dtype=bool) if name.startswith("briar") else  # noqa: E731, B023
                                   disc(w // 2 + rim_px, h, w_) & ~(disc(w // 2 - rim_px, h, w_) if warns[i] else np.zeros((h, w_), dtype=bool)))  # noqa: B023
         has = name not in spec.READABILITY  # (chains, cracks and the soulfire's flame are no projectiles)
-        run = lambda q, rim: min(sweep(q[0], fog_mask, fog_rgb, fa, frames, hue, g, (q[1], shape, rim_a) if rim else None).min() for g in glows)  # noqa: E731, B023
+        run = lambda q, rim: min(sweep(q[None], fog_mask, fog_rgb, fa, frames, hue, g, (q[hue], shape, rim_a, shades[hue]) if rim else None).min() for g in glows)  # noqa: E731, B023
         without = min(run(q, False) for q in views.values())
         mins = [run(q, has) for q in views.values()]
         good = min(mins) >= TARGET[hue]

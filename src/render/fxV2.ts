@@ -19,11 +19,12 @@ export const FX_BUILD = FX_V2 || import.meta.env.DEV || import.meta.env.VITE_SMO
  * 2. the only things above that are the pickup with its glow and cues (harmless; a threat near them is drawn over
  *    them) and the boss moves' cues; both, like every bright particle and ring, are masked by the keep-out grid: no
  *    bright effect pixel is drawn within KEEP_OUT px of a threat's sprite;
- * 3. the glow of a threat is the dark shade of its own colour (violet_dark / blood_dark), and every threat has a dark rim
- *    on the floor round it (threatRim.ts): it is information and no effect, so it has no row in FX_RULES and no control
- *    takes it away;
- * 4. red means "unparryable": no effect is red (nor crimson, blood or ember red) but the glow under a blade. FX_COL has no
- *    red at all (tests/fx_v2_polish.test.ts scans the boss fights);
+ * 3. the glow of a threat is the dark shade of its own colour (violet_dark / blood_dark), and every threat has a small
+ *    tight glow of that shade on the floor right round it (threatRim.ts): it is information and no effect, so it has no
+ *    row in FX_RULES and no control takes it away;
+ * 4. red means "unparryable": no effect is red (nor crimson, blood or ember red) but the glow under a blade and the
+ *    blood_dark of threatRim.ts under what is unparryable. FX_COL has no red at all (tests/fx_v2_polish.test.ts scans the
+ *    boss fights);
  * 5. the ground runes belong to the rune bursts: no effect is centred on a rune stone (a circle there would read as a
  *    telegraph). A pickup lying on one keeps only its glow; the shockwave of a parry is round the hero, wherever he stands.
  */
@@ -56,7 +57,7 @@ export const FX_RULES = {
   ground: { low: 'off', flashes: 'quiet', motion: 'quiet' },
   /** The pickup drawn above props with its glow. Quiet: a steady glow (never off: it is what makes it findable). */
   pickup: { low: 'quiet', flashes: 'quiet', motion: 'quiet' },
-  /** The pickup's appear cue and take burst. Quiet: a few motes, no ring. */
+  /** The pickup's appear cue and take burst (motes only). Quiet: fewer and slower. */
   pickupCue: { low: 'off', flashes: 'quiet', motion: 'off' },
   /** Parry shockwave and sparks. Quiet: a few sparks, no ring. */
   parry: { low: 'off', flashes: 'quiet', motion: 'off' },
@@ -136,6 +137,8 @@ export const FX = {
   /** A lethal projectile that passed with less than this gap (px) between the edges is a near miss. */
   nearMissPx: 7,
   fog: { alpha: 0.5, laneClear: 26, laneFull: 56 },
+  /** A pickup: how strong its glow is, and the motes of its cue (appearing, taken; `quiet`: either, in the quiet form). */
+  pickup: { glow: 0.45, appear: 4, take: 6, quiet: 3 },
 } as const;
 
 // ------------------------------------------------------------------ dice

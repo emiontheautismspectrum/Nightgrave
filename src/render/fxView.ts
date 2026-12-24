@@ -22,7 +22,7 @@ import {
 } from './fxV2';
 import { BossSceneView, type SceneHost } from './bossSceneView';
 import { KnightShieldView } from './knightShieldView';
-import { RIM, threatRims } from './threatRim';
+import { RIM, RimCover, threatRims } from './threatRim';
 import type { ViewRect } from './camera';
 import type { EdgeMarker } from './edgeMarkers';
 import { clusterMarkers, drawMarkers, MARKER_RULES, MarkerMemory, type MarkerPen } from './markerView';
@@ -66,8 +66,9 @@ export class FxView {
   /** The pickup's own cues, at the pickup's depth (masked by the keep-out grid and the hero's box). */
   private readonly top: Phaser.GameObjects.Graphics;
   private readonly edge: Phaser.GameObjects.Graphics;
-  /** The dark rim under every threat (src/render/threatRim.ts): in every mode, it is what keeps them readable. */
+  /** The small glow under every threat (src/render/threatRim.ts): in every mode, it is what keeps them readable. */
   private readonly rim: Phaser.GameObjects.Graphics;
+  private readonly rimCover = new RimCover();
   private readonly pickGlow: Img;
   private readonly glows: Img[] = [];
   private readonly heroGlow: Img;
@@ -109,7 +110,7 @@ export class FxView {
   private scarNext = 0;
   private marks = new MarkerMemory();
   /** Expanding rings (a fixed pool). */
-  private readonly rings = Array.from({ length: FX.rings }, () => ({ at: -1, ticks: 1, x: 0, y: 0, r0: 0, r1: 0, col: 0, step: 1, top: false }));
+  private readonly rings = Array.from({ length: FX.rings }, () => ({ at: -1, ticks: 1, x: 0, y: 0, r0: 0, r1: 0, col: 0, step: 1 }));
 
   constructor(private readonly scene: Phaser.Scene, private readonly host: FxHost) {
     const img = (name: SpriteName, depth: number, x = 0, y = 0): Img => scene.add.image(x, y, ATLAS, frame(name)).setDepth(depth).setVisible(false);
@@ -118,7 +119,7 @@ export class FxView {
     this.rim = scene.add.graphics().setDepth(FX_DEPTH.rim);
     this.shield = new KnightShieldView(scene);
     this.top = scene.add.graphics().setDepth(PICKUP_DEPTH - 0.1);
-    this.pickGlow = img('fx_glow_gold', PICKUP_DEPTH - 0.05);
+    this.pickGlow = img('fx_glow_gold', PICKUP_DEPTH - 0.05).setAlpha(FX.pickup.glow);
     this.heroGlow = img('fx_glow_hero', FX_DEPTH.hero);
     for (let i = 0; i < FX.glows; i++) this.glows.push(img('fx_glow_violet', FX_DEPTH.glow));
     for (let i = 0; i < 5; i++) this.ghosts.push({ img: img('fx_ghost_knight', FX_DEPTH.ghost), at: -1000 });
@@ -227,7 +228,7 @@ export class FxView {
         this.cueEvent(e, st);
         break;
       case 'pickup_spawn':
-        // the pickup draws itself together: a dotted ring closes on its spot, motes fall in
+        // the pickup draws itself together: a few motes fall in
         if (st.pickup && m.pickupCue !== 'off') this.cue(st.pickup.x, st.pickup.y, st.pickup.kind === 'slow' ? FX_COL.teal : FX_COL.gold, true, m.pickupCue === 'full');
         break;
       case 'pickup_take':
@@ -451,22 +452,17 @@ export class FxView {
 
   // ---------------------------------------------------------------- pickups
 
-  /** The pickup's cue: appearing (a ring closes, motes fall in) or taken (motes fly out; the gold ring is the game's). */
+  /** The pickup's cue, a few motes and no ring: falling in as it appears, flying out as it is taken (the gold ring is the game's). */
   private cue(x: number, y: number, col: number, appear: boolean, full: boolean): void {
     if (RUNES.some((r) => Math.hypot(r.x - x, r.y - y) < FX.runeClear)) return; // (a circle there reads as a rune burst)
-    const n = full ? (appear ? 8 : 14) : 5;
+    const n = full ? (appear ? FX.pickup.appear : FX.pickup.take) : FX.pickup.quiet;
     for (let i = 0; i < n; i++) {
       const a = (2 * Math.PI * (i + 0.5 * this.dice.next())) / n;
       const v = full ? this.dice.span(0.6, 1) : 0.33;
       const [cx, cy] = [Math.cos(a), Math.sin(a)];
       if (appear) this.parts.add(x + cx * 14, y + cy * 14, -cx * v, -cy * v, 16, col, 1, P_TOP);
-      else this.parts.add(x + cx * 6, y + cy * 6, cx * v, cy * v, this.dice.span(18, 30), col, full && i % 3 === 0 ? 2 : 1, P_TOP | P_FADE);
+      else this.parts.add(x + cx * 6, y + cy * 6, cx * v, cy * v, this.dice.span(18, 30), col, 1, P_TOP | P_FADE);
     }
-    if (!full) return;
-    if (appear) {
-      this.ring(x, y, 15, 8, 26, col, 2, 0, true);
-      this.ring(x, y, 8, 11, 16, col, 3, 26, true);
-    } else if (col === FX_COL.teal) this.ring(x, y, 8, 16, 20, col, 1, 0, true);
   }
 
   // ---------------------------------------------------------------- popups
@@ -593,9 +589,9 @@ export class FxView {
     this.edgeK = k;
   }
 
-  private ring(x: number, y: number, r0: number, r1: number, ticks: number, col: number, step = 1, delay = 0, top = false): void {
+  private ring(x: number, y: number, r0: number, r1: number, ticks: number, col: number, step = 1, delay = 0): void {
     const r = this.rings.find((q) => q.at < 0 || this.now - q.at >= q.ticks);
-    if (r) Object.assign(r, { at: this.now + delay, ticks, x, y, r0, r1, col, step, top });
+    if (r) Object.assign(r, { at: this.now + delay, ticks, x, y, r0, r1, col, step });
   }
 
   // ---------------------------------------------------------------- drawing
@@ -614,11 +610,12 @@ export class FxView {
     this.drawGround(st, m);
     this.drawGlows(st, m);
     this.rim.clear();
-    threatRims(st, p, this.rimRect);
+    threatRims(st, p, this.rimCover.add);
+    this.rimCover.drain(this.rimRect); // (every pixel once: overlapping glows never add up)
     this.drawEdge(m);
     this.drawCues(st, m);
     this.drawDash(st, m);
-    this.drawRings(st);
+    this.drawRings();
     this.drawParticles(st);
     this.maskHero = null;
     this.boss.draw(st, p, m, this.now);
@@ -682,8 +679,8 @@ export class FxView {
     }
   }
 
-  private readonly rimRect = (x: number, y: number, w: number, h: number, k: number): void => {
-    this.rim.fillStyle(FX_COL.bg0, RIM.alpha * k).fillRect(x, y, w, h);
+  private readonly rimRect = (x: number, y: number, w: number, h: number, k: number, col: number): void => {
+    this.rim.fillStyle(col, RIM.alpha * k).fillRect(x, y, w, h);
   };
 
   private drawGlows(st: SimState, m: FxModes): void {
@@ -781,13 +778,13 @@ export class FxView {
     }
   }
 
-  private drawRings(st: SimState): void {
+  private drawRings(): void {
+    this.maskHero = null; // (they lie on the floor, under the hero)
     for (const r of this.rings) {
       const age = this.now - r.at;
       if (r.at < 0 || age < 0 || age >= r.ticks) continue;
       const k = age / r.ticks;
-      const g = r.top ? this.top : this.g;
-      this.maskHero = r.top ? st.hero : null;
+      const g = this.g;
       g.fillStyle(r.col, 1);
       // it thins out as it spreads (no alpha: the pixel art fades by dropping pixels)
       this.circle(g, r.x, r.y, r.r0 + (r.r1 - r.r0) * (1 - (1 - k) * (1 - k)), r.step + (k > 0.55 ? 1 : 0) + (k > 0.8 ? 2 : 0));

@@ -356,7 +356,7 @@ atlas so that no older frame moves (`ATLAS_FILL`), at most 6% of 512 x 1024 (the
 | `fx_glow_violet` | 28x28, 3 (small, large, wraith) | violet_dark | under violet projectiles: 12 / 16 / 20 dots within 7.5 / 8.6 / 9.6 px |
 | `fx_glow_blood` | 28x28, 2 (flicker) | blood_dark | under blades: 16 / 12 dots within 8.6 / 8.3 px |
 | `fx_glow_hero` | 36x36, 2 | earth, dry | under the hero |
-| `fx_glow_teal`, `fx_glow_gold` | 28x28, 3 (pulse) | teal / amber, gold | under the pickup |
+| `fx_glow_teal`, `fx_glow_gold` | 28x28, 3 (pulse) | teal / amber, gold | under the pickup, at 45% |
 | `fx_light` | 56x26, 2 (flicker) | earth, dry | pools of light at the lamps |
 | `fx_fog` | 96x16, 2 | fog | ground fog banks |
 | `fx_crack`, `fx_dust` | 14x8x4, 10x6x3 | ground tones | ground details |
@@ -369,29 +369,38 @@ atlas so that no older frame moves (`ATLAS_FILL`), at most 6% of 512 x 1024 (the
 | `fx_lamp_flare`, `fx_lamp_flame` | 56x26, 3x3x2 | dry / amber, gold | a lamp catching fire again (boss scene) |
 | `fx_ground_crack` | 36x26, 4 | bg0, stone_dark | the grasp: 3 stages under a live hand, then a scar (the red is the hand's own `grasp_crack`) |
 
-- Colours: red means "unparryable" and nothing else: the only red of the layer is the glow under a blade (no tint, no red ring,
-  crack or particle, no ember orange). Violet only in the glow of a violet threat, a violet boss move and the PARRY-BREAK chain while it exists
+- Colours: red means "unparryable" and nothing else: the only red of the layer is the glow under a blade and the small
+  glow under whatever is unparryable (below; no tint, no red ring, crack or particle, no ember orange). Violet only in the glow of a violet threat, a violet boss move and the PARRY-BREAK chain while it exists
   (its burst is gold and bone); teal only for Slow Time; the exact table per sprite is `FX_COLORS` in `tools/validate_palette.py`.
 - The rune stones belong to the rune bursts: no effect is centred on one (a circle there reads as a telegraph). Rings of
-  the layer are centred on the hero (wherever he stands), the pickup or the boss; a pickup within 12 px of a rune has no cue,
-  only its glow.
+  the layer are centred on the hero (wherever he stands) or the boss (a pickup has none); a pickup within 12 px of a rune has
+  no cue, only its glow.
 - A threat's glow is a few dots close round its sprite, the same in all four quarters, at most 2 of 16 pixels in any 4x4 cell
   (stage U5c: half the area, under half the dots, two thirds of the densest cell at most; the first ones overloaded a full screen). It leaves the first pixels round the
   silhouette free, shares no pixel with another glow (`FX.glowGap`: 18 px on one axis, two reaches), never lies over a lamp's
   pool, and the pickup's glow yields to a threat beside it: overlapping glows cost contrast (found by the pixel audit).
-- The dark rim (release 0.11.0, `src/render/threatRim.ts`): every projectile, sigil and hedge has a dark halo on the floor, 4 px beyond its
-  sprite, 40% of `bg0`, at depth 2.65: over every glow and light on the floor, under every prop, telegraph and threat, so it
-  changes no pixel of what has to be read. The layer and the light lift the floor here and there; the rim takes that back where the
-  contrast of a threat is decided. It fades in with the sprite (7 ticks), goes with a fading wraith, is a band while a sigil only warns
-  and a disc once it can kill. It is information and no effect: no setting and no automatic drop takes it away. `tests/threat_rim.test.ts`.
+- The small glow under a threat, the "rim" (`src/render/threatRim.ts`; it replaced the dark rim of 0.11.0, which read as a hole
+  in the floor): every projectile, knot, sigil and hedge has a tight halo on the floor, 2 px beyond its sprite, 35% of the dark
+  shade of its own colour (`violet_dark`: a parry takes it; `blood_dark`: blades, blood sigils, hedges, anything unparryable), at
+  depth 2.65: over every glow and light on the floor, under every prop, telegraph and threat, so it changes no pixel of what has
+  to be read. Never the signal colour: a bright halo eats the contrast (a red one fails `tools/check_readability.py`). It is a
+  look, not a gain in contrast: both shades are a little lighter than the darkest floor, so on the worst places a threat has a
+  little less contrast with it than without any (red: 2.51, the limit is 2.5). The dark rim of 0.11.0 made up what the light
+  lifts; without it `tests-e2e/fx_audit.cjs` finds spots in real runs that lose more than that audit allows. Where glows overlap
+  each pixel is shaded once (`RimCover`), so two never add up. It fades in with the sprite (7 ticks), goes with a fading wraith,
+  is a band while a sigil only warns and a disc once it can kill. No setting and no automatic drop takes it away.
+  `tests/threat_rim.test.ts`.
 - Order: everything lies below the ground telegraphs (depth < 3). Only the pickup, its cues, the peal frame and the cut
   posts lie higher (997); a threat or the hero near a raised pickup is raised above it. Bright pixels drawn in code skip a
   keep-out grid round every threat and telegraph (`KeepOut`).
 - Sizes (stage U5c, a third smaller than the first version): parry ring 20 px, PERFECT 31 and 25 (none for the Monk), guard break 16, boss intro and
-  death 64 and 49, pickup 15 in / 16 out, chain 28 in / 20 out, edge pulse 14 px deep; sparks and embers fly 60 to 70% as far.
+  death 64 and 49, chain 28 in / 20 out, edge pulse 14 px deep; sparks and embers fly 60 to 70% as far.
   `tests/fx_v2_polish.test.ts` measures the reach of each on the real layer; `tests-e2e/fx_polish_shots.cjs` makes the
   before | after sheets `polish_*.png`.
-- Alpha: only the fog banks (0.5 at most), the edge pulse and the magic shield; everything else is opaque pixels.
+- A pickup is quiet (`FX.pickup` in `fxV2.ts`): its glow at 0.45; as it appears 4 motes fall in, as it is taken 6 fly out, all
+  1 px (quiet: 3, slower), and no rings. The gold ring of Double Score and the gold outline of the arena are the game's own.
+- Alpha: only the fog banks (0.5 at most), the edge pulse, the magic shield, the glow of a pickup (0.45) and the small glow under
+  a threat (0.35); everything else is opaque pixels.
 - Edge markers of the phone view (stage U5b, `src/render/markerView.ts`): markers of one colour within 14 px along an edge
   become one (never violet with red or bone; a wall's gap always stands alone), at the most urgent one and as big as it, with
   one pip for two and two pips for more. Over 3 on an edge or 5 in all the least urgent folds into a neighbour of its colour

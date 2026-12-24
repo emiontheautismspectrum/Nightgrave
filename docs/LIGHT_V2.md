@@ -28,7 +28,7 @@ render only: the fingerprint, the replays and the board do not change. The exact
 - **EFFECTS LOW** in Settings and the drop are the same look: no light at all (shafts, dust, pools, sheen), and the quiet form of effects
   v2 (`FX_RULES` in `src/render/fxV2.ts`).
 - **Never taken away**, whatever the setting or the device: the golden shield, the palm, the ward, the dash looks in their reduced form
-  and the dark rim under every threat. They are information.
+  and the small glow under every threat. They are information.
 - Tests on the live switches: `tests/weak_devices.test.ts`, `tests/perf_watch.test.ts`.
 
 Pictures: `docs/screenshots/light_v2/` (before | after, same seeds and ticks), made by `node tests-e2e/light_shots.cjs`.
@@ -119,16 +119,18 @@ light is not, and lights over each other cannot add up past it.
 
 - `tools/check_readability.py`, section "light v2": every threat at every position in the arena, beams at rest and at both ends
   of the sway, with the strongest part of the hero's pool, a boss's pool and both under it, with the glows of effects v2, WITHOUT the
-  dark rim of 0.11.0. All pass. Worst cases: violet 3.57 (target 3.0), red 2.52 (2.5; 2.50 without the light), hero 4.50 (4.0), a
+  glow right under a threat. All pass. Worst cases: violet 3.57 (target 3.0), red 2.52 (2.5; 2.50 without the light), hero 4.50 (4.0), a
   boss's body 2.01 (2.0, the Toller). There is no room left for more light. The formula is checked against samples of the TypeScript
   one, and `tests/light_v2_scene.test.ts` checks that the scene draws every light where, as large and as strong as that formula says.
 - The same tool, section "the live look": the light as it is in the game (half strength), over the fog, the boss scenes and the glows and
-  under the dark rim (docs/ASSETS_SPEC.md "Effects v2"): violet 4.15 or more, red 2.87 or more. Cues that have no rim (they lie on the floor
-  themselves, or hang on a boss): violet 3.65 or more (the chains, the soulfire), red 2.62 (the crack rings of the bone hands).
-- `node tests-e2e/fx_audit.cjs`, ten real runs, the live look against neither layer: no pixel of a threat, a telegraph or the hero changed.
-  Contrast at the spots that met the target without the layers: worst violet 3.01 -> 3.03, red 2.53 -> 2.56. (Before the rim they fell to
-  2.97 and 2.45.) Threats below the target, nearly all of them half behind a prop: violet 8.9% -> 7.7% (goal under 10%), red 19.2% -> 17.1%
-  (under 25%). `LOOK=fx=0` measures the light alone.
+  under the small glow round each threat (docs/ASSETS_SPEC.md "Effects v2"): violet 3.48 or more, red 2.51 or more. Cues that have
+  no such glow (they lie on the floor themselves, or hang on a boss): violet 3.65 or more (the chains, the soulfire), red 2.62 (the
+  crack rings of the bone hands).
+- `node tests-e2e/fx_audit.cjs`, ten real runs, the live look against neither layer: no pixel of a threat, a telegraph or the hero
+  changes. Its contrast limits held with the dark rim of 0.11.0 (worst violet 3.01 -> 3.03, red 2.53 -> 2.56). With the small glow that
+  replaced the rim they do NOT: 64 spots fail, worst violet 3.01 -> 2.77, red 2.53 -> 2.33. The shares below the target stay under
+  their goals: violet 8.6% -> 9.3% (under 10%), red 14.5% -> 15.4% (under 25%). No strength of the glow passes (0.2, 0.1 and 0 were
+  measured too: the rim was what made up for the light). `LOOK=fx=0` measures the light alone.
 
 ## Known problems
 

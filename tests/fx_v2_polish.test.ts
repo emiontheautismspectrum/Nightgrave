@@ -8,6 +8,8 @@ import type { HeroId } from '../src/data/heroes';
 import { dailySeed } from '../src/daily';
 import type { ForceAttack } from '../src/sim/boss';
 import { FX, FX_DEPTH } from '../src/render/fxV2';
+import { spriteHalf } from '../src/render/keepOut';
+import { RIM } from '../src/render/threatRim';
 import type { SkinId } from '../src/render/heroViews';
 import type { BossKind, SimEvent, SimState } from '../src/sim/state';
 import { fakeBrowser, type FakeObject } from './fake_phaser';
@@ -85,6 +87,35 @@ describe("4. the Wisp's dash is the one of production", () => {
   });
 });
 
+/**
+ * The red rectangles of the shade under the threats (threatRim.ts) that do not lie inside the reach of an unparryable
+ * projectile, of a blood sigil or of a root hedge; any other red fill of it (not blood_dark) too.
+ */
+function strayRed(o: FakeObject, st: SimState): unknown[] {
+  const spots = [
+    ...st.projectiles.filter((q) => !q.parryable).map((q) => [Math.round(q.x), Math.round(q.y), spriteHalf(q.kind) + RIM.px] as const),
+    ...st.sigils.map((q) => [Math.round(q.x), Math.round(q.y), 16 + RIM.px] as const),
+  ];
+  const out: unknown[] = [];
+  let col = -1;
+  for (const c of o.cmds) {
+    if (c[0] === 'fillStyle') col = Number(c[1]);
+    if (c[0] !== 'fillRect' || !reddish(col)) continue;
+    const [x, y, w, h] = c.slice(1).map(Number) as [number, number, number, number];
+    // pixel by pixel: overlapping shades are drawn as one, so a rectangle may run over several threats
+    for (let j = y; j < y + h; j++)
+      for (let i = x; i < x + w; i++) {
+        // (a hedge: a band across the arena, its posts the widest)
+        const hedge = (st.walls ?? []).some((q) => {
+          const a = q.axis === 'x' ? i : j;
+          return a >= Math.round(q.pos) - 6 - RIM.px && a < Math.round(q.pos) + 6 + RIM.px;
+        });
+        if (col !== RIM.red || !(hedge || spots.some(([px, py, r]) => i >= px - r && i < px + r && j >= py - r && j < py + r))) out.push([st.tick, col, i, j]);
+      }
+  }
+  return out;
+}
+
 describe('1. no red on boss waves', () => {
   it('the rule knows the reds of the palette from its warm and neutral tones', () => {
     for (const c of [0x6e1423, 0xd12b3a, 0xff7a2f]) expect(reddish(c), c.toString(16)).toBe(true);
@@ -115,6 +146,11 @@ describe('1. no red on boss waves', () => {
         for (const o of layer(run.scene)) {
           if (o.frame.startsWith('fx_glow_blood')) {
             expect(st.projectiles.some((q) => !q.parryable && Math.round(q.x) === o.x && Math.round(q.y) === o.y), 'a red glow without its threat').toBe(true);
+            continue;
+          }
+          if (o.type === 'Graphics' && Math.abs(o.depth - FX_DEPTH.rim) < 1e-9) {
+            const stray = strayRed(o, st);
+            expect(stray, 'the shade under the threats: red with no unparryable threat there').toEqual([]);
             continue;
           }
           const used = o.type === 'Graphics' ? o.cmds.filter((c) => c[0] === 'fillStyle' || c[0] === 'lineStyle').map((c) => Number(c[c[0] === 'fillStyle' ? 1 : 2])) : colours(o.frame);
@@ -198,24 +234,25 @@ describe('3. a rune stone never answers a parry', () => {
     }
   });
 
-  it('a pickup lying on a rune appears and is taken without a ring; beside it the rings come', async () => {
+  it('a pickup lying on a rune appears and is taken without a cue; beside it the motes come, never a ring', async () => {
     const run = await startScene({ seed: dailySeed('2026-11-02'), hero: 'knight', preview: { features: withFeatures(), fx: true } });
     const fx = (run.scene as unknown as { fx2: { rings: Ring[]; parts: { count: number }; quiet(): void; onEvent(e: SimEvent, st: SimState): void } }).fx2;
     run.tick();
     const st = run.scene.sim.state;
-    const rings = (dx: number): number[] =>
+    /** [rings, motes] of each appear and take over every rune, the pickup `dx` px beside it. */
+    const cue = (dx: number): [number, number][] =>
       RUNES.flatMap((r) => {
         const at = { id: 1, kind: 'slow' as const, x: r.x + dx, y: r.y };
         st.pickup = { ...at, born: st.tick, expires: st.tick + 600 } as unknown as SimState['pickup'];
-        return ([{ type: 'pickup_spawn', ...at }, { type: 'pickup_take', ...at }] as unknown as SimEvent[]).map((e) => {
+        return ([{ type: 'pickup_spawn', ...at }, { type: 'pickup_take', ...at }] as unknown as SimEvent[]).map((e): [number, number] => {
           fx.quiet();
           fx.onEvent(e, st);
-          return fx.rings.filter((q) => q.at >= 0).length;
+          return [fx.rings.filter((q) => q.at >= 0).length, fx.parts.count];
         });
       });
-    expect(new Set(rings(0))).toEqual(new Set([0]));
-    expect(new Set(rings(8))).toEqual(new Set([0]));
-    expect(Math.min(...rings(16))).toBeGreaterThan(0);
+    for (const dx of [0, 8]) expect(cue(dx).flat()).toEqual(cue(dx).flat().map(() => 0));
+    expect(cue(16).map((q) => q[0])).toEqual(cue(16).map(() => 0));
+    expect(Math.min(...cue(16).map((q) => q[1]))).toBeGreaterThan(0);
   });
 });
 
