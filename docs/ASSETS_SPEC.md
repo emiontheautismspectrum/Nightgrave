@@ -268,8 +268,9 @@ or the pickup, so nothing bright lies on violet or red. A prop over them turns t
     while the flight began with the small hand, which on tick 1 had only just left him.
   - White needs more care than gold: it also goes dark round a caster (the portal, the shade and its smoke, a stalker's eyes among the
     trees) and round a boss with an attack on its way (`FloorInk`, `figures`; `casterCircles` in `src/render/keepOut.ts`). Behind a
-    boss at rest it stays white. The threats are looked up round the hand and round him: he may have walked on while it lies there. That is done anew on every tick, also while the hand itself stands still: a shot that
-    flies through the spent hand takes its dark rim with it.
+    boss at rest it stays white. The threats are looked up round the hand and round him: he may have walked on while it lies
+    there. That is done anew on every tick, also while the hand itself stands still: a shot that flies through the spent hand takes
+    its dark rim with it.
   - Five drawn views in three sizes make eight directions: `side` (profile, the palm faces the push), `downSide` (three-quarter),
     `down` (the palm), `upSide` and `up` (the back of the hand: knuckles and nails, a shade darker); the left ones are the exact
     mirror images. View and way come from the aim at the press and are held; the hand goes along with him while the sim parries.
@@ -304,10 +305,10 @@ or the pickup, so nothing bright lies on violet or red. A prop over them turns t
 - **The blink**: `mage_blink_flash` where she vanished, her body at the landing place at once, in the last frame of `mage_blink` while
   the i-frames last. The flare of her parry burns behind her body (`parryLook: 'halo'`), so she is never hidden by it.
 - The shell has a lamp for the ward (lit while one lies on the ground) and none for the Monk.
-- Checks: `tests/monk_palm.test.ts` (views, mirroring, the flight, the hold and the dissolve, no arc or edge, leftovers), `tests/mage_look.test.ts` (the ward's
-  pixels against its reach), both under every setting, `tests/shell.test.ts`, `tests/edge_markers.test.ts` (phones),
-  `node tests-e2e/fx_audit.cjs mage monk` (threats with the effects layer round the two). Pictures: `tests-e2e/new_hero_shots.cjs`
-  writes `docs/screenshots/h3_heroes/` (`palm.png`, `palm.gif`, `ward.png`, `hero_page.png`).
+- Checks: `tests/monk_palm.test.ts` (views, mirroring, the flight, the hold and the dissolve, no arc or edge, leftovers),
+  `tests/mage_look.test.ts` (the ward's pixels against its reach), both under every setting, `tests/shell.test.ts`,
+  `tests/edge_markers.test.ts` (phones), `node tests-e2e/fx_audit.cjs mage monk` (threats with the effects layer round the
+  two). Pictures: `tests-e2e/new_hero_shots.cjs` writes `docs/screenshots/h3_heroes/` (`palm.png`, `palm.gif`, `ward.png`, `hero_page.png`).
 
 ## Effects v2 (update stage U5, DARK behind `FX_V2` in `src/render/fxV2.ts`; preview `?fx=2`)
 

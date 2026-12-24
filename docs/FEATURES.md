@@ -476,8 +476,8 @@ New bosses on Easy with `bossOrder`, `bossMotion`, `bossMoves` and both hunts, f
 
 Look (render only, docs/ASSETS_SPEC.md "The palm and the ward"): `palmView.ts` / `monkPalm.ts` / `palmArt.ts` and `wardView.ts` /
 `mageWard.ts` draw with and without the effects layer and under every setting. The Monk's hand strikes on tick 4, lies spent (65%) where
-it struck for 14 ticks after the parry and dissolves within 16 more, 35 ticks (0.58 s) in all; it stops nothing after the parry. The hero page shows more than two heroes as a grid
-(desktop) and saves nothing in a preview.
+it struck for 14 ticks after the parry and dissolves within 16 more, 35 ticks (0.58 s) in all; it stops nothing after the parry. The hero page
+shows more than two heroes as a grid (desktop) and saves nothing in a preview.
 
 To enable it (one pull request, "Enabling a block" above): the flag, the version, the pinned fingerprint and the golden corpus; then
 README.md ("Two heroes"), CLAUDE.md, and the pictures of the hero page. The rules page names no hero.
