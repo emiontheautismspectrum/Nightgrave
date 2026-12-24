@@ -264,8 +264,8 @@ or the pickup, so nothing bright lies on violet or red. A prop over them turns t
   - It SHOWS the strike and is not the zone: the sim destroys shots anywhere in the 90 degree cone from tick 1 on. Every shot keeps
     its own hit feedback. With the skilled bot (200 Hard seeds, 9622 shots) 34% of the shots die more than 4 px away from the place
     where the hand strikes: 11% of those of the first tick (seven in ten die on it), 91% of the later ones, because the zone follows
-    his live aim and the hand does not. Against the hand as drawn on that very tick it is 49% (30% and 95%); it was 69% (60% and 93%)
-    while the flight began with the small hand, which on tick 1 had only just left him.
+    his live aim and the hand does not. Against the hand as drawn on that very tick (edge of the shot to its nearest pixel) it is
+    49% (30% and 95%); it was 69% (60% and 93%) while the flight began with the small hand, which on tick 1 had only just left him.
   - White needs more care than gold: it also goes dark round a caster (the portal, the shade and its smoke, a stalker's eyes among the
     trees) and round a boss with an attack on its way (`FloorInk`, `figures`; `casterCircles` in `src/render/keepOut.ts`). Behind a
     boss at rest it stays white. The threats are looked up round the hand and round him: he may have walked on while it lies

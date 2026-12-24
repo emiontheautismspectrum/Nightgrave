@@ -80,8 +80,13 @@ const PALM_TICKS = [
   [1, 'tick 1'], [2, 'tick 2'], [3, 'tick 3'], [4, 'tick 4: the strike'], [6, 'tick 6: held, spent'], [19, 'tick 19: still held'],
   [23, 'tick 23: it dissolves'], [27, 'tick 27'], [31, 'tick 31'], [35, 'tick 35: its last'], [36, 'tick 36: recovering'],
 ];
+/** The same for the steady look (low effects, reduced flashes): no flight, 8 ticks of hold, 8 of fade. */
+const STEADY_TICKS = [
+  [1, 'tick 1: the strike'], [2, 'tick 2'], [3, 'tick 3'], [4, 'tick 4'], [6, 'tick 6: held, spent'], [13, 'tick 13: still held'],
+  [15, 'tick 15: it fades'], [17, 'tick 17'], [19, 'tick 19'], [21, 'tick 21: its last'], [22, 'tick 22: recovering'],
+];
 const FILM = 37; // (two ticks more than it lasts)
-async function palmRow(browser, url, label, deg, o = {}, threats = []) {
+async function palmRow(browser, url, label, deg, o = {}, threats = [], shown = PALM_TICKS) {
   const t = await open(browser, url, 'monk', o);
   const film = [];
   await t.aim(deg);
@@ -90,9 +95,9 @@ async function palmRow(browser, url, label, deg, o = {}, threats = []) {
   const cells = [await t.cell(`${label}: at rest`)];
   film.push(cells[0]);
   await t.press(1);
-  for (let k = 1; k <= PALM_TICKS.at(-1)[0]; k++) {
+  for (let k = 1; k <= Math.max(shown.at(-1)[0], shown === PALM_TICKS ? FILM : 0); k++) {
     await t.step(1);
-    const name = PALM_TICKS.find(([n]) => n === k)?.[1];
+    const name = shown.find(([n]) => n === k)?.[1];
     if (!name && k > FILM) continue;
     const c = await t.cell(name ?? '');
     if (name) cells.push(c);
@@ -267,7 +272,7 @@ async function heroPages(browser, url) {
         ...eight.map(([label, deg]) => row(label, deg)),
         row('right, a violet and a red threat', 0, {}, [['orb_small', 34, -8], ['blade', 24, 12]]),
         row('up-left, effects v2', 215, { query: '&fx=2' }, [['orb_small', -24, -26]]),
-        row('down, low fx, reduced flashes', 90, still),
+        row('down, low fx, reduced flashes', 90, still, [], STEADY_TICKS),
       ];
       const palm = [];
       while (jobs.length) palm.push(...(await Promise.all(jobs.splice(0, 4).map((f) => f()))));
