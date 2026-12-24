@@ -3,6 +3,8 @@
  * preview; every tick its display list and its object count are hashed (tests/look_tools.ts `lookOf`) and compared with
  * tests/fixtures/look_production.json. A change that is MEANT to change the production look records it again:
  *   RECORD_LOOK=1 npx vitest run tests/fx_v2_look.test.ts tests/marker_look.test.ts
+ * (Once more within 0.11.0, the fights only: src/render/overBoss.ts lifts what a boss body would hide. Nothing but the
+ * order differs: tests/over_boss.test.ts.)
  * Recorded again for 0.11.0, which turned on everything built dark; that nothing else changed is
  * tests/dark_look.test.ts: with every switch off the scene still draws the fixture recorded before all of it.
  */

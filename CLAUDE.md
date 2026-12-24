@@ -202,6 +202,8 @@ The title lives in ONE constant (`TITLE` in `src/config.ts`); it must be trivial
   value zones, moonbeams and a top-left -> bottom-right falloff; the centre is one step darker so the hero pops.
 - Draw order: forest far/mid (parallax) -> ground + edge + decals -> ground telegraphs -> y-sorted props, casters, hero,
   projectiles, effects -> fog -> vignette -> forest near overhang (max 8 px into the arena) -> UI.
+  A boss body never hides a threat or the hero: near it they are drawn just above it, whatever their y (`src/render/overBoss.ts`; every
+  pose: `tests/over_boss.test.ts`, in pixels: `node tests-e2e/over_boss.cjs`). A new kind of threat joins the list in `GameScene.liftOverBoss`.
 - Translucency: a prop/overhang drawn in front of the hero, a caster or a projectile (box + 4 px) fades to ~35% alpha
   (~45% for props wider than 40 px) in ~100 ms and back when clear. Render-only; the hero keeps its outline.
 - Softness and density rules (values, dithering, budgets) live in docs/ASSETS_SPEC.md and are enforced by

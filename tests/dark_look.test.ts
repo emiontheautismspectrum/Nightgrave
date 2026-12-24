@@ -1,6 +1,6 @@
 /**
- * The flag-off look still works. With every switch of 0.11.0 turned back off (the feature blocks, FX_V2, LIGHT_V2; mocked
- * in this file only) the REAL GameScene draws, tick by tick, exactly what the game drew BEFORE any of it was built:
+ * The flag-off look still works. With every switch of 0.11.0 turned back off (the feature blocks, FX_V2, LIGHT_V2, and
+ * OVER_BOSS, which lifts what a boss body would hide; mocked in this file only) the REAL GameScene draws, tick by tick, exactly what the game drew BEFORE any of it was built:
  * tests/fixtures/look_dark.json and look_dark_phone.json were recorded with the code of `main` before stage U5 and are
  * never recorded again. So whatever is different in the look of production comes from a switch; what each of them changes
  * is tests/release_look.test.ts.
@@ -25,6 +25,7 @@ vi.mock('../src/data/features', async (real) => {
   return { ...m, FEATURES: m.withFeatures() };
 });
 vi.mock('../src/render/fxV2', async (real) => ({ ...(await real<object>()), FX_V2: false }));
+vi.mock('../src/render/overBoss', async (real) => ({ ...(await real<object>()), OVER_BOSS: false }));
 vi.mock('../src/render/lightV2', async (real) => ({ ...(await real<object>()), LIGHT_V2: false }));
 fakeBrowser();
 

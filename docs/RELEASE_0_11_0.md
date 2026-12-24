@@ -133,7 +133,7 @@ day's board keeps the entries it has and takes no more. Do not open submissions 
 | | what they see |
 |---|---|
 | The new page | the new game, complete. The board as before (the old Worker answers the same questions). A finished Hard run: "SUBMISSIONS ARE PAUSED", nothing is written. While the panel is open SUBMIT can be pressed again, and works after step 7 if it is still the same date |
-| A page that was open before | the old game, and the same answer. After step 7: "GAME UPDATED: RELOAD THE PAGE", and a reload fixes it. Its board leaves out the rows of heroes it does not know |
+| A page that was open before | the old game, and the same answer. After step 7: "GAME UPDATED: RELOAD THE PAGE", and a reload fixes it. Its board leaves out the rows of heroes it does not know, and mixes up the champion block when a Mage or a Monk leads ("The old page and a new champion" below) |
 | The board | the verified entries, untouched. After 00:00 UTC the new date, empty until the first verified run |
 | The queue and the verifier | empty, and off |
 
@@ -194,6 +194,32 @@ because the old rules are again another rule set:
 
 What a rollback costs: no board entry is lost. The old page does not know the Mage and the Monk: it leaves their rows out (they stay in the
 database), a player who had picked one gets the Knight, and their local bests go when the old page saves next.
+
+### The old page and a new champion
+
+If a Mage or a Monk leads the board, the page of 0.10.0 shows **the champion's name and message with the score and the hero of the next
+row it knows**, and the rows under it one rank too high. (The Worker sends the champion apart from the rows, and the old page takes the score
+and the hero from the first row that is left.) If it knows no row at all, the name and the message stand there without a score.
+
+- Who sees it: everybody after a rollback; on the day of the release only a tab that was open before the merge, until it is reloaded.
+- How long: until midnight UTC. After it the same block can still stand there as "Yesterday's champion", until the first run of the new day
+  is verified. (A tab of the old page that is never reloaded can meet it again on any day that a Mage or a Monk leads.)
+- It is only what that page draws: the database, `/api/daily` and the new page are right. Nothing has to be repaired, and no entry may be
+  deleted for it.
+
+### Releasing again after a rollback
+
+**Merging the release branch again brings nothing back**: for git its commits are already in `main`, and the revert is newer. What
+brings them back is a revert of the revert:
+
+1. On the pull request of step 4 (the one that GitHub made) press **Revert**. That makes a new pull request with all of 0.11.0 in it; it is
+   `git revert -m 1 <the merge commit of the revert>`. Do not merge it yet.
+2. Put the fix on that branch. If the fix changes a RULE, the fingerprint changes with it: give it a new `CLIENT_VERSION` (0.11.1; docs/DEPLOY.md
+   "Upgrading the game", `tests/pins.ts`, the golden corpus). If it does not, the version and the fingerprint stay 0.11.0 and
+   `c436b153`, and the entries that 0.11.0 has left on the board are of the same rules.
+3. Do the whole cut-over again from "Before the day", with this pull request in the place of the first one: the rules change once more, so
+   again the pause, the empty queue and the new date. Where the steps say `9fc51c9`, expect the merge commit of the revert; the
+   version before is 0.10.0 again, and after step 5 it is the one of point 2.
 
 ## Replays, the board, old files
 

@@ -81,6 +81,9 @@ Bosses
   costume, mood): no sprite pixel is a resampled or quantized copy; every frame is built from drawn parts in code
   (`tools/nglib/layers.py`: named layers, per-layer offsets, per-row shifts), and `tools/boss_sheet.py` writes the
   review sheets (frames at 4x beside the reference, a 1x squint band, GIF strips) to docs/screenshots/boss_art/.
+  - Depth: a body sorts among the props by its hem (the Lich by the hem of his cloak, the Eye hovers over everything), but it never hides
+    a threat or the hero: shots, blooms, hedges, sigils, casters and he are lifted just above any body they come near, in their own order
+    (`src/render/overBoss.ts`; before / after: docs/screenshots/over_boss/). So a body may be as tall and as solid as it likes.
   - Thorn Mother (keys `thorn_mother_*`, replaced in place), a forest queen. KEPT from the concept: the crown of
     thorns as a clear silhouette, a pale delicate face (hand-drawn: lashes over gold eyes, dry lips, a tapering chin),
     long hair, bare slim shoulders and waist, thin arms wound with thorn vines, a glowing chest core, a root-and-leaf

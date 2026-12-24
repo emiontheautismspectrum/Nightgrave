@@ -23,6 +23,7 @@ import { bestScore, mergeFromDisk, persist, recordRun, save, shouldSaveRun } fro
 import { ARENA_PROPS, ATLAS, MANIFEST, bgKey, createAnimations, frame, hasSprite, preloadAssets, type SpriteName } from './assets';
 import { audio } from './audio';
 import { pickMusic, SoundDiffer } from './audioLogic';
+import { bodyNear, liftOver, OVER_BOSS, REACH } from './overBoss';
 import { BossView } from './BossView';
 import { online } from '../net/api';
 import { SubmitPanel } from './SubmitPanel';
@@ -1371,6 +1372,7 @@ export class GameScene extends Phaser.Scene {
         publishArc(s && s.geom, s?.phase === 'pulse', s?.pixels, 1, s ? { shield: s.phase, sector: s.sector } : undefined);
       }
     }
+    if (OVER_BOSS) this.liftOverBoss();
     if (LIGHT_BUILD) this.light2?.draw(st, p);
     this.updateTranslucency();
 
@@ -1529,6 +1531,23 @@ export class GameScene extends Phaser.Scene {
     this.lastDir.y = h.dirY;
   }
 
+  /** No body of a boss hides a threat or the hero: what is near it comes just over it (src/render/overBoss.ts). */
+  private liftOverBoss(): void {
+    const bodies = this.bossView.bodies();
+    if (!bodies.length) return;
+    const lift = (o: Phaser.GameObjects.Sprite, reach: number): void => {
+      const top = bodyNear(bodies, o, reach);
+      if (top >= 0) o.setDepth(liftOver(o.depth, top));
+    };
+    const top = bodyNear(bodies, this.hero, REACH.hero);
+    if (top >= 0) for (const o of [this.shadow, ...this.heroParts]) o.setDepth(liftOver(o.depth, top));
+    for (const pr of this.sim.state.projectiles) lift(this.orbs.get(pr.id)!, REACH.shot);
+    for (const o of this.bossView.blooms()) lift(o, REACH.shot);
+    for (const o of this.huntViews.values()) lift(o, REACH.shot);
+    for (const o of this.sigilViews.values()) lift(o, REACH.floor);
+    for (const v of this.casterViews.values()) for (const o of [v.body, v.tele, v.fx]) lift(o, REACH.floor);
+  }
+
   private huntViews = new Map<string, Phaser.GameObjects.Sprite>();
   /**
    * The hunts (FEATURES.knot / briar; nothing while the blocks are off): hex knots with their fuse pips, briar lines
@@ -1565,11 +1584,11 @@ export class GameScene extends Phaser.Scene {
       seen.add(g.id);
       let sp = this.sigilViews.get(g.id);
       if (!sp) {
-        sp = this.add.sprite(Math.round(g.x), Math.round(g.y), ATLAS, frame('blood_sigil')).setDepth(D_GROUND_TELE + 1);
+        sp = this.add.sprite(Math.round(g.x), Math.round(g.y), ATLAS, frame('blood_sigil'));
         this.sigilViews.set(g.id, sp);
       }
       const f = t < g.fill ? (t >> 3) & 1 : 2 + ((t >> 3) & 1);
-      sp.setFrame(frame('blood_sigil', f)).setAlpha(t >= g.end ? Math.max(0, 1 - (t - g.end) / Math.max(1, g.gone - g.end)) : 1);
+      sp.setDepth(D_GROUND_TELE + 1).setFrame(frame('blood_sigil', f)).setAlpha(t >= g.end ? Math.max(0, 1 - (t - g.end) / Math.max(1, g.gone - g.end)) : 1);
     }
     for (const [id, sp] of this.sigilViews)
       if (!seen.has(id)) {
@@ -1710,7 +1729,7 @@ export class GameScene extends Phaser.Scene {
         const hollow = c.source >= 0 ? HOLLOWS[c.source] : undefined;
         // the portal ignite and the shade are drawn above the altar prop, so the first visual cue is never hidden
         const tele = shade
-          ? this.add.sprite(c.x, c.y, ATLAS, frame('portal_ignite')).setDepth(D_YSORT + ALTAR_BASE + 0.5)
+          ? this.add.sprite(c.x, c.y, ATLAS, frame('portal_ignite'))
           : this.add.sprite(hollow?.x ?? c.x, hollow?.y ?? c.y, ATLAS, frame('forest_eyes')).setDepth(D_FOG + 3);
         if (hollow) {
           const o = 7; // eyes glow in the dark just outside the gap (bottom: less, to stay above the boss bar)
@@ -1719,13 +1738,16 @@ export class GameScene extends Phaser.Scene {
         }
         const body = this.add.sprite(c.x, c.y + 4, ATLAS, frame(shade ? 'shade_rise' : 'stalker_emerge')).setOrigin(0.5, 1);
         body.setFlipX(!shade && (hollow?.side === 'right' || (hollow?.side !== 'left' && c.x > VIEW_WIDTH / 2)));
-        body.setDepth(shade ? D_YSORT + ALTAR_BASE + 1 : D_YSORT + c.y + 4);
         const fx = this.add.sprite(c.x, c.y, ATLAS, frame(shade ? 'portal_smoke' : 'forest_leaf_ash')).setOrigin(0.5, 1);
-        fx.setDepth(D_YSORT + c.y + 5).setVisible(false);
+        fx.setVisible(false);
         v = { body, tele, fx };
         this.casterViews.set(c.id, v);
       }
       const shade = c.kind === 'shade';
+      // (every draw: a boss near by lifts them, liftOverBoss)
+      if (shade) v.tele.setDepth(D_YSORT + ALTAR_BASE + 0.5);
+      v.body.setDepth(shade ? D_YSORT + ALTAR_BASE + 1 : D_YSORT + c.y + 4);
+      v.fx.setDepth(D_YSORT + c.y + 5);
       const prog = (a: number, b: number, n: number) => Math.min(n - 1, Math.floor(((t - a) / Math.max(1, b - a)) * n));
       v.tele.setVisible(t < c.appear0 || (shade && t < c.appear));
       if (t < c.appear0) v.tele.setFrame(frame(shade ? 'portal_ignite' : 'forest_eyes', shade ? prog(c.start, c.appear0, 4) : 1 + ((t >> 3) & 1)));
