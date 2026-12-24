@@ -7,8 +7,9 @@
 import type Phaser from 'phaser';
 import type { SimParams } from '../sim/params';
 import { parryActiveTicks, parryCooldownLeft } from '../sim/sim';
-import type { SimState } from '../sim/state';
-import { KeepOut, spriteHalf, stampThreats } from './keepOut';
+import type { BossKind, SimState } from '../sim/state';
+import { bossLook, useNewBossArt, type BossLook } from './bossArt';
+import { casterCircles, KeepOut, spriteHalf, stampThreats } from './keepOut';
 import type { ArcGeom } from './knightArc';
 
 // ---------------------------------------------------------------- when
@@ -57,12 +58,14 @@ export function endTick(out: PixelBuf, g: ArcGeom, a: number, len: number, col: 
   }
 }
 
-/** Threats near the hero that are looked at one by one (more than there can ever be round him). */
-const NEAR = 64;
+/** Threats near a picture that are looked at one by one (more than there can ever be round it), and how near (px, either way). */
+const NEAR = 128;
+const NEAR_PX = 72;
 
 /**
  * Draws a pixel list on ONE Graphics as whole-pixel runs. Where a threat, a telegraph or the pickup is in front of a
- * pixel it takes its dark colour, so gold never lies against violet or red (all of this is below them on the floor).
+ * pixel it takes its dark colour, so gold or white never lies against violet or red (all of this is below them on the
+ * floor); a dark colour below 0 leaves the pixel out there.
  */
 export class FloorInk {
   readonly buf = new PixelBuf();
@@ -72,23 +75,49 @@ export class FloorInk {
   private readonly ny = new Float32Array(NEAR);
   private readonly nr = new Float32Array(NEAR);
   private near = 0;
+  /** The two places of the picture. */
+  private x = 0;
+  private y = 0;
+  private x2 = 0;
+  private y2 = 0;
+  /** The body of the boss met last (looked up once: no garbage). */
+  private boss: BossKind | null = null;
+  private body: BossLook['box'] | null = null;
 
-  /** `colors` / `dark`: the two colours of each colour index; `halo`: how far round a threat's sprite it is dark (px). */
-  constructor(private readonly g: Phaser.GameObjects.Graphics, private readonly colors: readonly number[], private readonly dark: readonly number[], private readonly halo: number) {}
+  /**
+   * `colors` / `dark`: the two colours of each colour index; `halo`: how far round a threat's sprite it is dark (px).
+   * `figures`: also round the casters and a boss with an attack on its way, for a picture so bright that their glow needs it
+   * (the white hand).
+   */
+  constructor(private readonly g: Phaser.GameObjects.Graphics, private readonly colors: readonly number[], private readonly dark: readonly number[], private readonly halo: number, private readonly figures = false) {}
 
-  /** What may be in front of a picture round (x, y) now. */
-  stamp(st: SimState, p: SimParams, x: number, y: number): void {
+  /** What may be in front of a picture round (x, y), one part of which may lie round (x2, y2), now. */
+  stamp(st: SimState, p: SimParams, x: number, y: number, x2 = x, y2 = y): void {
     this.near = 0;
-    for (const o of st.projectiles) this.add(x, y, o.x, o.y, spriteHalf(o.kind));
-    if (st.pickup) this.add(x, y, st.pickup.x, st.pickup.y, 7);
-    stampThreats(this.ground, st, p, null, false);
+    this.x = x;
+    this.y = y;
+    this.x2 = x2;
+    this.y2 = y2;
+    for (const o of st.projectiles) this.add(o.x, o.y, spriteHalf(o.kind));
+    if (st.pickup) this.add(st.pickup.x, st.pickup.y, 7);
+    const b = this.figures && st.boss?.attack ? st.boss : null;
+    if (b && b.kind !== this.boss) this.body = bossLook((this.boss = b.kind), useNewBossArt(p)).box;
+    stampThreats(this.ground, st, p, b && this.body, false);
+    if (this.figures) for (const c of st.casters) casterCircles(c, st.tick, this.add);
   }
 
-  private add(cx: number, cy: number, x: number, y: number, r: number): void {
-    if (this.near >= NEAR || Math.abs(x - cx) > 60 || Math.abs(y - cy) > 60) return;
+  /** Dark round something `r` px big at (x, y), if it is near the picture. */
+  private readonly add = (x: number, y: number, r: number): void => {
+    const near = Math.max(Math.abs(x - this.x), Math.abs(y - this.y)) <= NEAR_PX || Math.max(Math.abs(x - this.x2), Math.abs(y - this.y2)) <= NEAR_PX;
+    if (near) this.mark(x, y, r + this.halo);
+  };
+
+  /** Dark within `r` px of (x, y) in this picture too (after `stamp`). */
+  mark(x: number, y: number, r: number): void {
+    if (this.near >= NEAR) return;
     this.nx[this.near] = Math.round(x);
     this.ny[this.near] = Math.round(y);
-    this.nr[this.near++] = (r + this.halo) * (r + this.halo);
+    this.nr[this.near++] = r * r;
   }
 
   private threatened(x: number, y: number): boolean {
@@ -113,6 +142,7 @@ export class FloorInk {
       const x = buf.x[i]!;
       const y = buf.y[i]!;
       const c = (this.threatened(x, y) ? this.dark : this.colors)[buf.col[i]!]!;
+      if (c < 0) continue;
       const alpha = buf.a[i]!;
       const same = c === col && alpha === a;
       if (w > 0 && same && y === y0 && x === x0 + w) {

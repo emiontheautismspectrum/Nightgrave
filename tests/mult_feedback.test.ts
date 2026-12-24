@@ -59,6 +59,24 @@ describe('multiplier feedback', () => {
     expect(labelSpot(s, B).y).toBeGreaterThan(h.y);
   });
 
+  it('a big weak thing is avoided only where that costs nothing; `beside`: two more places, left and right of the hero', () => {
+    const s = fresh().state;
+    const h = s.hero;
+    const at = (dx: number, dy: number, o: object = {}): { x: number; y: number; r: number } => ({ x: h.x + dx, y: h.y + dy, r: 1, ...o });
+    const above = labelSpot(s, B);
+    const hand = at(0, -26, { w: 24, r: 16, n: 0.5 }); // (the Monk's: src/render/palmView.ts)
+    expect(labelSpot(s, B, [hand]).y).toBeGreaterThan(h.y);
+    // a shot in every other place: rather on the hand than on one of them
+    expect(labelSpot(s, B, [hand, at(0, 16), at(-60, -18), at(60, -18), at(-60, 14), at(60, 14)])).toEqual(above);
+    // all six places taken: beside him, where nothing is
+    const taken = [at(0, -27), at(0, 16)];
+    expect(Math.abs(labelSpot(s, B, taken, 24).y - h.y)).toBeGreaterThanOrEqual(14);
+    const side = labelSpot(s, B, taken, 24, [16, 16], true);
+    expect(side.y).toBe(h.y - 4);
+    expect(Math.abs(side.x - h.x)).toBeGreaterThanOrEqual(12 + 8); // never on him
+    expect(labelSpot(s, B, [], 64, [16, 16], true)).toEqual(above); // else they change nothing
+  });
+
   it('Double Score is active exactly while the sim says so', () => {
     const s = fresh().state;
     expect(doubleActive(s)).toBe(false);

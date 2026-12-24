@@ -254,14 +254,42 @@ Shell (the phone-portrait console around the run screen; `tools/nglib/shell.py`,
 They are the only way to read these two parries, so they do not belong to effects v2: they look the same with and without it and are
 never hidden by a setting (steadier with reduced flashes or motion). Drawn in code on the floor, whole pixels, a pure half with
 all numbers and a thin view; under every telegraph, threat, pickup, prop and the hero. Dark (never gone) within 4.5 px of a threat
-or the pickup, so no gold lies on violet or red. A prop over them turns translucent. No violet, no red, no teal.
+or the pickup, so nothing bright lies on violet or red. A prop over them turns translucent. No violet, no red, no teal.
 
-- **The palm** (`src/render/monkPalm.ts`, `PALM`; `palmView.ts`): an open golden hand in the hero's parry, 85% opaque: wrist at his
-  body, five fingers fanned out to the edge, a faint web between them. It is the sim's zone (`zoneGeom`: aim +- arc / 2 at the parry
-  radius), whole on the first active tick; that it GROWS is told by three smaller outlines of the hand inside it that go out one by
-  one in the next ticks. After the pulse 8 ticks of a dithered hand that shrinks into his body: it stops nothing any more. At rest two
-  1 px ticks, 3 px long, mark the ends of the zone: 50%, and 25% while the parry recovers. Low effects or reduced flashes: no
-  outlines; reduced flashes: 60% opaque. The Monk has no golden shield, no bash and no dash chevron.
+- **The palm** (`src/render/palmArt.ts` the drawings, `monkPalm.ts` the strike and all numbers in `PALM`, `palmView.ts`): ONE large
+  open hand, five fingers up the screen, that flies out along the aim and pushes the shots away. Black-and-white ink: bright planes,
+  hard creases, sparse hatching in one grey, a heavy dark outline, light from the top left, a string of prayer beads round the wrist;
+  90% opaque. For every later change: never gold, violet, red or teal, no glow, no arc, ring or edge line, and no symbol or lettering
+  of any kind on or round it.
+  - It SHOWS the strike and is not the zone: the sim destroys shots anywhere in the 90 degree cone from tick 1 on. Every shot keeps
+    its own hit feedback. With the skilled bot (200 Hard seeds, 9622 shots) 34% of the shots die more than 4 px away from the place
+    where the hand strikes: 11% of those of the first tick (seven in ten die on it), 91% of the later ones, because the zone follows
+    his live aim and the hand does not. Against the hand as drawn on that very tick it is 69% (60% and 93%): on tick 1 it has only
+    just left him.
+  - White needs more care than gold: it also goes dark round a caster (the portal, the shade and its smoke, a stalker's eyes among the
+    trees) and round a boss with an attack on its way (`FloorInk`, `figures`; `casterCircles` in `src/render/keepOut.ts`). Behind a
+    boss at rest it stays white. The threats are looked up round the hand and round him: he may have walked on while it dissolves.
+  - Five drawn views in three sizes make eight directions: `side` (profile, the palm faces the push), `downSide` (three-quarter),
+    `down` (the palm), `upSide` and `up` (the back of the hand: knuckles and nails, a shade darker); the left ones are the exact
+    mirror images. View and way come from the aim at the press and are held; the hand goes along with him while the sim parries.
+  - | tick after the press | hand | its middle, share of the way |
+    |---|---|---|
+    | 1 | small, 10-12 x 16 px, fingers closed | 45% |
+    | 2 | medium, 18-22 x 26 px, they open | 72% |
+    | 3 | full, 22-30 x 37 px | 90% |
+    | 4 until the parry is over | the strike: full, its middle 27-29 px from his chest | 100% |
+    | 8 more | it stays where it struck and dissolves (ordered dither), 2 px further out | |
+
+    Its far side lies at the edge of the zone, aimed up 7 px beyond it, so that his head stays clear. At the strike two afterimages
+    (ticks 1 and 2) lie behind it, gone within 5 ticks, and two small curled clouds at the wrist, as faint, that go with it. Neither
+    is drawn near a threat at all.
+  - At rest only two 1 px ticks, 3 px long, at the ends of the zone: white, 50%; grey, 35%, while the parry recovers.
+  - A shot that dies in front of it leaves its gold spark on white: a small dark rim (4.6 px, shrinking) lies round it for its 16
+    ticks. The multiplier and points labels keep off the hand where that costs nothing (`LabelAvoid.n` in `labelSpot`).
+  - Low effects, reduced flashes or reduced motion: the full hand at the strike from tick 1 on, no flight, no afterimages, no clouds,
+    a plain fade within 4 ticks; with reduced flashes or motion 60% opaque.
+  - The Monk has no golden shield, no bash, no dash chevron and, with effects v2, no shockwave ring; the sparks stay.
+  - In code and not in the atlas, because it goes dark pixel by pixel round a threat and its white is none of the 22 palette colours.
 - **The ward** (`src/render/mageWard.ts`, `WARD_LOOK`; `wardView.ts`): the glyph `mage_ward` on a faint amber floor that is exactly the
   reach of the sim, and round it a clock of eight bone strokes that go out clockwise with the time it has left. It cannot be taken for a
   rune telegraph (violet, on a rune stone), a blood sigil (one closed red ring or a full red disc) or a pickup (small, solid, bobbing):
@@ -269,10 +297,10 @@ or the pickup, so no gold lies on violet or red. A prop over them turns transluc
 - **The blink**: `mage_blink_flash` where she vanished, her body at the landing place at once, in the last frame of `mage_blink` while
   the i-frames last. The flare of her parry burns behind her body (`parryLook: 'halo'`), so she is never hidden by it.
 - The shell has a lamp for the ward (lit while one lies on the ground) and none for the Monk.
-- Checks: `tests/monk_palm.test.ts`, `tests/mage_look.test.ts` (the pixels against `inParryZone` and the ward's reach, every setting),
-  `tests/shell.test.ts`, `tests/edge_markers.test.ts` (phones), `node tests-e2e/fx_audit.cjs mage monk` (threats with the effects
-  layer round the two). Pictures: `tests-e2e/new_hero_shots.cjs` writes
-  `docs/screenshots/h3_heroes/` (`palm.png`, `ward.png`, `hero_page.png`).
+- Checks: `tests/monk_palm.test.ts` (views, mirroring, the flight, no arc or edge, leftovers), `tests/mage_look.test.ts` (the ward's
+  pixels against its reach), both under every setting, `tests/shell.test.ts`, `tests/edge_markers.test.ts` (phones),
+  `node tests-e2e/fx_audit.cjs mage monk` (threats with the effects layer round the two). Pictures: `tests-e2e/new_hero_shots.cjs`
+  writes `docs/screenshots/h3_heroes/` (`palm.png`, `palm.gif`, `ward.png`, `hero_page.png`).
 
 ## Effects v2 (update stage U5, DARK behind `FX_V2` in `src/render/fxV2.ts`; preview `?fx=2`)
 
@@ -310,7 +338,7 @@ atlas so that no older frame moves (`ATLAS_FILL`), at most 6% of 512 x 1024 (the
 - Order: everything lies below the ground telegraphs (depth < 3). Only the pickup, its cues, the peal frame and the cut
   posts lie higher (997); a threat or the hero near a raised pickup is raised above it. Bright pixels drawn in code skip a
   keep-out grid round every threat and telegraph (`KeepOut`).
-- Sizes (stage U5c, a third smaller than the first version): parry ring 20 px, PERFECT 31 and 25, guard break 16, boss intro and
+- Sizes (stage U5c, a third smaller than the first version): parry ring 20 px, PERFECT 31 and 25 (none for the Monk), guard break 16, boss intro and
   death 64 and 49, pickup 15 in / 16 out, chain 28 in / 20 out, edge pulse 14 px deep; sparks and embers fly 60 to 70% as far.
   `tests/fx_v2_polish.test.ts` measures the reach of each on the real layer; `tests-e2e/fx_polish_shots.cjs` makes the
   before | after sheets `polish_*.png`.
