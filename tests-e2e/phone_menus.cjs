@@ -21,7 +21,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const now = new Date();
 const BOARD = {
   date: now.toISOString().slice(0, 10), serverNow: now.toISOString(),
-  top: ['Lantern', 'NightOwl', 'Ember_Ash'].map((n, i) => ({ rank: i + 1, name: n, score: 30000 - i * 4000, hero: i % 2 ? 'wisp' : 'knight', durationTicks: 6000, view: i === 1 ? 'zoomed' : 'full' })),
+  top: ['Lantern', 'NightOwl', 'Ember_Ash'].map((n, i) => ({ rank: i + 1, name: n, score: 30000 - i * 4000, hero: ['monk', 'wisp', 'mage'][i], durationTicks: 6000, view: i === 1 ? 'zoomed' : 'full' })),
   champion: { name: 'Lantern', message: 'Parry the night away' },
 };
 let failed = 0;

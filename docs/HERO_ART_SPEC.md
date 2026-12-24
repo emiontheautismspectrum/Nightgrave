@@ -15,8 +15,8 @@ not easier to hit, so the art must not promise a bigger body than it needs.
 |---|---|---|---|
 | `knight` | **24x24** | side, front, back | in the game (`tools/nglib/knight.py`) |
 | `wisp` | **16x18** (was 16x16) | omni (one set) | in the game, with his new art (`tools/nglib/wisp.py`) |
-| `mage` | **16x24** | side, front, back | drawn (`tools/nglib/mage.py`); dark with her rules: `?flags=newHeroes&hero=mage`, the look alone `?skin=mage` |
-| `monk` | **20x20** | side, front, back | drawn (`tools/nglib/monk.py`); dark with his rules: `?flags=newHeroes&hero=monk`, the look alone `?skin=monk` |
+| `mage` | **16x24** | side, front, back | in the game since 0.11.0 (`tools/nglib/mage.py`); the look alone over another hero: `?skin=mage` |
+| `monk` | **20x20** | side, front, back | in the game since 0.11.0 (`tools/nglib/monk.py`); the look alone over another hero: `?skin=monk` |
 
 ## Frames
 
@@ -167,11 +167,12 @@ the bottom of the box. Heights on the screen, in game px:
    in `ANIM` (`src/render/assets.ts`) uses the defaults of `heroViews.ts`; add side rows there only to change the rate.
 5. `npm run assets`, then `npm test`. `tests/fixtures/atlas_frames.json` (every frame of before stage H0,
    the Knight's since his new art) and
-   `tests/fixtures/look_production.json` protect the production look: they change only in a stage that is meant to replace
-   the art of a hero of the game (`RECORD_LOOK=1`; last: the 24x24 Knight). `fx_ghost_knight`, the afterimage of the dark
-   effects, is cut from the Knight's dash frame and has its size.
-6. Not covered by the table: the chain coils of the dark Toller (`chain_wrap_*`, 16x16, 4 px above the sim position). While
-   `FEATURES.newHeroes` is off the Monk's skin borrows the Knight's afterimage and cloak trail; with it on he has his own ink cloud, which must cover every pixel of `monk_dash`, `_dn` and `_up`, and the gold of its eye lies on theirs
+   `tests/fixtures/look_production.json` protect the production look: they change only in a stage that is meant to change
+   what a player sees (`RECORD_LOOK=1`; last: release 0.11.0). `look_dark.json` holds the look with every switch off and is
+   not recorded again. `fx_ghost_knight`, the afterimage of the effects layer before the new dash looks, is cut from the Knight's
+   dash frame and has its size.
+6. Not covered by the table: the chain coils of the Toller (`chain_wrap_*`, 16x16, 4 px above the sim position). In a preview
+   without `newHeroes` the Monk's skin borrows the Knight's afterimage and cloak trail; the game gives him his own ink cloud, which must cover every pixel of `monk_dash`, `_dn` and `_up`, and the gold of its eye lies on theirs
    (`src/render/dashArt.ts`; `tests/dash_fx.test.ts` fails when they are redrawn). The Mage has no afterimage: she jumps, only the motes stay behind.
 
 ## When a pose is shown

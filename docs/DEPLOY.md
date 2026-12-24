@@ -256,15 +256,18 @@ Verified runs go on the board, forged or broken ones are rejected (the reason is
 npm run verify:replay -- submission.json
 ```
 
+   It also plays a replay file. A file of 0.10.0 is played under the rules of 0.10.0, and the answer says so; a file of any
+   other version is refused with a message that names it (`tools/verify/replayFile.ts`).
+
 **Minutes budget.** Public repositories have unlimited Actions minutes. A private repository has 2,000 free minutes per
 month, and every run is billed as at least 1 minute (a run takes ~30-40 s: checkout, cached `npm ci`, early exit
 when nothing is pending). Every 20 minutes = 72 runs/day = ~2,160 billed minutes/month: slightly OVER the free 2,000
 for a private repo. For a private repo change the schedule in `.github/workflows/verify.yml` to every 30 minutes
 (`*/30 * * * *`, ~1,440 minutes/month) or every hour (`0 * * * *`, ~720). Players then wait up to 30-60 minutes.
 
-**Updating the game.** The verifier rejects runs recorded with a different tuning or client version (`outdated`).
-Deploy new versions (Worker, Pages and the repository the Action runs from) right after 00:00 UTC, when the day's
-board is new, so as few pending runs as possible are caught between versions.
+**Updating the game.** The verifier judges runs of its own tuning and client version only. Any other run is `outdated`: it is left
+in the queue (`skipped (other version)`) and expires after 2 days. So a rules change needs the order of "Upgrading the game" below
+(queue emptied with the OLD code first), and goes live with a new date: right after 00:00 UTC.
 
 ## Free-plan limits to keep in mind
 
@@ -330,9 +333,14 @@ Order for such an update (for example the multiplier fix, version 0.8.0, which c
 4. Enable the workflow again. Players with an old page open get "Game updated: reload the page" when they submit; a
    reload fixes it.
 
+Pages publishes the merge by itself within a minute or so, the Worker waits for you: in between, the old Worker refuses the new
+page's runs without writing anything. When an update changes what a seed plays like (spawns, waves, bosses), also pause
+submissions from just before 00:00 UTC until the new Worker is live, so that no date mixes two rule sets
+([RELEASE_0_11_0.md](RELEASE_0_11_0.md) is that variant, step by step, with the commands and the way back).
+
 The heroes pass (version 0.9.0) is such an update, and more: the hero is now part of the replay CORE (binary log
 format 2). An old Worker refuses a 0.9.0 submission as `outdated` without writing anything (checked by
-`npm run e2e:old-worker`, which runs the Worker code of `origin/main` locally against an in-memory database), and the
+`npm run e2e:old-worker`, which runs the Worker code of the version before locally against an in-memory database), and the
 new Worker / verifier refuse old-format logs. So the steps above are mandatory, in that order: pause the verifier,
 drain the queue with the OLD code, merge, deploy the Worker and Pages together (no new D1 migration), enable the
 verifier. Today's board keeps its already verified entries; both heroes share one daily board.
@@ -341,10 +349,14 @@ Mobile UI pass 2 (version 0.10.0) is such an update too: the Knight's aim rule c
 movement), so the tuning fingerprint and `CLIENT_VERSION` changed. Same order: pause the verifier, drain the queue with
 the OLD code, merge, deploy the Worker and Pages together, enable the verifier. No D1 migration.
 
-The Mage and the Monk (`FEATURES.newHeroes`, docs/FEATURES.md) are merged DARK: nothing to deploy, the Worker refuses their
-runs. Switching the flag on is such an update (the fingerprint and `CLIENT_VERSION` change, and the Worker learns the two
-names from the same shared list): the same order, no D1 migration (the `hero` columns are plain text). A page that was open
-before the update leaves out the rows of heroes it does not know; a reload fixes it.
+The 0.11.0 release (version 0.11.0) is such an update, the largest so far: the feature blocks `patternPack`, `bosses`, `bossOrder`,
+`bossMotion`, `bossMoves` and `newHeroes` go live (docs/FEATURES.md), so the tuning fingerprint (`f0214eba` -> `c436b153`) and
+`CLIENT_VERSION` changed, and the Worker learns the Mage and the Monk from the same shared list. Same order: pause the verifier,
+drain the queue with the OLD code, merge, deploy the Worker and Pages together, enable the verifier; and, because the same seed
+plays differently now, submissions are paused round midnight UTC. **Follow [RELEASE_0_11_0.md](RELEASE_0_11_0.md)**, which has every
+step, the check list and the rollback. No D1 migration (the `hero` columns are plain text). Today's board keeps its already verified
+entries; all four heroes share one daily board. A page that was open before the update leaves out the rows of heroes it does not
+know; a reload fixes it. The new effects and the light (`FX_V2`, `LIGHT_V2`) are render only and need none of this.
 
 iOS caches an installed web app (Add to Home Screen): after a deploy the app picks up the new build only after it is
 fully closed (swiped away) and opened again; the icon, the name and the manifest (display mode, status bar style) are
@@ -352,5 +364,5 @@ read when the app is added, so a player may need to remove it and add it to the 
 status bar style.
 
 Preview without Cloudflare (nothing is deployed): `npm install`, then `npm run dev` and open
-`http://localhost:5173/?hero=knight` or `?hero=wisp` (dev-only override, never saved, absent from production
-builds; the dark heroes: `?flags=newHeroes&hero=mage` or `monk`). For the board flow locally: `npx wrangler dev --port 8787 --local` in `server/` and `npm run e2e:board`.
+`http://localhost:5173/?hero=knight` (or `wisp`, `mage`, `monk`; dev-only override, never saved, absent from production
+builds; more of these words in docs/FEATURES.md "Dev preview"). For the board flow locally: `npx wrangler dev --port 8787 --local` in `server/` and `npm run e2e:board`.

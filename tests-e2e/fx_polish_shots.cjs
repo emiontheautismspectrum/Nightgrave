@@ -19,8 +19,8 @@ const SHOTS = [
   ['1_no_red', L.boss('lich', '2026-11-17'), 's.boss', 70, null, 480, 270, 1],
   ['1_no_red', { ...L.boss('lich', '2026-11-17'), query: `${L.boss('lich', '2026-11-17').query}&attack=grasp` }, 's.boss && s.boss.attack && s.tick >= s.boss.attack.windStart + 14', 0, null, 480, 270, 1],
   // 2. a full screen of threats
-  ['2_glows', { ...L.day('2026-11-05'), query: 'play=1&wave=8' }, 's.projectiles.length >= 22', 10, null, 480, 270, 1],
-  ['2_glows', { ...L.day('2026-11-05'), query: 'play=1&wave=8' }, 's.projectiles.length >= 22', 10, HERO, 160, 90, 3],
+  ['2_glows', { ...L.day('2026-11-02'), query: 'play=1&wave=8' }, 's.projectiles.length >= 22', 10, null, 480, 270, 1],
+  ['2_glows', { ...L.day('2026-11-02'), query: 'play=1&wave=8' }, 's.projectiles.length >= 22', 10, HERO, 160, 90, 3],
   // 3. a parry beside a rune (8 and 18 ticks after it)
   ['3_rune', d1, 's.tick >= 169', 8, '{ x: 225, y: 104 }', 150, 84, 3],
   ['3_rune', d1, 's.tick >= 226', 14, '{ x: 250, y: 172 }', 150, 84, 3],

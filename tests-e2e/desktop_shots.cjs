@@ -18,8 +18,8 @@ const date = now.toISOString().slice(0, 10);
 const names = ['NightOwl', 'Ember_Ash', 'Rune.Keeper', 'Wisp42', 'Graveborn', 'MothQueen', 'Ludo', 'Stonewall', 'Kira'];
 const BOARD = {
   date, serverNow: now.toISOString(),
-  top: [{ rank: 1, name: 'Lantern', score: 48210, hero: 'wisp', durationTicks: 9000, view: 'full' },
-    ...names.slice(0, 7).map((n, i) => ({ rank: i + 2, name: n, score: 40000 - i * 3700, hero: i % 2 ? 'wisp' : 'knight', durationTicks: 7000 - i * 400, view: i === 2 ? 'zoomed' : 'full' }))],
+  top: [{ rank: 1, name: 'Lantern', score: 48210, hero: 'mage', durationTicks: 9000, view: 'full' },
+    ...names.slice(0, 7).map((n, i) => ({ rank: i + 2, name: n, score: 40000 - i * 3700, hero: ['knight', 'wisp', 'monk', 'mage'][i % 4], durationTicks: 7000 - i * 400, view: i === 2 ? 'zoomed' : 'full' }))],
   champion: { name: 'Lantern', message: 'The night is long, but the parry is longer!' },
 };
 

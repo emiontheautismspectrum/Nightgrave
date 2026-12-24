@@ -22,7 +22,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const now = new Date();
 const BOARD = {
   date: now.toISOString().slice(0, 10), serverNow: now.toISOString(),
-  top: ['Lantern', 'NightOwl', 'Ember_Ash', 'Rune.Keeper', 'Wisp42', 'Graveborn', 'MothQueen', 'Ludo', 'Stonewall', 'Kira'].map((n, i) => ({ rank: i + 1, name: n, score: 48000 - i * 3900, hero: i % 2 ? 'wisp' : 'knight', durationTicks: 9000 - i * 500, view: i % 3 === 1 ? 'zoomed' : 'full' })),
+  top: ['Lantern', 'NightOwl', 'Ember_Ash', 'Rune.Keeper', 'Wisp42', 'Graveborn', 'MothQueen', 'Ludo', 'Stonewall', 'Kira'].map((n, i) => ({ rank: i + 1, name: n, score: 48000 - i * 3900, hero: ['knight', 'wisp', 'mage', 'monk'][i % 4], durationTicks: 9000 - i * 500, view: i % 3 === 1 ? 'zoomed' : 'full' })),
   champion: { name: 'Lantern', message: 'The night is long, but the parry is longer!' },
 };
 let failed = 0;

@@ -75,11 +75,11 @@ function takeOver(o) {
 
 /**
  * Open one scenario and load it (no tick has run yet).
- * o: { url, date, query, phone, settings, hero, difficulty, reducedMotion, dpr }
+ * o: { url, date, query, phone, viewport, settings, hero, difficulty, reducedMotion, dpr }
  */
 async function open(browser, o) {
   const ctx = await browser.newContext({
-    ...(o.phone ? { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true } : { viewport: { width: 1280, height: 720 } }),
+    ...(o.phone ? { viewport: o.viewport ?? { width: 390, height: 844 }, hasTouch: true, isMobile: true } : { viewport: o.viewport ?? { width: 1280, height: 720 } }),
     deviceScaleFactor: o.dpr ?? 1,
     reducedMotion: o.reducedMotion ? 'reduce' : 'no-preference',
   });
