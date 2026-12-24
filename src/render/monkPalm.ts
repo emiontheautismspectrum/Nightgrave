@@ -28,20 +28,24 @@ export const PALM = {
   /** The middle of the full hand at the strike, px from the chest along the aim: its far side lies at the edge of the zone. */
   reach: { side: 29, downSide: 28, down: 28, upSide: 27, up: 27 } as Readonly<Record<PalmLook, number>>,
   /** The flight on ticks 1, 2, 3: size of the hand (index into PALM_ART) and share of the way. From tick 4 on it strikes: full, all the way. */
-  flight: [[0, 0.45], [1, 0.72], [2, 0.9]] as readonly (readonly [number, number])[],
-  /** The first two stages stay behind the strike as afterimages: opacity on tick 4 (small, medium), and what each tick takes. */
-  ghosts: [0.3, 0.45] as readonly number[],
+  flight: [[1, 0.72], [1, 0.81], [1, 0.9]] as readonly (readonly [number, number])[],
+  /** Two afterimages lie behind the strike, the small hand and the medium one: size, share of the way, opacity on tick 4; and what each tick takes. */
+  ghosts: [[0, 0.45, 0.3], [1, 0.72, 0.45]] as readonly (readonly [number, number, number])[],
   ghostFade: 0.1,
   /** Two clouds at the wrist from the strike on: opacity of their lines and of the inside; px from the middle of the hand to their inner and upper edge. */
   cloud: 0.45,
   cloudFill: 0.14,
   cloudX: 7,
   cloudY: 13,
-  /** When the parry is over it dissolves where it struck (ticks), dithered, a last px or two outwards; it stops nothing any more. */
-  dissolve: 8,
+  /** When the parry is over it stops nothing any more: it lies where it struck, whole, for `hold` ticks, spent: at this share of its live opacity... */
+  hold: 14,
+  held: 0.65,
+  /** ...then it dissolves there (ticks), dithered, a last px or two outwards. */
+  dissolve: 16,
   drift: 2,
-  /** Low effects, reduced flashes or reduced motion: no flight, it stands at the strike at once and fades within this many ticks. */
-  quick: 4,
+  /** Low effects, reduced flashes or reduced motion: no flight, it stands at the strike at once; these ticks of hold, then of a plain fade. */
+  quickHold: 8,
+  quick: 8,
   /** At rest: a tick at each end of the zone, its length (px) and opacity: white when ready, grey and dim while the parry recovers. */
   tickPx: 3,
   tick: 0.5,
@@ -118,11 +122,19 @@ function put(s: PalmStrike, size: number, way: number, push: number, out: PalmPl
   return out;
 }
 
+/** How many ticks the hand is still there when the parry is over: the hold, then the dissolve (`steady`: the fade). */
+export const palmLinger = (steady: boolean): number => (steady ? PALM.quickHold + PALM.quick : PALM.hold + PALM.dissolve);
+/** How much of the hand is left `over` ticks after the end of the parry: 1 to the end of the hold, then less on every tick, 0 = nothing. */
+function palmLeft(over: number, steady: boolean): number {
+  const k = over - (steady ? PALM.quickHold : PALM.hold);
+  return k <= 0 ? 1 : Math.max(0, 1 - k / ((steady ? PALM.quick : PALM.dissolve) + 1));
+}
+
 /** The hand `age` ticks after the press (1 = the first picture), `over` ticks after the end of the parry (0 = it is live). */
 export function palmPlace(s: PalmStrike, age: number, over: number, steady: boolean, out: PalmPlace): PalmPlace {
   const f = steady || over > 0 ? undefined : PALM.flight[Math.max(1, age) - 1];
   if (f) return put(s, f[0], f[1], 0, out);
-  return put(s, 2, 1, steady ? 0 : Math.round((PALM.drift * over) / PALM.dissolve), out);
+  return put(s, 2, 1, steady ? 0 : Math.round((PALM.drift * Math.max(0, over - PALM.hold)) / PALM.dissolve), out);
 }
 
 // ---------------------------------------------------------------- pixels
@@ -160,25 +172,27 @@ const here: PalmPlace = { size: 0, dx: 0, dy: 0 };
 
 /** The whole picture of a parry: the hand, then what is behind it (arguments: `palmPlace`); `opacity` of the hand. */
 export function palmPixels(out: PixelBuf, s: PalmStrike, age: number, over: number, steady: boolean, opacity: number): void {
-  const left = 1 - over / ((steady ? PALM.quick : PALM.dissolve) + 1);
+  const left = palmLeft(over, steady);
   if (left <= 0) return;
+  const held = over > 0 ? PALM.held : 1;
   picture++;
   const art = PALM_ART[PALM_LOOKS[s.sector]!];
   palmPlace(s, age, over, steady, here);
   const { size, dx, dy } = here;
-  const sieve = steady ? 0 : (1 - left) * 16;
-  const alpha = opacity * (steady ? left : 0.5 + 0.5 * left);
+  const sieve = steady ? 0 : Math.min(15, (1 - left) * 16); // (the last 16th of the pixels lasts to the last tick)
+  const alpha = opacity * held * (steady ? left : 0.5 + 0.5 * left);
   stamp(out, s, art[size]!, dx, dy, false, SOLID, alpha, alpha, sieve);
   const struck = age - PALM.flight.length;
   if (steady || struck < 1) return;
   const cx = PALM.cloudX + (CLOUD_ART.w >> 1);
   const cy = dy + PALM.cloudY + (CLOUD_ART.h >> 1);
-  stamp(out, s, CLOUD_ART, dx - cx - 1, cy, false, FAINT, PALM.cloud * left, PALM.cloudFill * left, sieve);
-  stamp(out, s, CLOUD_ART, dx + cx, cy, true, FAINT, PALM.cloud * left, PALM.cloudFill * left, sieve);
+  const cloud = held * left;
+  stamp(out, s, CLOUD_ART, dx - cx - 1, cy, false, FAINT, PALM.cloud * cloud, PALM.cloudFill * cloud, sieve);
+  stamp(out, s, CLOUD_ART, dx + cx, cy, true, FAINT, PALM.cloud * cloud, PALM.cloudFill * cloud, sieve);
   for (let i = PALM.ghosts.length - 1; i >= 0; i--) {
-    const a = PALM.ghosts[i]! - PALM.ghostFade * (struck - 1);
+    const f = PALM.ghosts[i]!;
+    const a = f[2] - PALM.ghostFade * (struck - 1);
     if (a < 0.03) continue;
-    const f = PALM.flight[i]!;
     put(s, f[0], f[1], 0, here);
     stamp(out, s, art[f[0]]!, here.dx, here.dy, false, FAINT, a, a, 0);
   }

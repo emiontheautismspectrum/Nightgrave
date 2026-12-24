@@ -76,8 +76,11 @@ async function open(browser, url, hero, o = {}) {
 }
 
 /** The Monk's palm: which ticks after the press the sheet shows; the film has all of them up to FILM. */
-const PALM_TICKS = [[1, 'tick 1'], [2, 'tick 2'], [3, 'tick 3'], [4, 'tick 4: the strike'], [8, 'tick 8: it dissolves'], [30, 'recovering']];
-const FILM = 15;
+const PALM_TICKS = [
+  [1, 'tick 1'], [2, 'tick 2'], [3, 'tick 3'], [4, 'tick 4: the strike'], [6, 'tick 6: held, spent'], [19, 'tick 19: still held'],
+  [23, 'tick 23: it dissolves'], [27, 'tick 27'], [31, 'tick 31'], [35, 'tick 35: its last'], [36, 'tick 36: recovering'],
+];
+const FILM = 37; // (two ticks more than it lasts)
 async function palmRow(browser, url, label, deg, o = {}, threats = []) {
   const t = await open(browser, url, 'monk', o);
   const film = [];

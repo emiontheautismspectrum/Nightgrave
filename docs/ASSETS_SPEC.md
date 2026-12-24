@@ -264,30 +264,37 @@ or the pickup, so nothing bright lies on violet or red. A prop over them turns t
   - It SHOWS the strike and is not the zone: the sim destroys shots anywhere in the 90 degree cone from tick 1 on. Every shot keeps
     its own hit feedback. With the skilled bot (200 Hard seeds, 9622 shots) 34% of the shots die more than 4 px away from the place
     where the hand strikes: 11% of those of the first tick (seven in ten die on it), 91% of the later ones, because the zone follows
-    his live aim and the hand does not. Against the hand as drawn on that very tick it is 69% (60% and 93%): on tick 1 it has only
-    just left him.
+    his live aim and the hand does not. Against the hand as drawn on that very tick it is 49% (30% and 95%); it was 69% (60% and 93%)
+    while the flight began with the small hand, which on tick 1 had only just left him.
   - White needs more care than gold: it also goes dark round a caster (the portal, the shade and its smoke, a stalker's eyes among the
     trees) and round a boss with an attack on its way (`FloorInk`, `figures`; `casterCircles` in `src/render/keepOut.ts`). Behind a
-    boss at rest it stays white. The threats are looked up round the hand and round him: he may have walked on while it dissolves.
+    boss at rest it stays white. The threats are looked up round the hand and round him: he may have walked on while it lies there. That is done anew on every tick, also while the hand itself stands still: a shot that
+    flies through the spent hand takes its dark rim with it.
   - Five drawn views in three sizes make eight directions: `side` (profile, the palm faces the push), `downSide` (three-quarter),
     `down` (the palm), `upSide` and `up` (the back of the hand: knuckles and nails, a shade darker); the left ones are the exact
     mirror images. View and way come from the aim at the press and are held; the hand goes along with him while the sim parries.
   - | tick after the press | hand | its middle, share of the way |
     |---|---|---|
-    | 1 | small, 10-12 x 16 px, fingers closed | 45% |
-    | 2 | medium, 18-22 x 26 px, they open | 72% |
-    | 3 | full, 22-30 x 37 px | 90% |
-    | 4 until the parry is over | the strike: full, its middle 27-29 px from his chest | 100% |
-    | 8 more | it stays where it struck and dissolves (ordered dither), 2 px further out | |
+    | 1 | medium, 18-22 x 26 px, the fingers open | 72% |
+    | 2 | medium | 81% |
+    | 3 | medium | 90% |
+    | 4 until the parry is over | the strike: full, 22-30 x 37 px, its middle 27-29 px from his chest | 100% |
+    | 14 more: the hold | whole and still on the floor where it struck, at 65% of its live opacity: spent | 100% |
+    | 16 more: the dissolve | from there it dissolves (ordered dither), 2 px further out | |
+
+    A parry without ember charges is drawn for 35 ticks (0.58 s): 5 live, 14 + 16 after it. The hand stops nothing once the parry is
+    over. It neither goes along with him nor turns any more; the next parry takes its place on its first tick, death, a restart and
+    another hero remove it at once. A prop over it is translucent and the labels keep off it as long as anything of it is there.
 
     Its far side lies at the edge of the zone, aimed up 7 px beyond it, so that his head stays clear. At the strike two afterimages
-    (ticks 1 and 2) lie behind it, gone within 5 ticks, and two small curled clouds at the wrist, as faint, that go with it. Neither
-    is drawn near a threat at all.
+    (the small hand, 10-12 x 16 px, at 45% of the way, and the medium one at 72%) lie behind it, gone within 5 ticks, and two small
+    curled clouds at the wrist, as faint, that are held and dissolve with it. Neither is drawn near a threat at all.
   - At rest only two 1 px ticks, 3 px long, at the ends of the zone: white, 50%; grey, 35%, while the parry recovers.
   - A shot that dies in front of it leaves its gold spark on white: a small dark rim (4.6 px, shrinking) lies round it for its 16
     ticks. The multiplier and points labels keep off the hand where that costs nothing (`LabelAvoid.n` in `labelSpot`).
   - Low effects, reduced flashes or reduced motion: the full hand at the strike from tick 1 on, no flight, no afterimages, no clouds,
-    a plain fade within 4 ticks; with reduced flashes or motion 60% opaque.
+    held for 8 ticks at 65% like the other one, then a plain fade within 8 (21 ticks, 0.35 s); live 60% opaque with reduced flashes
+    or motion.
   - The Monk has no golden shield, no bash, no dash chevron and, with effects v2, no shockwave ring; the sparks stay.
   - In code and not in the atlas, because it goes dark pixel by pixel round a threat and its white is none of the 22 palette colours.
 - **The ward** (`src/render/mageWard.ts`, `WARD_LOOK`; `wardView.ts`): the glyph `mage_ward` on a faint amber floor that is exactly the
@@ -297,7 +304,7 @@ or the pickup, so nothing bright lies on violet or red. A prop over them turns t
 - **The blink**: `mage_blink_flash` where she vanished, her body at the landing place at once, in the last frame of `mage_blink` while
   the i-frames last. The flare of her parry burns behind her body (`parryLook: 'halo'`), so she is never hidden by it.
 - The shell has a lamp for the ward (lit while one lies on the ground) and none for the Monk.
-- Checks: `tests/monk_palm.test.ts` (views, mirroring, the flight, no arc or edge, leftovers), `tests/mage_look.test.ts` (the ward's
+- Checks: `tests/monk_palm.test.ts` (views, mirroring, the flight, the hold and the dissolve, no arc or edge, leftovers), `tests/mage_look.test.ts` (the ward's
   pixels against its reach), both under every setting, `tests/shell.test.ts`, `tests/edge_markers.test.ts` (phones),
   `node tests-e2e/fx_audit.cjs mage monk` (threats with the effects layer round the two). Pictures: `tests-e2e/new_hero_shots.cjs`
   writes `docs/screenshots/h3_heroes/` (`palm.png`, `palm.gif`, `ward.png`, `hero_page.png`).
