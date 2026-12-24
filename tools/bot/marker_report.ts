@@ -4,8 +4,8 @@
  * immortal (tools/bot/immortal.ts), so the late waves and whole boss fights are seen to their end.
  * Run: npx vite-node tools/bot/marker_report.ts [seeds=100] [phone="iPhone 14"] [check]   (one process per scene)
  *
- * Scenes: waves 6+ (the production rules, and with every dark block), 30 s each; the first fight against each boss with
- * the dark blocks on: every third seed as it is, the others with one attack forced (firstBoss, forceAttack).
+ * Scenes: waves 6+ (the production rules, and with the hunts too), 30 s each; the first fight against each boss with the
+ * hunts on: every third seed as it is, the others with one attack forced (firstBoss, forceAttack).
  * Per scene, before / after: markers per tick (mean / p95 / max), the share of ticks with more than 3 on one edge, and
  * blinks (a marker on the screen for less than 10 ticks) per minute; then the price: which share of the raw markers is shown by
  * a neighbour, how far it is (mean / p95 px) and the broken promises (`hidden` of tests/marker_tools.ts).
@@ -15,7 +15,7 @@
 import { execFile } from 'node:child_process';
 import { availableParallelism } from 'node:os';
 import { promisify } from 'node:util';
-import { withFeatures } from '../../src/data/features';
+import { productionWith } from '../../src/data/features';
 import type { ViewRect } from '../../src/render/camera';
 import type { EdgeMarker } from '../../src/render/edgeMarkers';
 import { clusterMarkers, edgeOf, MARKER_RULES, MarkerMemory, type MarkerRules } from '../../src/render/markerView';
@@ -28,18 +28,18 @@ const N = Number(ARGS[0] ?? 100);
 const PHONE = ARGS[1] ?? 'iPhone 14';
 if (!PHONES[PHONE]) throw new Error(`phones: ${Object.keys(PHONES).join(', ')}`);
 const RULES: MarkerRules = { ...MARKER_RULES, ...(JSON.parse(process.env.NG_MARKERS ?? '{}') as Partial<MarkerRules>) };
-const DARK = withFeatures('bosses', 'bossOrder', 'bossMotion', 'bossMoves', 'knot', 'briar', 'patternPack');
+const ALL = productionWith('knot', 'briar');
 const BLINK = 10;
 
 type Scene = (seed: number) => Partial<MarkerRun>;
 const fight = (kind: BossKind): Scene => (seed) => {
   const list = BOSS_ATTACKS[kind];
   const pattern = list[Math.floor(seed / 3) % list.length]!;
-  return { startWave: 3, ticks: 60 * 60, oneFight: true, features: DARK, firstBoss: kind, ...(seed % 3 ? { forceAttack: { boss: kind, pattern } } : {}) };
+  return { startWave: 3, ticks: 60 * 60, oneFight: true, features: ALL, firstBoss: kind, ...(seed % 3 ? { forceAttack: { boss: kind, pattern } } : {}) };
 };
 const SCENES: Record<string, Scene> = {
-  'waves 6+ (today)': () => ({ startWave: 6, ticks: 1800 }),
-  'waves 6+ (dark blocks)': () => ({ startWave: 6, ticks: 1800, features: DARK }),
+  'waves 6+ (production)': () => ({ startWave: 6, ticks: 1800 }),
+  'waves 6+ (and the hunts)': () => ({ startWave: 6, ticks: 1800, features: ALL }),
   'boss eye': fight('eye'), 'boss lich': fight('lich'), 'boss thorn': fight('thorn'), 'boss toller': fight('toller'),
 };
 

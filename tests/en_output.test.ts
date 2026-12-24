@@ -2,6 +2,7 @@
  * The English UI text, frozen: every string the pure UI builders produce (menu pages in every state, the hint cards and
  * control lines, server reason texts, best-score rows, hero lines). Recorded BEFORE the localisation layer; with the
  * language set to English the output must stay byte-for-byte identical (tests/__snapshots__/en_output.test.ts.snap).
+ * Re-recorded once since, for 0.11.0: the rows and lines of the Mage and the Monk, and the facing line for four heroes.
  */
 import { describe, expect, it, vi } from 'vitest';
 

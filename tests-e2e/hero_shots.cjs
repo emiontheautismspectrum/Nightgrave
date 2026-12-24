@@ -1,6 +1,6 @@
 /**
- * Hero mechanics screenshots (smoke build, ticks stepped by the script): assets/preview/knight_arc.png (the shield arc
- * around the aim during a parry, the faint aim indicator and the guard pips) and wisp_trail.png (the ember trail right
+ * Hero mechanics screenshots (smoke build, ticks stepped by the script): assets/preview/knight_arc.png (the Knight's golden
+ * shield during a parry, the band that is his parry zone, and the guard pips) and wisp_trail.png (the ember trail right
  * after a dash). Crops of the 3x canvas (pixel-exact). Run: node tests-e2e/hero_shots.cjs
  */
 const { chromium } = require('playwright');
@@ -46,7 +46,7 @@ async function shoot(b, hero, file, act) {
   const b = await chromium.launch();
   let fails = 0;
   try {
-    // Knight: three parries of real orbs fill the guard (pips), then a pulse toward the upper right shows the arc
+    // Knight: three parries of real orbs fill the guard (pips), then a pulse toward the upper right shows the shield
     const k = await shoot(b, 'knight', 'knight_arc.png', async ({ dbg, step, mouse, page }) => {
       await mouse(240, 135);
       for (let i = 0, tries = 0; i < 20000; i++) {

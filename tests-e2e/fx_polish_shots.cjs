@@ -1,8 +1,8 @@
 /**
- * Stage U5c, before | after of the author's five corrections of the effects v2 look: the same seeds, bot and ticks with
- * `?fx=2` in ANOTHER checkout (the code before the stage) and in this one. tools/fx_sheet.py writes
- * docs/screenshots/fx_v2/polish_<file>.png (left = before).
- * Run: node tests-e2e/fx_polish_shots.cjs <checkout before the stage> [--keep dir] [files]
+ * Before | after of a change to the effects look (written for stage U5c, the author's five corrections): the same seeds, bot
+ * and ticks in ANOTHER checkout and in this one, the effects without the light. Both must play the SAME RULES (the ticks are
+ * compared). tools/fx_sheet.py writes docs/screenshots/fx_v2/polish_<file>.png (left = before).
+ * Run: node tests-e2e/fx_polish_shots.cjs <checkout before the change> [--keep dir] [files]
  */
 const fs = require('node:fs');
 const os = require('node:os');
@@ -46,7 +46,7 @@ const SHOTS = [
   const ki = args.indexOf('--keep');
   const keep = ki >= 0 ? args.splice(ki, 2)[1] : null;
   const other = args.shift();
-  if (!other) throw new Error('usage: node tests-e2e/fx_polish_shots.cjs <checkout before the stage> [--keep dir] [files]');
+  if (!other) throw new Error('usage: node tests-e2e/fx_polish_shots.cjs <checkout before the change> [--keep dir] [files]');
   const tmp = keep ?? fs.mkdtempSync(path.join(os.tmpdir(), 'fx_polish-'));
   fs.mkdirSync(tmp, { recursive: true });
   const srv = await Promise.all([L.serve(path.resolve(other), 4316), L.serve(L.ROOT, 4317)]);
@@ -59,7 +59,7 @@ const SHOTS = [
       try {
         const got = [];
         for (const side of [0, 1]) {
-          const p = await L.open(browser, { url: srv[side].url, ...o, query: `${o.query}&fx=2` });
+          const p = await L.open(browser, { url: srv[side].url, ...o, query: `${o.query}&fx=2&light=0` });
           const t = await L.run(p.page, when, 3600);
           if (t <= 0) throw new Error(`the moment never came (${when})`);
           if (after) await L.run(p.page, 'false', after);

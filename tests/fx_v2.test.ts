@@ -1,4 +1,4 @@
-// Update stage U5: effects and atmosphere (render only, dark behind FX_V2).
+// Update stage U5: effects and atmosphere (render only, behind FX_V2, live since 0.11.0).
 import { describe, expect, it } from 'vitest';
 import { FEATURES } from '../src/data/features';
 import atlas from '../assets/atlas/nightgrave.json';
@@ -17,11 +17,12 @@ describe('?relief=1', () => {
 });
 
 describe('FX_V2 switch', () => {
-  it('is off in production', () => {
-    expect(FX_V2).toBe(false);
+  it('is on in production', () => {
+    expect(FX_V2).toBe(true);
   });
 
-  it('the dev parameter works alone, with flags, and only with the value 2', () => {
+  it('the dev parameter works alone, with flags, and only with the values 2 (on) and 0 (off)', () => {
+    expect(parse('fx=0')).toEqual({ features: FEATURES, flags: [], fx: false });
     expect(parse('fx=2')).toEqual({ features: FEATURES, flags: [], fx: true }); // the production rules
     const both = parse('flags=bosses,bossMotion&boss=toller&fx=2')!;
     expect(both.fx).toBe(true);

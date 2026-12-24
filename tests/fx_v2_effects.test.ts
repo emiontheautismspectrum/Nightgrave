@@ -1,18 +1,23 @@
-// The FX_V2 layer on the real GameScene (tests/fake_phaser.ts): what it draws, where, and under which setting.
+// The FX_V2 layer on the real GameScene (tests/fake_phaser.ts): what it draws, where, and under which setting. The layer
+// alone, on the rules of 0.10.0; with every switch of production on: tests/weak_devices.test.ts, tests/release_look.test.ts.
 import { beforeAll, describe, expect, it, vi } from 'vitest';
-import { FEATURES, withFeatures } from '../src/data/features';
+import { withFeatures } from '../src/data/features';
 import type { BossKind } from '../src/sim/state';
 import { dailySeed } from '../src/daily';
 import { SCENE } from '../src/render/bossScene';
 import { FX, FX_COL, FX_DEPTH } from '../src/render/fxV2';
+import { RIM } from '../src/render/threatRim';
 import { fakeBrowser, type FakeObject } from './fake_phaser';
 import { describeObject, startScene, type LookRun, type Scene } from './look_tools';
+import { DARK } from './pins';
 
 vi.mock('phaser', async () => ({ default: (await import('./fake_phaser')).Phaser }));
 beforeAll(() => fakeBrowser());
 
-const day = (d: string, extra: Partial<LookRun> = {}): LookRun => ({ seed: dailySeed(d), hero: 'knight', preview: { features: FEATURES, fx: true }, ...extra });
+const day = (d: string, extra: Partial<LookRun> = {}): LookRun => ({ seed: dailySeed(d), hero: 'knight', preview: { features: DARK, fx: true, light: false }, ...extra });
 const isFx = (o: FakeObject): boolean => o.depth >= 2 && o.depth < 3;
+/** The dark rim under the threats: no effect, it is there as long as they are (tests/threat_rim.test.ts). */
+const isRim = (o: FakeObject): boolean => Math.abs(o.depth - FX_DEPTH.rim) < 1e-9;
 /** Play to `tick`, calling `each` after every frame. */
 async function play(r: LookRun, tick: number, each?: (s: Scene) => void): Promise<Scene> {
   const run = await startScene(r);
@@ -28,7 +33,7 @@ describe('light and depth', () => {
     const faded: Record<string, number[]> = { true: [], false: [] };
     const lines = async (fx: boolean): Promise<string[]> => {
       const out: string[] = [];
-      await play(day('2026-11-02', { preview: { features: FEATURES, fx } }), 700, (s) => {
+      await play(day('2026-11-02', { preview: { features: DARK, fx, light: false } }), 700, (s) => {
         if (s.sim.state.tick % 25) return;
         // (the pickup is raised and popups may be left out: both have their own tests; the golden shield takes the place of
         // the Knight's old arc, and a prop over it is translucent: tests/knight_shield.test.ts)
@@ -137,14 +142,14 @@ describe('action feedback', () => {
   });
 
   it('shake and hit-stop keep their old values', async () => {
-    const shakes = async (fx: boolean): Promise<unknown> => (await play(day('2026-11-02', { idle: true, preview: { features: FEATURES, fx } }), 3000)).shakes;
+    const shakes = async (fx: boolean): Promise<unknown> => (await play(day('2026-11-02', { idle: true, preview: { features: DARK, fx, light: false } }), 3000)).shakes;
     expect(await shakes(true)).toEqual(await shakes(false));
   });
 
   it('the hero dissolves into embers that go out by themselves after the death', async () => {
     const run = await startScene(day('2026-11-02', { idle: true }));
     while (run.scene.sim.state.alive) run.tick();
-    const embers = (): number => run.scene.drawList().filter(isFx).flatMap((o) => o.cmds).filter((c) => c[0] === 'fillRect').length;
+    const embers = (): number => run.scene.drawList().filter((o) => isFx(o) && !isRim(o)).flatMap((o) => o.cmds).filter((c) => c[0] === 'fillRect').length;
     run.tick();
     expect(embers()).toBeGreaterThan(10);
     for (let i = 0; i < 290; i++) run.tick(); // (the floating motes live longest, 280 ticks)
@@ -154,7 +159,7 @@ describe('action feedback', () => {
 
 describe('cues of the new boss moves (flagged runs)', () => {
   const features = withFeatures('bosses', 'bossOrder', 'bossMotion', 'bossMoves');
-  const fight = (kind: BossKind, date: string): LookRun => day(date, { startWave: 3, preview: { features, firstBoss: kind, fx: true } });
+  const fight = (kind: BossKind, date: string): LookRun => day(date, { startWave: 3, preview: { features, firstBoss: kind, fx: true, light: false } });
   const keys = (s: Scene): string[] => s.drawList().map((o) => o.frame);
 
   it('the Thorn Mother: root tips round her while the ground is open, never under the projectiles', async () => {
@@ -194,7 +199,7 @@ describe('cues of the new boss moves (flagged runs)', () => {
     expect(scars).toBeGreaterThan(20);
   });
 
-  it('a production run emits none of them', async () => {
+  it('the old Eye has none of them', async () => {
     await play(day('2026-11-03', { startWave: 3 }), 700, (s) => expect(keys(s).filter((k) => /^fx_(root_tip|ground_crack)/.test(k))).toEqual([]));
   });
 });
@@ -206,8 +211,8 @@ describe('guarantees of the layer', () => {
     const glows = (): number => run.scene.drawList().filter((o) => o.frame.startsWith('fx_glow') || o.frame.startsWith('fx_fog') || o.frame.startsWith('fx_light')).length;
     for (let i = 0; i < 30; i++) run.tick();
     expect(glows()).toBeGreaterThan(0);
-    for (let i = 0; i < 140; i++) run.tick(25); // 3.5 s of 25 ms frames
-    expect((run.scene as unknown as { fxLow: boolean }).fxLow).toBe(true);
+    for (let i = 0; i < 90; i++) run.tick(25); // 2.3 s of 25 ms frames
+    expect((run.scene as unknown as { perf: { dropped: boolean } }).perf.dropped).toBe(true);
     expect(glows()).toBe(0);
   });
 
@@ -227,6 +232,7 @@ describe('guarantees of the layer', () => {
           expect(o.alpha).toBe(1);
           const fills = o.cmds.filter((c) => c[0] === 'fillStyle');
           if (Math.abs(o.depth - FX_DEPTH.edge) < 1e-9) for (const c of fills) expect([c[1], Number(c[2]) <= FX.edge.nearMiss]).toEqual([FX_COL.bg0, true]);
+          else if (isRim(o)) for (const c of fills) expect([c[1], Number(c[2]) <= RIM.alpha]).toEqual([FX_COL.bg0, true]);
           else
             for (const c of fills) {
               // (no expect per fill: there are many. The magic shield is translucent by design)

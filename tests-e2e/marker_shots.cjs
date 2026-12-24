@@ -1,6 +1,6 @@
 /**
  * Review sheet of the edge markers (stage U5b): docs/screenshots/fx_v2/markers.png. Pairs before | after of one moment on an
- * iPhone 14 in portrait (390 x 844, DPR 3; the game's own pixels, 2x), both with the effects look (?fx=2): "before" draws
+ * iPhone 14 in portrait (390 x 844, DPR 3; the game's own pixels, 2x), both in the live look: "before" draws
  * the raw list on dark discs (GameScene.drawEdgeMarkers), "after" the clusters. Same seed, same bot, same tick; the
  * moment is the first tick of the "before" run with that many markers. A re-run gives the same pixels.
  * Run: node tests-e2e/marker_shots.cjs [out directory]
@@ -15,7 +15,7 @@ const wave = (date, n, hero) => ({ hero, date: `${date}T12:00:00Z`, query: `play
 /** [name, open() options, when (d.markers = drawn markers, s = the sim state)] */
 const SHOTS = [
   ['1wave', wave('2026-11-02', 6, 'wisp'), 'd.markers >= 7'],
-  ['2eye', { ...wave('2026-11-03', 3, 'knight') }, 's.boss && d.markers >= 6'],
+  ['2eye', L.boss('eye', '2026-11-03'), 's.boss && d.markers >= 6'],
   ['3thorn', L.boss('thorn', '2026-11-04'), 's.boss && s.walls && s.walls.length && d.markers >= 6'],
   ['4toller', L.boss('toller', '2026-11-25'), 's.boss && d.markers >= 9'],
 ];
@@ -30,7 +30,7 @@ const SHOTS = [
   const one = async ([name, o, when]) => {
     let at = 0;
     for (const after of [0, 1]) {
-      const p = await L.open(browser, { url: srv.url, ...o, phone: true, dpr: 3, query: `${o.query}&fx=2` });
+      const p = await L.open(browser, { url: srv.url, ...o, phone: true, dpr: 3 });
       if (!after) {
         await L.run(p.page, 's.tick >= 1', 60);
         await p.page.evaluate(() => {

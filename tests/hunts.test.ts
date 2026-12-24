@@ -1,6 +1,6 @@
 /**
- * The hunts (package B1): the hex knot (FEATURES.knot), tested in the ENABLED variants. The production flags stay dark
- * (tests/features.test.ts, tests/golden_corpus.test.ts).
+ * The hunts (package B1): the hex knot (FEATURES.knot), tested in the ENABLED variants. In production the hunts are dark
+ * (tests/features.test.ts).
  */
 import { describe, expect, it } from 'vitest';
 import { FEATURES, withFeatures, type Features } from '../src/data/features';
@@ -13,6 +13,7 @@ import type { Knot, SimEvent } from '../src/sim/state';
 import { resolved, SPOTS, walkingSolver } from './pack_tools';
 import { BRIAR, KNOT, sigilHook, startKnots, startLine } from './hunt_tools';
 import { inGapCorridor, wallArrival } from '../src/sim/hunts';
+import { ALL_DARK, DARK, RELEASE } from './pins';
 import { mulberryInputs } from './scripted';
 import { SkilledBot } from './skilled';
 
@@ -51,8 +52,8 @@ describe('hex knot: dark and the pool', () => {
     expect(KC.maxActive * KC.shards).toBeLessThanOrEqual(16); // the entity cap of a burst
   });
 
-  it('the single draw is unchanged: before wave 4 a knot run is the production run (same PRNG, same spawns)', () => {
-    const a = new Sim(31337, 'hard', { hero: 'wisp', startWave: 2, bosses: false });
+  it('the single draw is unchanged: before wave 4 a knot run is the run without the block (same PRNG, same spawns)', () => {
+    const a = new Sim(31337, 'hard', { hero: 'wisp', features: DARK, startWave: 2, bosses: false });
     const b = new Sim(31337, 'hard', { hero: 'wisp', features: KNOT, startWave: 2, bosses: false });
     const bot = new SkilledBot(4);
     while (a.state.wave < KC.unlockWave && a.state.alive && a.state.tick < 60 * 60) {
@@ -336,7 +337,7 @@ describe('hex knot: variants and replays', () => {
       expect(sim.state.wave).toBeGreaterThanOrEqual(2);
       const r = JSON.parse(JSON.stringify(replayOf(sim)));
       expect(r.tuning).toBe(tuningHash(f));
-      expect(r.tuning).not.toBe('f0214eba');
+      expect([RELEASE.fingerprint, ALL_DARK.fingerprint]).not.toContain(r.tuning);
       expect(() => decodeReplay(r)).toThrow(/different tuning/);
       expect(playReplay(r, { features: f }).score).toBe(sim.score);
     }
@@ -362,8 +363,8 @@ describe('briar line: dark and the rows', () => {
     expect(HARD_MAX_SPEED).toBeLessThan(TUNING.hero.speed / 60);
   });
 
-  it('the single draw: before wave 4 a briar run is the production run', () => {
-    const a = new Sim(4242, 'hard', { hero: 'knight', startWave: 2, bosses: false });
+  it('the single draw: before wave 4 a briar run is the run without the block', () => {
+    const a = new Sim(4242, 'hard', { hero: 'knight', features: DARK, startWave: 2, bosses: false });
     const b = new Sim(4242, 'hard', { hero: 'knight', features: BRIAR, startWave: 2, bosses: false });
     const bot = new SkilledBot(8);
     while (a.state.wave < BC.unlockWave && a.state.alive && a.state.tick < 60 * 60) {

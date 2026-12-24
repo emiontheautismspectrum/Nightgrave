@@ -4,26 +4,25 @@
  * (the pre-heroes rules, test-only) for the before / after comparison. Also: the best observed score / maxPossibleScore
  * ratio per hero, and how far apart the heroes are (the gate: Hard, median survival and median score within +-12%).
  * On Hard hardly anyone dies in the calm after the first boss (70-80 s), and every median lies at its edge: on a few
- * hundred seeds it jumps by 10 s. Read the means too, and judge a new hero on 2000 seeds (NG_DODGE=0: about two minutes).
+ * hundred seeds it jumps by 10 s. Read the means too, and judge a new hero on 2000 seeds (NG_DODGE=0: about four minutes).
  * Run: npx vite-node tools/bot/balance.ts [seeds] [difficulty]
- *   NG_FLAGS=newHeroes                      the run's flags (default: production), as in bosses_report.ts
+ *   NG_FLAGS=newHeroes                      the rules of the run (default: production; tools/bot/variant.ts `rulesOf`)
  *   NG_HEROES='{"mage":{"dashDistance":55}}'  deep-merges into the HeroDefs of FEATURES.newHeroes (tuning only)
  *   NG_ONLY=mage,monk                       these heroes only; NG_DODGE=0 skips the never-parrying player
  *   NG_ESCAPE=1                             the same player also dashes out of a violet shot while the parry cools down
  *                                           (every hero; NOT the gate: it shows how much more a blink is worth to him)
  */
-import { withFeatures } from '../../src/data/features';
 import { heroIds, type AnyHeroId } from '../../src/data/heroes';
 import type { Difficulty } from '../../src/data/tuning';
 import { maxPossibleScore } from '../../src/shared/maxScore';
 import { Sim } from '../../src/sim/sim';
 import { SkilledBot } from '../../tests/skilled';
-import { flagsOf, heroOverrides } from './variant';
+import { heroOverrides, rulesOf } from './variant';
 
 const N = Number(process.argv[2] ?? 50);
 const ONLY = process.argv[3] as Difficulty | undefined;
 const CAP = { easy: 60 * 900, medium: 60 * 540, hard: 60 * 270 } as Record<Difficulty, number>;
-const F = heroOverrides(withFeatures(...flagsOf(process.env.NG_FLAGS)), process.env.NG_HEROES);
+const F = heroOverrides(rulesOf(process.env.NG_FLAGS), process.env.NG_HEROES);
 const PICK = process.env.NG_ONLY?.split(',');
 const HEROES: AnyHeroId[] = (['classic', ...heroIds(F)] as AnyHeroId[]).filter((h) => !PICK || PICK.includes(h));
 const DODGE = process.env.NG_DODGE !== '0';

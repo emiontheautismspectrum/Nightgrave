@@ -1,17 +1,18 @@
 /**
- * The hero page of the menu. With the two heroes of the live game it is the page it always was, to the pixel; with four
- * (FEATURES.newHeroes, dark) a grid of cells on the desktop and one row per hero on a phone. The REAL MenuView runs on
- * tests/fake_phaser.ts, so the keys, the pad, the mouse and the finger go the way they go in the game.
+ * The hero page of the menu. The live game has four heroes: a grid of cells on the desktop and one row per hero on a
+ * phone. With two (the page before 0.11.0, still what a dev preview with `flags=dark` shows) it is the page it always
+ * was, to the pixel. The REAL MenuView runs on tests/fake_phaser.ts, so the keys, the pad, the mouse and the finger go
+ * the way they go in the game.
  */
 import { readFileSync } from 'node:fs';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
-import { withFeatures } from '../src/data/features';
 import { HERO_IDS, heroIds, type HeroId } from '../src/data/heroes';
 import { HERO_VIEWS } from '../src/render/heroViews';
 import type { HeroChoice } from '../src/render/menus';
 import { gridStep, type MenuPage } from '../src/render/ui';
 import { portraitGameSize, setScreen } from '../src/web/screen';
 import { fakeBrowser, FakeScene, type FakeObject } from './fake_phaser';
+import { DARK } from './pins';
 import { decode } from './png';
 
 vi.mock('phaser', async () => ({ default: (await import('./fake_phaser')).Phaser }));
@@ -27,11 +28,13 @@ function drawn(page: MenuPage, touch: boolean, W = 480, rowY = (i: number) => 10
   return out.map((o) => (o.type === 'Text' ? `"${o.text}" ${o.x},${o.y} d${o.depth}` : `${o.frame} ${o.x},${o.y} x${o.scale} d${o.depth}`));
 }
 
-describe('two heroes: the page of the live game', () => {
+/** The page of the two heroes of 0.10.0. */
+const two = (hero: HeroId): HeroChoice => ({ heroes: heroIds(DARK), get: () => hero, set: () => {} });
+
+describe('two heroes: the page before 0.11.0', () => {
   it('desktop: side by side, every pixel as before', async () => {
-    const { heroPage, save } = await load();
-    save().hero = 'wisp';
-    const p = heroPage(() => {}, () => {});
+    const { heroPage } = await load();
+    const p = heroPage(() => {}, () => {}, two('wisp'));
     expect(p.items.map((i) => [i.label(), i.x, i.y])).toEqual([['KNIGHT', 160, 132], ['WISP', 320, 132]]);
     expect({ top: p.top, gap: p.gap, linesTop: p.linesTop, lines: p.lines!(), title: p.title }).toMatchInlineSnapshot(`
       {
@@ -58,9 +61,8 @@ describe('two heroes: the page of the live game', () => {
   });
 
   it('phones: one row each, every pixel as before', async () => {
-    const { heroPage, save } = await load();
-    save().hero = 'knight';
-    expect(drawn(heroPage(() => {}, () => {}), true, 291)).toMatchInlineSnapshot(`
+    const { heroPage } = await load();
+    expect(drawn(heroPage(() => {}, () => {}, two('knight')), true, 291)).toMatchInlineSnapshot(`
       [
         "knight_idle_0 40,98 x1 d0",
         ""FRONT SHIELD ARC" 146,112 d0",
@@ -76,7 +78,7 @@ describe('two heroes: the page of the live game', () => {
 
 // ---------------------------------------------------------------- four heroes
 
-const FOUR = heroIds(withFeatures('newHeroes'));
+const FOUR = heroIds();
 type Box = { x: number; y: number; w: number; h: number };
 const inside = (a: Box, b: Box) => a.x >= b.x && a.y >= b.y && a.x + a.w <= b.x + b.w && a.y + a.h <= b.y + b.h;
 const apart = (a: Box, b: Box) => a.x + a.w <= b.x || b.x + b.w <= a.x || a.y + a.h <= b.y || b.y + b.h <= a.y;
@@ -259,10 +261,12 @@ describe('whose choice it is', () => {
     const { heroPage, save } = await load();
     save().hero = 'knight';
     const p = heroPage(() => {}, () => {});
-    p.items[1]!.onActivate!();
-    expect(save().hero).toBe('wisp');
-    expect(JSON.parse(localStorage.getItem('nightgrave.v1')!).hero).toBe('wisp');
-    expect(p.items.length).toBe(2);
+    expect(p.items.map((i) => i.label())).toEqual(['KNIGHT', 'WISP', 'MAGE', 'MONK']);
+    HERO_IDS.forEach((hero, i) => {
+      p.items[i]!.onActivate!();
+      expect(save().hero).toBe(hero);
+      expect(JSON.parse(localStorage.getItem('nightgrave.v1')!).hero).toBe(hero);
+    });
   });
 
   it('a preview brings its own: nothing is saved', async () => {
@@ -297,28 +301,28 @@ describe('the title', () => {
     };
   }
 
-  it('the live game offers the two heroes of the build and saves the pick', async () => {
+  it('the live game offers the four heroes of the build and saves the pick', async () => {
     const { save } = await load();
     save().hero = 'knight';
     const m = await title();
     expect(m.row()).toBe('HERO KNIGHT');
     m.keys('ArrowDown', 'ArrowDown', 'Enter');
-    expect(m.labels()).toEqual(['KNIGHT', 'WISP']);
+    expect(m.labels()).toEqual(['KNIGHT', 'WISP', 'MAGE', 'MONK']);
     m.keys('ArrowDown', 'Enter');
-    expect([m.title(), m.row(), save().hero]).toEqual(['NIGHTGRAVE', 'HERO WISP', 'wisp']);
+    expect([m.title(), m.row(), save().hero]).toEqual(['NIGHTGRAVE', 'HERO MAGE', 'mage']);
   });
 
   it('a preview offers its own heroes; the pick is for its next runs and is never saved', async () => {
     const { save } = await load();
     save().hero = 'wisp';
     const { previewHero } = await import('../src/web/devPreview');
-    const choice = previewHero(new URLSearchParams('flags=newHeroes'), withFeatures('newHeroes'), () => save().hero);
+    const choice = previewHero(new URLSearchParams('flags=dark'), DARK, () => save().hero);
     const m = await title(choice);
     expect(m.row()).toBe('HERO WISP');
     m.keys('ArrowDown', 'ArrowDown', 'Enter');
-    expect(m.labels()).toEqual(['KNIGHT', 'WISP', 'MAGE', 'MONK']);
-    m.keys('ArrowRight', 'ArrowDown', 'Enter');
-    expect([m.title(), m.row(), choice.get(), save().hero]).toEqual(['NIGHTGRAVE', 'HERO MONK', 'monk', 'wisp']);
+    expect(m.labels()).toEqual(['KNIGHT', 'WISP']);
+    m.keys('Enter'); // the page opens on the first
+    expect([m.title(), m.row(), choice.get(), save().hero]).toEqual(['NIGHTGRAVE', 'HERO KNIGHT', 'knight', 'wisp']);
   });
 });
 

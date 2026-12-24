@@ -1,7 +1,7 @@
 /**
  * How the Knight and the Monk DASH (docs/ASSETS_SPEC.md "The dashes"): the pure half, no Phaser, unit-tested by
- * tests/dash_fx.test.ts. DARK: only while FEATURES.newHeroes is on (GameScene.newDash). src/render/dashFxView.ts draws it, with and without the effects v2 layer. The Wisp's and the
- * Mage's dashes are none of this (HeroView.dashTrail).
+ * tests/dash_fx.test.ts. Switch: FEATURES.newHeroes (GameScene.newDash). src/render/dashFxView.ts draws it, with and
+ * without the effects v2 layer. The Wisp's and the Mage's dashes are none of this (HeroView.dashTrail).
  *
  * - The Knight RAMS: his golden shield comes forward, goes ahead of him and fades where the dash ends. A picture only: it
  *   blocks nothing.

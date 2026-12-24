@@ -1,5 +1,5 @@
 /**
- * Review sheets of FX_V2 (docs/screenshots/fx_v2/): before | after of the moments of tests-e2e/fx_lab.cjs on a desktop and a
+ * Review sheets of FX_V2 (docs/screenshots/fx_v2/): without | with the effects (both without the light layer), the moments of tests-e2e/fx_lab.cjs on a desktop and a
  * 390 x 844 phone, and fx_v2.gif (a PERFECT parry, a dash, a boss intro). The clock, the seeds, the bot and the page's
  * random source are fixed, so a re-run gives the same pixels. tools/fx_sheet.py puts the frames together.
  * Run: node tests-e2e/fx_shots.cjs
@@ -29,7 +29,7 @@ const CLIPS = [
     for (const n of phone ? PHONE : SHOTS)
       for (const fx of [0, 1])
         jobs.push(async () => {
-          const p = await L.playTo(browser, srv.url, L.MOMENTS.find((m) => m[0] === n), { phone, query: fx ? 'fx=2' : '' });
+          const p = await L.playTo(browser, srv.url, L.MOMENTS.find((m) => m[0] === n), { phone, query: fx ? L.LOOKS.fx : L.LOOKS.old });
           const f = await L.shot(p.page);
           fs.writeFileSync(path.join(tmp, `${phone ? 'phone' : 'desktop'}-${n}-${fx}.png`), f.png);
           if (p.errors.length) throw new Error(p.errors[0]);
@@ -37,7 +37,7 @@ const CLIPS = [
         });
   for (const [name, moment, start, frames] of CLIPS)
     jobs.push(async () => {
-      const p = await L.open(browser, { url: srv.url, ...L.MOMENTS.find((m) => m[0] === moment)[1], query: `${L.MOMENTS.find((m) => m[0] === moment)[1].query}&fx=2` });
+      const p = await L.open(browser, { url: srv.url, ...L.MOMENTS.find((m) => m[0] === moment)[1], query: `${L.MOMENTS.find((m) => m[0] === moment)[1].query}&${L.LOOKS.fx}` });
       if ((await L.run(p.page, start, 3000)) <= 0) throw new Error(`${name} never started`);
       for (let i = 0; i < frames; i++) {
         const f = await L.shot(p.page, 1000 / 60);

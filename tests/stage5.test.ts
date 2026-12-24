@@ -59,7 +59,7 @@ describe('storage', () => {
         easy: [
           { score: 100, hero: 'knight', date: '2026-11-05', secs: 12.34 },
           { score: -1, hero: 'knight', date: '2026-11-05', secs: 1 },
-          { score: 5, hero: 'mage', date: '2026-11-05', secs: 1 },
+          { score: 5, hero: 'ghost', date: '2026-11-05', secs: 1 },
           { score: 5, hero: 'wisp', date: '<script>', secs: 1 },
           { score: 1.5, hero: 'wisp', date: '2026-11-05', secs: 1 },
           'junk',

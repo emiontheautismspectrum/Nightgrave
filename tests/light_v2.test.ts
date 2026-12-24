@@ -1,4 +1,4 @@
-// The LIGHT_V2 layer (render only, dark): its switch, its geometry and falloff, and what each setting does. The numbers
+// The LIGHT_V2 layer (render only, live since 0.11.0): its switch, its geometry and falloff, and what each setting does. The numbers
 // tools/check_readability.py measures with are pinned here: RECORD_LIGHT=1 npx vitest run tests/light_v2.test.ts
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -15,13 +15,15 @@ const parse = (query: string) => parseDevPreview(new URLSearchParams(query));
 const range = (a: number, b: number, step: number): number[] => Array.from({ length: Math.floor((b - a) / step + 1e-9) + 1 }, (_, i) => a + i * step);
 
 describe('LIGHT_V2 switch', () => {
-  it('is off in production', () => expect(LIGHT_V2).toBe(false));
+  it('is on in production', () => expect(LIGHT_V2).toBe(true));
 
-  it('the dev parameter works alone, with the effects and with flags, and only with the value 1', () => {
+  it('the dev parameter works alone, with the effects and with flags, and only with the values 1 (on) and 0 (off)', () => {
+    expect(parse('light=0')).toEqual({ features: FEATURES, flags: [], light: false });
+    expect(parse('light=0&fx=0')).toEqual({ features: FEATURES, flags: [], light: false, fx: false });
     expect(parse('light=1')).toEqual({ features: FEATURES, flags: [], light: true }); // the production rules
     expect(parse('light=1&fx=2')).toEqual({ features: FEATURES, flags: [], light: true, fx: true });
     expect(parse('flags=bosses&boss=toller&light=1')).toMatchObject({ flags: ['bosses'], firstBoss: 'toller', light: true });
-    for (const q of ['light=', 'light=0', 'light=2', 'light=true']) expect(parse(q)).toBeNull();
+    for (const q of ['light=', 'light=2', 'light=true']) expect(parse(q)).toBeNull();
     expect(parse('fx=2')).not.toHaveProperty('light');
   });
 });

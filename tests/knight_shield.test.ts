@@ -4,7 +4,6 @@
  * geometry, then the real GameScene on tests/fake_phaser.ts.
  */
 import { beforeAll, describe, expect, it, vi } from 'vitest';
-import { FEATURES } from '../src/data/features';
 import { HEROES, type HeroDef } from '../src/data/heroes';
 import { dailySeed } from '../src/daily';
 import { arcGeom, type ArcGeom } from '../src/render/knightArc';
@@ -19,6 +18,7 @@ import type { Projectile, SimState } from '../src/sim/state';
 import { save } from '../src/storage';
 import { fakeBrowser, type FakeObject } from './fake_phaser';
 import { startScene, type LookRun, type Scene } from './look_tools';
+import { DARK } from './pins';
 
 vi.mock('phaser', async () => ({ default: (await import('./fake_phaser')).Phaser }));
 beforeAll(() => fakeBrowser());
@@ -305,7 +305,7 @@ describe('the picture', () => {
 });
 
 describe('in the game', () => {
-  const run = (fx: boolean, extra: Partial<LookRun> = {}): LookRun => ({ seed: dailySeed('2026-11-02'), hero: 'knight', preview: { features: FEATURES, fx }, ...extra });
+  const run = (fx: boolean, extra: Partial<LookRun> = {}): LookRun => ({ seed: dailySeed('2026-11-02'), hero: 'knight', preview: { features: DARK, fx, light: false }, ...extra });
   const shield = (s: Scene): FakeObject | undefined => s.drawList().find((o) => o.type === 'Graphics' && o.depth === FX_DEPTH.shield);
   const oldArc = (s: Scene): FakeObject | undefined => s.drawList().find((o) => o.type === 'Graphics' && o.depth === 999.5);
   const cmds = (o?: FakeObject): (readonly unknown[])[] => (o?.cmds ?? []) as (readonly unknown[])[];

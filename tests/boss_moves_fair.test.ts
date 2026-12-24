@@ -1,5 +1,5 @@
 /**
- * Fairness of package U3b (enabled variants only; docs/FEATURES.md): moving bodies (FEATURES.bossMotion) and the new
+ * Fairness of package U3b (live since 0.11.0; docs/FEATURES.md): moving bodies (FEATURES.bossMotion) and the new
  * attacks (FEATURES.bossMoves). Every wind-up >= 15 ticks; no boss shot appears within 60 px of the hero without a
  * ground cue; a telegraph fixed at the wind-up start is where the attack leaves from; a WALKING hero (no parry, no
  * dash; the solver of tests/pack_tools.ts) gets through random attack sequences of every boss with the body moved to

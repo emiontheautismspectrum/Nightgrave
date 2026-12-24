@@ -1,8 +1,8 @@
 /**
- * Boss art screenshots (stage ART-B): the new bosses in the DEV preview (`?flags=bosses,bossOrder,bossMotion,bossMoves
- * &play=1&wave=3&boss=...`), desktop and a 390 x 844 phone, written to docs/screenshots/boss_art/boss_fight_*.png.
+ * Boss art screenshots (stage ART-B): the bosses, started by the DEV preview (`?play=1&wave=3&boss=...`), desktop and a
+ * 390 x 844 phone, written to docs/screenshots/boss_art/boss_fight_*.png.
  * The script steps the ticks itself, dodges with the mouse / the stick and shoots at a wanted moment of each fight
- * (a cast, a ring, a chain, the hands). Dev server only: the preview flags are dead code in a production build.
+ * (a cast, a ring, a chain, the hands). Dev server only: the preview is dead code in a production build.
  * Run: node tests-e2e/boss_art_shots.cjs
  */
 const { chromium } = require('playwright');
@@ -16,7 +16,6 @@ const OUT = path.join(ROOT, 'docs', 'screenshots', 'boss_art');
 const PORT = 4196;
 fs.mkdirSync(OUT, { recursive: true });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const FLAGS = 'bosses,bossOrder,bossMotion,bossMoves';
 
 /** The moment to shoot, per boss: the first tick (alive) where `want` holds; the wants are tried in order. */
 const WANTS = {
@@ -40,7 +39,7 @@ async function fight(b, boss, phone, file) {
   const errors = [];
   page.on('pageerror', (e) => errors.push(String(e)));
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
-  const url = `http://localhost:${PORT}/?flags=${FLAGS}&play=1&wave=3&boss=${boss}`;
+  const url = `http://localhost:${PORT}/?play=1&wave=3&boss=${boss}`;
   let shot = false;
   for (let attempt = 0; attempt < 40 && !shot; attempt++) {
     await page.goto(url);

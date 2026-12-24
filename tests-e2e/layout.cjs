@@ -250,9 +250,8 @@ async function runHud(page, label) {
         console.log(`${okIns ? 'ok  ' : 'FAIL'} ${label} canvas inside the insets (${r.map((v) => v.toFixed(1)).join(' / ')})`);
       }
       // pages reachable from the title: DIFF(1) HERO(2) SETTINGS(3) BEST(4) TODAY(5) CREDITS(6) (disabled rows skipped)
-      // and the hero page of the dark FEATURES.newHeroes (the preview flag: dev and smoke builds only)
-      for (const [name, downs, sub, query = ''] of [['hero', 2], ['four heroes', 2, false, '?flags=newHeroes'], ['settings', 3], ['best scores', 4], ["today's best", 5], ['credits', 6], ['controls', 3, true]]) {
-        await page.goto(`http://localhost:4183/${query}`);
+      for (const [name, downs, sub] of [['hero', 2], ['settings', 3], ['best scores', 4], ["today's best", 5], ['credits', 6], ['controls', 3, true]]) {
+        await page.goto('http://localhost:4183/');
         await sleep(1500);
         await key('ArrowDown', downs);
         await key('Enter');
@@ -263,10 +262,10 @@ async function runHud(page, label) {
           await key('Enter');
         }
         check(`${label} ${name}`, await L());
-        const rows = name.endsWith('hero') || name.endsWith('heroes') ? (await L()).targets.filter((t) => t.kind === 'row').length : 0;
-        if (rows && rows !== (query ? 4 : 2)) {
-          failed++;
-          console.log(`FAIL ${label} ${name}: ${rows} heroes on the page`);
+        if (name === 'hero') {
+          const rows = (await L()).targets.filter((t) => t.kind === 'row').length;
+          if (rows !== 4) failed++;
+          console.log(`${rows === 4 ? 'ok  ' : 'FAIL'} ${label} ${name}: ${rows} heroes on the page`);
         }
       }
       await page.goto('http://localhost:4183/');

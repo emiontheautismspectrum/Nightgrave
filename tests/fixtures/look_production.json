@@ -2,35 +2,69 @@
  "knight": {
   "frames": 1800,
   "tick": 1800,
-  "score": 1974,
+  "score": 2524,
   "at": [
-   "bf9625b4",
-   "7f087b6f",
-   "56506ca1",
-   "2ee7699e",
-   "a1c76e19",
-   "a9f82c91"
+   "239c8a20",
+   "14772e49",
+   "94f77677",
+   "75713c4e",
+   "ce3c15a3",
+   "e8e94d7f"
   ],
-  "end": "a9f82c91",
-  "maxObjects": 171,
-  "sumObjects": 282755,
+  "end": "e8e94d7f",
+  "maxObjects": 351,
+  "sumObjects": 607389,
   "shakes": 0
  },
  "wisp": {
   "frames": 1800,
   "tick": 1800,
-  "score": 1036,
+  "score": 1061,
   "at": [
-   "d2f3bd5f",
-   "37cbfeb8",
-   "f7af50c8",
-   "e79e155f",
-   "3b88fe17",
-   "551b8c1b"
+   "642a78c1",
+   "bbb2c861",
+   "2e567576",
+   "c0471a4f",
+   "daa401b1",
+   "fcd6df90"
   ],
-  "end": "551b8c1b",
-  "maxObjects": 169,
-  "sumObjects": 281483,
+  "end": "fcd6df90",
+  "maxObjects": 345,
+  "sumObjects": 599022,
+  "shakes": 0
+ },
+ "mage": {
+  "frames": 1800,
+  "tick": 1800,
+  "score": 1456,
+  "at": [
+   "a66d18c6",
+   "1ffca79f",
+   "a05a60ce",
+   "427809d7",
+   "230bd33c",
+   "65dc5443"
+  ],
+  "end": "65dc5443",
+  "maxObjects": 346,
+  "sumObjects": 603508,
+  "shakes": 0
+ },
+ "monk": {
+  "frames": 1800,
+  "tick": 1800,
+  "score": 1676,
+  "at": [
+   "e4e0abb9",
+   "2129920f",
+   "ef05c174",
+   "6d7339b3",
+   "10ab56ce",
+   "fa953601"
+  ],
+  "end": "fa953601",
+  "maxObjects": 347,
+  "sumObjects": 605502,
   "shakes": 0
  },
  "death": {
@@ -38,43 +72,75 @@
   "tick": 279,
   "score": 46,
   "at": [
-   "f491ad66"
+   "d6ab72ca"
   ],
-  "end": "9cac767a",
-  "maxObjects": 159,
-  "sumObjects": 56388,
+  "end": "bed9d794",
+  "maxObjects": 339,
+  "sumObjects": 122628,
   "shakes": 1
  },
  "eye": {
-  "frames": 1900,
-  "tick": 1900,
-  "score": 1819,
+  "frames": 1500,
+  "tick": 1500,
+  "score": 427,
   "at": [
-   "5a64808f",
-   "436071d0",
-   "f564c348",
-   "c407e32f",
-   "46afa78b",
-   "cd3f9ab9"
+   "92af68ad",
+   "c477cc8c",
+   "8e25fe89",
+   "de9b444a",
+   "a00342c0"
   ],
-  "end": "7c00661f",
-  "maxObjects": 173,
-  "sumObjects": 295182,
-  "shakes": 1
+  "end": "a00342c0",
+  "maxObjects": 347,
+  "sumObjects": 497592,
+  "shakes": 0
  },
  "lich": {
-  "frames": 1200,
-  "tick": 1200,
-  "score": 362,
+  "frames": 1500,
+  "tick": 1500,
+  "score": 422,
   "at": [
-   "48bf2971",
-   "f4eebb45",
-   "19e8e629",
-   "7ad6da14"
+   "fbe42ecc",
+   "a72b34c2",
+   "ab7035a8",
+   "86da5404",
+   "5c8c1a60"
   ],
-  "end": "7ad6da14",
-  "maxObjects": 166,
-  "sumObjects": 184251,
+  "end": "5c8c1a60",
+  "maxObjects": 356,
+  "sumObjects": 507084,
+  "shakes": 0
+ },
+ "thorn": {
+  "frames": 1500,
+  "tick": 1500,
+  "score": 397,
+  "at": [
+   "32c8a679",
+   "5a18443d",
+   "913a029c",
+   "3d691f73",
+   "4bea55ee"
+  ],
+  "end": "4bea55ee",
+  "maxObjects": 415,
+  "sumObjects": 537835,
+  "shakes": 0
+ },
+ "toller": {
+  "frames": 1500,
+  "tick": 1500,
+  "score": 395,
+  "at": [
+   "7fb89c81",
+   "61c6e248",
+   "5692f4ad",
+   "da194af2",
+   "8e59c696"
+  ],
+  "end": "8e59c696",
+  "maxObjects": 367,
+  "sumObjects": 505833,
   "shakes": 0
  },
  "low": {
@@ -82,13 +148,13 @@
   "tick": 900,
   "score": 713,
   "at": [
-   "3f9d27f1",
-   "49c9446",
-   "1a477f"
+   "2f297d4c",
+   "c6fea851",
+   "a0220425"
   ],
-  "end": "1a477f",
-  "maxObjects": 169,
-  "sumObjects": 140765,
+  "end": "a0220425",
+  "maxObjects": 349,
+  "sumObjects": 302729,
   "shakes": 0
  },
  "reduced": {
@@ -96,13 +162,13 @@
   "tick": 900,
   "score": 497,
   "at": [
-   "fefaaeb9",
-   "81579ab4",
-   "58f5a593"
+   "40545ff7",
+   "6fb1f41e",
+   "67c956a8"
   ],
-  "end": "58f5a593",
-  "maxObjects": 169,
-  "sumObjects": 141023,
+  "end": "67c956a8",
+  "maxObjects": 345,
+  "sumObjects": 299387,
   "shakes": 0
  }
 }

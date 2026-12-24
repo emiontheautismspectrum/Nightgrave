@@ -1,57 +1,85 @@
 /**
- * GOLDEN CORPUS: 20 recorded Hard runs (10 Knight, 10 Wisp; the skilled bot, fixed seeds; recorded by
- * tools/bot/golden_record.ts at the commit named in the fixture). Each input log is decoded and re-simulated, and the
- * score, the length in ticks and the death tick must match EXACTLY. This test must pass unchanged before and after
- * every change that is not meant to change the rules (every "dark" merge: docs/FEATURES.md).
+ * GOLDEN CORPUS: recorded Hard runs of the skilled bot (tools/bot/golden_record.ts, at the commit named in the fixture).
+ * Each input log is decoded and re-simulated, and the score, the length in ticks and the death tick must match EXACTLY.
+ *
+ * - `golden_corpus.json`: the rules of this build. It must pass unchanged before and after every change that is not meant
+ *   to change the rules (every "dark" merge: docs/FEATURES.md); it is re-recorded only by a release that changes them.
+ * - `golden_corpus_0_10_0.json`: the 20 runs that pinned 0.10.0, as they were recorded at d9831fd and NEVER recorded
+ *   again. With every block off (`withFeatures()`) this build still plays them to the point: an old replay file is not
+ *   lost, `npm run verify:replay` plays it under these rules (tools/verify/replay.ts).
  */
 import { readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { FEATURES, type Features } from '../src/data/features';
 import { decodeInputLog, encodeInputLog } from '../src/shared/replayCodec';
 import { CLIENT_VERSION, tuningFingerprint } from '../src/shared/version';
+import { tuningHash } from '../src/sim/replay';
 import { Sim } from '../src/sim/sim';
+import { ALL_DARK, DARK } from './pins';
 
 interface GoldenRun { hero: string; seed: number; botSeed: number; score: number; ticks: number; deathTick: number; bossReached: boolean; bossesDefeated: number; log: string }
 interface Golden { recordedAt: string; tuning: string; clientVersion: string; difficulty: string; runs: GoldenRun[] }
 
-const FILE = join(__dirname, 'fixtures', 'golden_corpus.json');
-const G = JSON.parse(readFileSync(FILE, 'utf8')) as Golden;
+const fixture = (name: string): string => join(__dirname, 'fixtures', name);
+const load = (name: string): Golden => JSON.parse(readFileSync(fixture(name), 'utf8')) as Golden;
+const LIVE = load('golden_corpus.json');
+const OLD = load('golden_corpus_0_10_0.json');
 
-describe('golden corpus', () => {
-  it('the fixture: 20 Hard runs, 10 per hero, varied lengths, at least 3 reach a boss, under 300 KB', () => {
-    expect(G.recordedAt).toMatch(/^[0-9a-f]{40}$/);
-    expect(G.difficulty).toBe('hard');
-    expect(G.runs.length).toBe(20);
-    expect(G.runs.filter((r) => r.hero === 'knight').length).toBe(10);
-    expect(G.runs.filter((r) => r.hero === 'wisp').length).toBe(10);
-    expect(G.runs.filter((r) => r.bossReached).length).toBeGreaterThanOrEqual(3);
-    expect(G.runs.filter((r) => r.bossesDefeated > 0).length).toBeGreaterThanOrEqual(3);
-    const ticks = G.runs.map((r) => r.ticks);
+/** Decodes a run's log and plays it to its last frame. */
+function replayed(r: GoldenRun, features: Features): { result: object; again: string } {
+  const log = decodeInputLog(r.log, r.ticks + 1, true, features);
+  expect(log).not.toBeNull();
+  expect(log!.hero).toBe(r.hero);
+  expect(log!.frames.length).toBe(r.ticks);
+  const sim = new Sim(r.seed, 'hard', { hero: log!.hero, features });
+  let bossReached = false;
+  for (const f of log!.frames) {
+    expect(sim.state.alive).toBe(true); // never a frame after the death
+    sim.step(f);
+    if (sim.state.boss) bossReached = true;
+  }
+  return {
+    result: { score: sim.score, ticks: sim.state.tick, deathTick: sim.state.deathTick, alive: sim.state.alive, bossReached, bossesDefeated: sim.state.bossesDefeated },
+    again: encodeInputLog(sim.log, log!.hero),
+  };
+}
+const expected = (r: GoldenRun): object => ({ score: r.score, ticks: r.ticks, deathTick: r.deathTick, alive: false, bossReached: r.bossReached, bossesDefeated: r.bossesDefeated });
+
+for (const [name, G, features] of [['this build', LIVE, FEATURES], ['0.10.0, every block off', OLD, DARK]] as const)
+  describe(`golden corpus: ${name}`, () => {
+    for (const r of G.runs)
+      it(`${r.hero} seed ${r.seed}: score ${r.score}, ${r.ticks} ticks, death at ${r.deathTick}`, () => {
+        const { result, again } = replayed(r, features);
+        expect(result).toEqual(expected(r));
+        expect(again).toBe(r.log); // the codec round-trips byte for byte
+      });
+  });
+
+describe('golden corpus: the fixtures', () => {
+  it('this build: 10 Hard runs each of the Knight and the Wisp, 4 each of the Mage and the Monk, varied lengths, under 400 KB', () => {
+    expect(LIVE.recordedAt).toMatch(/^[0-9a-f]{40}$/);
+    expect(LIVE.difficulty).toBe('hard');
+    const count = (hero: string): number => LIVE.runs.filter((r) => r.hero === hero).length;
+    expect({ knight: count('knight'), wisp: count('wisp'), mage: count('mage'), monk: count('monk') }).toEqual({ knight: 10, wisp: 10, mage: 4, monk: 4 });
+    expect(LIVE.runs.length).toBe(28);
+    expect(LIVE.runs.filter((r) => r.bossReached).length).toBeGreaterThanOrEqual(8);
+    expect(LIVE.runs.filter((r) => r.bossesDefeated > 0).length).toBeGreaterThanOrEqual(3);
+    const ticks = LIVE.runs.map((r) => r.ticks);
     expect(Math.min(...ticks)).toBeLessThan(60 * 15);
     expect(Math.max(...ticks)).toBeGreaterThan(60 * 120);
-    expect(statSync(FILE).size).toBeLessThan(300 * 1024);
+    expect(statSync(fixture('golden_corpus.json')).size).toBeLessThan(400 * 1024);
   });
 
-  it('the rules it was recorded under are the rules of this build (fingerprint and version)', () => {
-    expect(tuningFingerprint()).toBe(G.tuning);
-    expect(CLIENT_VERSION).toBe(G.clientVersion);
+  it('the rules they were recorded under: this build has the fingerprint and the version of the first, and all dark those of the second', () => {
+    expect(tuningFingerprint()).toBe(LIVE.tuning);
+    expect(CLIENT_VERSION).toBe(LIVE.clientVersion);
+    expect({ version: OLD.clientVersion, fingerprint: OLD.tuning }).toEqual(ALL_DARK);
+    expect(tuningHash(DARK)).toBe(OLD.tuning);
   });
 
-  for (const r of G.runs)
-    it(`${r.hero} seed ${r.seed}: score ${r.score}, ${r.ticks} ticks, death at ${r.deathTick}`, () => {
-      const log = decodeInputLog(r.log, r.ticks + 1, true);
-      expect(log).not.toBeNull();
-      expect(log!.hero).toBe(r.hero);
-      expect(log!.frames.length).toBe(r.ticks);
-      const sim = new Sim(r.seed, 'hard', { hero: log!.hero });
-      let bossReached = false;
-      for (const f of log!.frames) {
-        expect(sim.state.alive).toBe(true); // never a frame after the death
-        sim.step(f);
-        if (sim.state.boss) bossReached = true;
-      }
-      expect({ score: sim.score, ticks: sim.state.tick, deathTick: sim.state.deathTick, alive: sim.state.alive, bossReached, bossesDefeated: sim.state.bossesDefeated })
-        .toEqual({ score: r.score, ticks: r.ticks, deathTick: r.deathTick, alive: false, bossReached: r.bossReached, bossesDefeated: r.bossesDefeated });
-      expect(encodeInputLog(sim.log, log!.hero)).toBe(r.log); // the codec round-trips byte for byte
-    });
+  it('the first 20 runs of this build are the seeds of 0.10.0: same hero, same seed, same bot (the table old -> new in docs/RELEASE_0_11_0.md)', () => {
+    const who = (r: GoldenRun): string => `${r.hero} ${r.seed} ${r.botSeed}`;
+    expect(LIVE.runs.filter((r) => r.hero === 'knight' || r.hero === 'wisp').map(who)).toEqual(OLD.runs.map(who));
+  });
 });

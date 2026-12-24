@@ -1,6 +1,6 @@
 /**
  * Draws the boss scene (src/render/bossScene.ts: the rules, the phases and every number) for the FX_V2 layer; created by
- * FxView only, so it is as dark as that. Everything is made once; a tick and a frame allocate nothing.
+ * FxView only: that layer's switch is its switch. Everything is made once; a tick and a frame allocate nothing.
  *
  * Everything on the floor lies below the ground telegraphs (depth < 3), i.e. under every threat, prop and the hero. The
  * few pictures above that (birds, the eyes in the trees, the flame in a lamp) are not drawn where a threat, a telegraph
@@ -10,10 +10,9 @@ import type Phaser from 'phaser';
 import type { SimParams } from '../sim/params';
 import type { SimEvent, SimState } from '../sim/state';
 import { ARENA_PROPS, ATLAS, frame, type SpriteName } from './assets';
-import { useNewBossArt } from './bossArt';
 import {
   BIRDS, birdX, birdY, BossScene, bump, COLD_MIST, coldX, coldY, EDGE_MIST, eyeFrame, EYES, lampOrder, lean, MIST_OF_LICH, RIPPLES, rippleTrip, rippleX, SCENE, vineFrame, VINES,
-  WISP_RISE, WISPS, wispCount, wispTrip,
+  WISP_PALE, WISP_RISE, WISPS, wispTrip,
 } from './bossScene';
 import { FX_COL, FX_DEPTH, fogLane, type FxModes } from './fxV2';
 
@@ -163,7 +162,7 @@ export class BossSceneView {
     this.drawVines(sig !== 'off' && s.kind === 'thorn', sig === 'full');
     this.drawEyes(sig !== 'off' && s.kind === 'eye', sig === 'full');
     this.drawRipples(st, sig !== 'off' && s.kind === 'toller', sig === 'full');
-    this.drawCold(st, sig !== 'off' && s.kind === 'lich', sig === 'full', useNewBossArt(p), now);
+    this.drawCold(st, sig !== 'off' && s.kind === 'lich', sig === 'full', now);
   }
 
   // ---------------------------------------------------------------- A: the lamps
@@ -296,7 +295,7 @@ export class BossSceneView {
     }
   }
 
-  private drawCold(st: SimState, on: boolean, full: boolean, king: boolean, now: number): void {
+  private drawCold(st: SimState, on: boolean, full: boolean, now: number): void {
     const s = this.scene;
     for (let i = 0; i < this.cold.length; i++) {
       const o = this.cold[i]!;
@@ -305,7 +304,6 @@ export class BossSceneView {
       const a = on ? SCENE.cold * s.sign * s.gloom * fogLane(y, st.hero.y) : 0;
       o.setVisible(a > 0.01).setAlpha(a).setPosition(x, y);
     }
-    const pale = wispCount(king);
     for (let i = 0; i < this.wisps.length; i++) {
       const o = this.wisps[i]!;
       const u = on && full ? wispTrip(s, i) : -1;
@@ -315,8 +313,8 @@ export class BossSceneView {
       }
       const x = coldX(s.x0, WISPS[i]![0]);
       const y = coldY(s.y0, WISPS[i]![1]) + 8 - Math.round(WISP_RISE * u);
-      o.setVisible(i < pale && this.host.free(x - 4, y - 8, x + 4, y + 8, st.hero)).setPosition(x, y).setFrame(WISP[((now >> 3) + i) % 3]!).setAlpha(0.85 * bump(u));
-      if (i >= pale && (u < 0.7 || now & 1)) this.host.dot(x + Math.round(2 * Math.sin(now / 9 + i)), y, FX_COL.teal, u < 0.5 ? 2 : 1);
+      o.setVisible(i < WISP_PALE && this.host.free(x - 4, y - 8, x + 4, y + 8, st.hero)).setPosition(x, y).setFrame(WISP[((now >> 3) + i) % 3]!).setAlpha(0.85 * bump(u));
+      if (i >= WISP_PALE && (u < 0.7 || now & 1)) this.host.dot(x + Math.round(2 * Math.sin(now / 9 + i)), y, FX_COL.teal, u < 0.5 ? 2 : 1);
     }
   }
 }

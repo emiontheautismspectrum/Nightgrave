@@ -1,7 +1,7 @@
 /**
  * The FX_V2 layer (docs/ASSETS_SPEC.md "Effects v2"): draws the new effects from sim state and events. Render-only: it
- * reads the sim and never writes it. GameScene creates it only when FX_V2 is on (or for ?fx=2 in the dev preview);
- * otherwise this file is dead code. The rules that keep threats readable are in fxV2.ts (depths, the keep-out grid).
+ * reads the sim and never writes it. GameScene creates it when FX_V2 is on (the dev preview: ?fx=0 / ?fx=2); with the switch
+ * off a production bundle has none of this file. The rules that keep threats readable are in fxV2.ts (depths, the keep-out grid).
  *
  * Time = sim ticks (a paused run is frozen); after the death the embers go on by frame time. Everything is pooled:
  * sprites are created once, particles live in typed arrays, one Graphics object draws the small pixels.
@@ -13,7 +13,7 @@ import type { SimEvent, SimState } from '../sim/state';
 import type { LabelBounds } from './multFeedback';
 import { RUNES } from '../data/arena';
 import { ARENA_PROPS, ATLAS, frame, type SpriteName } from './assets';
-import { bossLook, useNewBossArt } from './bossArt';
+import { bossLook } from './bossArt';
 import { FEET_Y, ownView, type HeroView } from './heroViews';
 import { WARD_LOOK } from './mageWard';
 import {
@@ -22,6 +22,7 @@ import {
 } from './fxV2';
 import { BossSceneView, type SceneHost } from './bossSceneView';
 import { KnightShieldView } from './knightShieldView';
+import { RIM, threatRims } from './threatRim';
 import type { ViewRect } from './camera';
 import type { EdgeMarker } from './edgeMarkers';
 import { clusterMarkers, drawMarkers, MARKER_RULES, MarkerMemory, type MarkerPen } from './markerView';
@@ -65,6 +66,8 @@ export class FxView {
   /** The pickup's own cues, at the pickup's depth (masked by the keep-out grid and the hero's box). */
   private readonly top: Phaser.GameObjects.Graphics;
   private readonly edge: Phaser.GameObjects.Graphics;
+  /** The dark rim under every threat (src/render/threatRim.ts): in every mode, it is what keeps them readable. */
+  private readonly rim: Phaser.GameObjects.Graphics;
   private readonly pickGlow: Img;
   private readonly glows: Img[] = [];
   private readonly heroGlow: Img;
@@ -91,8 +94,7 @@ export class FxView {
   private dash: { x: number; y: number; at: number; end: number; flip: boolean } | null = null;
   private readonly ghosts: { img: Img; at: number }[] = [];
   private ghostNext = 0;
-  /** The boss moves: the run has the new bosses' art, the boss's last spot, the ring's frame and cut, the chain's kind. */
-  private flagged = false;
+  /** The boss moves: the boss's last spot, the ring's frame and cut, the chain's kind. */
   private bossX = 0;
   private bossY = 0;
   private cueTick = -1;
@@ -113,6 +115,7 @@ export class FxView {
     const img = (name: SpriteName, depth: number, x = 0, y = 0): Img => scene.add.image(x, y, ATLAS, frame(name)).setDepth(depth).setVisible(false);
     this.g = scene.add.graphics().setDepth(FX_DEPTH.parts).setName('fx_v2_layer');
     this.edge = scene.add.graphics().setDepth(FX_DEPTH.edge);
+    this.rim = scene.add.graphics().setDepth(FX_DEPTH.rim);
     this.shield = new KnightShieldView(scene);
     this.top = scene.add.graphics().setDepth(PICKUP_DEPTH - 0.1);
     this.pickGlow = img('fx_glow_gold', PICKUP_DEPTH - 0.05);
@@ -282,10 +285,10 @@ export class FxView {
 
   // ---------------------------------------------------------------- the new bosses' moves
 
-  /** Cues of the boss moves (FEATURES.bosses / bossMoves runs only: production emits none of these but the Lich's teleport). */
+  /** Cues of the boss moves. */
   private cueEvent(e: SimEvent, st: SimState): void {
     const b = st.boss;
-    if (!b || !this.flagged) return;
+    if (!b) return;
     const h = st.hero;
     const full = this.modes.cue === 'full';
     switch (e.type) {
@@ -351,14 +354,13 @@ export class FxView {
   }
 
   /** The still and moving cues of the current boss move, from sim state alone. */
-  private drawCues(st: SimState, p: SimParams, m: FxModes): void {
+  private drawCues(st: SimState, m: FxModes): void {
     let tips = 0;
     let cracks = 0;
     const b = st.boss;
     const t = st.tick;
     const full = m.cue === 'full';
-    this.flagged = useNewBossArt(p);
-    if (b && this.flagged) {
+    if (b) {
       const a = b.attack;
       const fresh = st.alive && this.now !== this.cueTick; // one helping of particles per tick, not per frame
       if (b.kind === 'thorn' && b.deathTick < 0) {
@@ -395,7 +397,6 @@ export class FxView {
     }
     for (let i = tips; i < this.tips.length; i++) this.tips[i]!.setVisible(false);
     for (let i = cracks; i < this.fissures.length; i++) this.fissures[i]!.setVisible(false);
-    if (!this.flagged) return;
     this.maskHero = st.hero; // (both lie above him)
     this.drawFrame(m);
     this.drawCut(st, full);
@@ -608,8 +609,10 @@ export class FxView {
     this.drawPickup(st, m);
     this.drawGround(st, m);
     this.drawGlows(st, m);
+    this.rim.clear();
+    threatRims(st, p, this.rimRect);
     this.drawEdge(m);
-    this.drawCues(st, p, m);
+    this.drawCues(st, m);
     this.drawDash(st, m);
     this.drawRings(st);
     this.drawParticles(st);
@@ -620,7 +623,7 @@ export class FxView {
 
   private stamp(st: SimState, p: SimParams): void {
     const b = st.boss;
-    stampThreats(this.keep, st, p, b ? bossLook(b.kind, useNewBossArt(p)).box : null);
+    stampThreats(this.keep, st, p, b ? bossLook(b.kind).box : null);
     if (st.ward) this.keep.spot(st.ward.x, st.ward.y, WARD_LOOK.to); // (not a threat, but it must stay as readable)
   }
 
@@ -674,6 +677,10 @@ export class FxView {
       b.img.setAlpha(a).setPosition(Math.round(x + this.boss.push(x, m)) - 10, b.y);
     }
   }
+
+  private readonly rimRect = (x: number, y: number, w: number, h: number, k: number): void => {
+    this.rim.fillStyle(FX_COL.bg0, RIM.alpha * k).fillRect(x, y, w, h);
+  };
 
   private drawGlows(st: SimState, m: FxModes): void {
     let n = 0;

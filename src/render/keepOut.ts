@@ -112,9 +112,17 @@ export function stampThreats(g: KeepOut, st: SimState, p: SimParams, bossBox: re
   for (const s of st.sigils) g.spot(s.x, s.y, 16 + K);
   if (st.knots) for (const k of st.knots) g.spot(k.x, k.y, 6 + K);
   if (st.walls)
-    for (const w of st.walls)
-      if (w.axis === 'x') g.box(w.pos - 6 - K, p.y0, w.pos + 6 + K, p.y1);
-      else g.box(p.x0, w.pos - 6 - K, p.x1, w.pos + 6 + K);
+    for (const w of st.walls) {
+      // the band and the posts of its gap (8 px along the band: one of them stands outside the arena when the gap is at its
+      // edge), and the bone marks of the gap on the two edges it passes
+      const across = w.axis === 'x';
+      const from = Math.min(across ? p.y0 : p.x0, w.gap - w.gapHalf - 8) - K;
+      const to = Math.max(across ? p.y1 : p.x1, w.gap + w.gapHalf + 8) + K;
+      if (across) g.box(w.pos - 6 - K, from, w.pos + 6 + K, to);
+      else g.box(from, w.pos - 6 - K, to, w.pos + 6 + K);
+      g.spot(across ? p.x0 - 2 : w.gap, across ? w.gap : p.y0 - 2, 3 + K);
+      g.spot(across ? p.x1 + 2 : w.gap, across ? w.gap : p.y1 + 2, 3 + K);
+    }
   for (const b of st.beams) g.line(b.x, b.y, b.x + b.dirX * b.length, b.y + b.dirY * b.length, 2 + K);
   if (st.rings) for (const r of st.rings) g.ring(r.x, r.y, r.r, r.halfWidth + K);
   const b = st.boss;

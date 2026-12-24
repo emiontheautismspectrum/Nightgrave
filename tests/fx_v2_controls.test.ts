@@ -1,5 +1,7 @@
 // Every FX_V2 effect under every control that exists: EFFECTS LOW, REDUCED FLASHES, prefers-reduced-motion. What each
-// control does to each effect is the table FX_RULES; here the real GameScene is measured against it.
+// control does to each effect is the table FX_RULES; here the real GameScene is measured against it. The effects layer
+// alone (LIGHT_V2 off: with it on the lamps and the hero have the light layer's pools); with every switch of production
+// on: tests/weak_devices.test.ts.
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { withFeatures } from '../src/data/features';
 import { dailySeed } from '../src/daily';
@@ -27,10 +29,10 @@ async function measure(control: Control): Promise<Seen> {
   const flagged = withFeatures('bosses', 'bossOrder', 'bossMotion', 'bossMoves');
   const base = { hero: 'knight', settings } as const;
   const runs: [LookRun, number][] = [
-    [{ ...base, seed: dailySeed('2026-11-02'), preview: { features: withFeatures(), fx: true } }, 1600],
-    [{ ...base, seed: dailySeed('2026-11-02'), idle: true, preview: { features: withFeatures(), fx: true } }, 9999],
-    [{ ...base, seed: dailySeed('2026-11-25'), startWave: 3, preview: { features: flagged, firstBoss: 'toller', fx: true } }, 720],
-    [{ ...base, seed: dailySeed('2026-11-25'), startWave: 3, preview: { features: flagged, firstBoss: 'toller', fx: true, relief: true } }, 700],
+    [{ ...base, seed: dailySeed('2026-11-02'), preview: { features: withFeatures(), fx: true, light: false } }, 1600],
+    [{ ...base, seed: dailySeed('2026-11-02'), idle: true, preview: { features: withFeatures(), fx: true, light: false } }, 9999],
+    [{ ...base, seed: dailySeed('2026-11-25'), startWave: 3, preview: { features: flagged, firstBoss: 'toller', fx: true, light: false } }, 720],
+    [{ ...base, seed: dailySeed('2026-11-25'), startWave: 3, preview: { features: flagged, firstBoss: 'toller', fx: true, light: false, relief: true } }, 700],
   ];
   const OF: Partial<Record<SimEvent['type'], FxEffect>> = { parry_hit: 'parry', death: 'death', boss_intro: 'boss', pickup_spawn: 'pickupCue', pickup_take: 'pickupCue', chain_bind: 'cue', ring_cut: 'cue' };
   for (const [r, end] of runs) {

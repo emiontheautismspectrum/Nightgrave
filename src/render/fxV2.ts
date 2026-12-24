@@ -1,12 +1,12 @@
 /**
- * FX_V2: effects and atmosphere of the 0.11.0 look (render-only, docs/ASSETS_SPEC.md "Effects v2"). DARK: while the
- * constant is false a production run creates none of the new objects and draws exactly the old look
- * (tests/fx_v2_look.test.ts, tests-e2e/fx_compare.cjs), and the whole layer is dead code in the bundle. The cut-over is
- * this one line. The dev preview turns it on with `?fx=2` (src/web/devPreview.ts).
+ * FX_V2: effects and atmosphere (render-only, docs/ASSETS_SPEC.md "Effects v2"): the effects, the edge markers of the
+ * effects look, the boss scene and the golden shield. ON since 0.11.0. It is one line and no rules change: with false the
+ * game creates none of these objects and draws the look of 0.10.0 (tests/dark_look.test.ts). The dev preview
+ * overrides it with `?fx=0` / `?fx=2` (src/web/devPreview.ts).
  */
-export const FX_V2: boolean = false;
+export const FX_V2: boolean = true;
 
-/** Can the layer exist in this build at all? (dev server and smoke-test builds: behind ?fx=2.) */
+/** Can the layer exist in this build at all? (With FX_V2 off: only the dev server and smoke-test builds, behind ?fx=2.) */
 export const FX_BUILD = FX_V2 || import.meta.env.DEV || import.meta.env.VITE_SMOKE === '1';
 
 /**
@@ -19,7 +19,9 @@ export const FX_BUILD = FX_V2 || import.meta.env.DEV || import.meta.env.VITE_SMO
  * 2. the only things above that are the pickup with its glow and cues (harmless; a threat near them is drawn over
  *    them) and the boss moves' cues; both, like every bright particle and ring, are masked by the keep-out grid: no
  *    bright effect pixel is drawn within KEEP_OUT px of a threat's sprite;
- * 3. the glow of a threat is the dark shade of its own colour (violet_dark / blood_dark);
+ * 3. the glow of a threat is the dark shade of its own colour (violet_dark / blood_dark), and every threat has a dark rim
+ *    on the floor round it (threatRim.ts): it is information and no effect, so it has no row in FX_RULES and no control
+ *    takes it away;
  * 4. red means "unparryable": no effect is red (nor crimson, blood or ember red) but the glow under a blade. FX_COL has no
  *    red at all (tests/fx_v2_polish.test.ts scans the boss fights);
  * 5. the ground runes belong to the rune bursts: no effect is centred on a rune stone (a circle there would read as a
@@ -105,7 +107,7 @@ export const fxModes = (c: FxControls): FxModes => MODES[(c.low ? 1 : 0) | (c.fl
 // ------------------------------------------------------------------ numbers
 
 /** Draw order of the layer: all below the ground telegraphs (GameScene D_GROUND_TELE = 3). */
-export const FX_DEPTH = { detail: 2, light: 2.1, fog: 2.2, edge: 2.4, hero: 2.5, glow: 2.6, ghost: 2.7, parts: 2.8, shield: 2.95 } as const;
+export const FX_DEPTH = { detail: 2, light: 2.1, fog: 2.2, edge: 2.4, hero: 2.5, glow: 2.6, rim: 2.65, ghost: 2.7, parts: 2.8, shield: 2.95 } as const;
 /** The pickup, raised above every y-sorted prop; a threat or the hero near it is raised above it in turn. */
 export const PICKUP_DEPTH = 997;
 

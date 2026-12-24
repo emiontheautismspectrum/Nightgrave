@@ -1,60 +1,45 @@
 /**
- * Boss art stage (ART-B): the new art is DARK. A production run draws exactly the sprites it drew before (the Eye and
- * the old `lich_mage_*`), a flagged run draws the new families; every frame the render can ask for exists in the
- * atlas; the art is byte-identical on a re-run. Render only reads the sim.
+ * Boss art (stage ART-B, live since 0.11.0): one look per boss, whatever rules a run has. The Eye is drawn exactly as in
+ * 0.10.0 (compared tick by tick with a frozen copy of the frame choice of that version), the Lich is the Lich King, and the
+ * first Lich's sprites are gone from the atlas; every frame the render can ask for exists; the art is byte-identical on a
+ * re-run. Render only reads the sim.
  */
 import { spawnSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import atlas from '../assets/atlas/nightgrave.json';
 import manifest from '../assets/atlas/manifest.json';
 import { FEATURES, withFeatures, type Features } from '../src/data/features';
 import { TICK_RATE } from '../src/data/tuning';
-import { BossMemo, bossFx, bossLook, bossPose, CAST_ROW, eyeLean, ringRuns, useNewBossArt, type BossPose } from '../src/render/bossArt';
+import { BossMemo, bossFx, bossLook, bossPose, CAST_ROW, eyeLean, ringRuns, type BossPose } from '../src/render/bossArt';
 import { edgeMarkers } from '../src/render/edgeMarkers';
-import { makeParams, ticks, type SimParams } from '../src/sim/params';
+import { ticks, type SimParams } from '../src/sim/params';
 import { Sim } from '../src/sim/sim';
 import { inRingGap, ringGap } from '../src/sim/tollerMoves';
 import type { Boss, BossKind, Ring, SimState } from '../src/sim/state';
+import { DARK } from './pins';
 import { SkilledBot } from './skilled';
 
 const FRAMES = atlas.frames as Record<string, { frame: { w: number; h: number }; trimmed: boolean; sourceSize: { w: number; h: number } }>;
 const SPRITES = manifest.sprites as Record<string, { w: number; h: number; frames: number; group: string }>;
-const ALL = withFeatures('bosses', 'bossOrder', 'bossMotion', 'bossMoves');
 
-/**
- * FROZEN: the body's frame choice of src/render/BossView.ts before the boss art stage (main at 0.10.0), copied line
- * for line. The production path must keep returning exactly this.
- */
-const OLD_LOOK: Record<'eye' | 'lich', { name: string; originY: number; dy: number; box: number[]; hovers: boolean }> = {
-  eye: { name: 'eye_sentinel', originY: 0.5, dy: 0, box: [-22, -20, 22, 22], hovers: true },
-  lich: { name: 'lich_mage', originY: 1, dy: 4, box: [-12, -36, 12, 4], hovers: false },
-};
-function frozen(st: SimState, p: SimParams, b: Boss): [string, number, number, number] {
+/** FROZEN: the Eye's look and frame choice as src/render/BossView.ts of 0.10.0 had them. They must never change by accident. */
+const OLD_EYE = { name: 'eye_sentinel', banner: 'boss.eye', originX: 0.5, originY: 0.5, dy: 0, box: [-22, -20, 22, 22], hovers: true };
+function frozenEye(st: SimState, p: SimParams, b: Boss): [string, number, number, number] {
   const HIT_TICKS = 8;
   const t = st.tick;
-  const name = OLD_LOOK[b.kind as 'eye' | 'lich'].name;
-  const eye = b.kind === 'eye';
-  const lich = b.kind === 'lich';
   const a = b.attack;
   const prog = (s0: number, s1: number, n: number) => Math.max(0, Math.min(n - 1, Math.floor(((t - s0) / Math.max(1, s1 - s0)) * n)));
-  let f: [string, number];
+  let f: [string, number] = ['idle', (t >> 3) & 3];
   let alpha = 1;
   let rise = 0;
-  const idle = (): [string, number] => [`${name}_idle`, (t >> 3) & 3];
-  if (b.deathTick >= 0) f = [`${name}_death`, prog(b.deathTick, b.deathTick + ticks(p.bosses.deathSeconds), 6)];
+  if (b.deathTick >= 0) f = ['death', prog(b.deathTick, b.deathTick + ticks(p.bosses.deathSeconds), 6)];
   else if (t < b.introEnd) {
-    if (eye) {
-      f = [`${name}_idle`, (t >> 3) & 3];
-      rise = Math.round((1 - (t - b.start) / Math.max(1, b.introEnd - b.start)) * 40);
-      alpha = Math.min(1, (t - b.start) / 40);
-    } else f = [`${name}_teleport_in`, prog(b.start, b.introEnd, 4)];
-  } else if (b.hitTick >= 0 && t - b.hitTick < HIT_TICKS) f = [`${name}_hit`, (t - b.hitTick) < HIT_TICKS / 2 ? 0 : 1];
-  else if (a && lich && t < a.tpIn) f = [`${name}_teleport_out`, prog(a.tpOut, a.tpIn, 4)];
-  else if (a && lich && t < a.windStart) f = [`${name}_teleport_in`, prog(a.tpIn, a.windStart, 4)];
-  else if (a && t >= a.windStart) f = [eye ? `${name}_charge` : `${name}_cast`, prog(a.windStart, a.fire, eye ? 3 : 4)];
-  else f = idle();
-  return [f[0], f[1], alpha, rise];
+    rise = Math.round((1 - (t - b.start) / Math.max(1, b.introEnd - b.start)) * 40);
+    alpha = Math.min(1, (t - b.start) / 40);
+  } else if (b.hitTick >= 0 && t - b.hitTick < HIT_TICKS) f = ['hit', (t - b.hitTick) < HIT_TICKS / 2 ? 0 : 1];
+  else if (a && t >= a.windStart) f = ['charge', prog(a.windStart, a.fire, 3)];
+  return [`eye_sentinel_${f[0]}`, f[1], alpha, rise];
 }
 
 interface Seen {
@@ -80,7 +65,7 @@ function watch(features: Features, kind: BossKind | null, seed: number, seconds:
       if (pose.visible) seen.body.add(pose.key);
       expect(FRAMES[`${pose.key}_${pose.frame}`], `${pose.key}_${pose.frame}`).toBeDefined();
     }
-    for (const s of bossFx(sim.state, sim.params, memo)) {
+    for (const s of bossFx(sim.state, memo)) {
       seen.fx.add(s.key);
       expect(FRAMES[`${s.key}_${s.frame}`], `${s.key}_${s.frame}`).toBeDefined();
     }
@@ -90,27 +75,12 @@ function watch(features: Features, kind: BossKind | null, seed: number, seconds:
 }
 
 describe('boss art: which art a run draws', () => {
-  it('useNewBossArt: off in production and for the blocks that are not bosses; on for any boss row, motion or moves', () => {
-    for (const d of ['easy', 'medium', 'hard'] as const) for (const h of ['knight', 'wisp'] as const) expect(useNewBossArt(makeParams(d, h))).toBe(false);
-    expect(useNewBossArt(makeParams('hard', 'knight', FEATURES))).toBe(false);
-    for (const f of ['patternPack', 'knot', 'briar', 'bossOrder'] as const) expect(useNewBossArt(makeParams('hard', 'knight', withFeatures(f)))).toBe(false);
-    for (const f of ['thorn', 'toller', 'bosses', 'bossMotion', 'bossMoves'] as const) expect(useNewBossArt(makeParams('hard', 'knight', withFeatures(f)))).toBe(true);
-  });
-
-  it('the looks: production keeps the old families, origins and boxes; the flagged Lich is the new family', () => {
-    for (const k of ['eye', 'lich'] as const) {
-      const L = bossLook(k, false);
-      expect({ name: L.name, originY: L.originY, dy: L.dy, box: L.box, hovers: L.hovers }).toEqual(OLD_LOOK[k]);
-      expect(L.originX).toBe(0.5);
-      expect(L.base).toBeUndefined(); // sorted by the box's bottom, as before
-    }
-    expect(bossLook('eye', true)).toEqual(bossLook('eye', false)); // the Eye keeps its art
-    expect(bossLook('lich', true).name).toBe('lich_king');
-    expect(bossLook('thorn', true).name).toBe('thorn_mother');
-    expect(bossLook('toller', true).name).toBe('toller');
+  it('the looks: the Eye of 0.10.0, the Lich King, the Thorn Mother, the Toller', () => {
+    expect(bossLook('eye')).toEqual(OLD_EYE); // (no `base`: sorted by the box's bottom)
+    expect((['eye', 'lich', 'thorn', 'toller'] as const).map((k) => bossLook(k).name)).toEqual(['eye_sentinel', 'lich_king', 'thorn_mother', 'toller']);
     // every body stays <= 64 px high; the box of a redrawn body covers its sprite around its origin
     for (const k of ['eye', 'lich', 'thorn', 'toller'] as const) {
-      const L = bossLook(k, true);
+      const L = bossLook(k);
       const S = SPRITES[`${L.name}_idle`]!;
       expect(S.h).toBeLessThanOrEqual(64);
       expect(S.w).toBeLessThanOrEqual(48);
@@ -121,36 +91,39 @@ describe('boss art: which art a run draws', () => {
       expect(L.box[3]).toBeGreaterThanOrEqual(Math.ceil(S.h * (1 - L.originY)) + L.dy - 2);
     }
   });
-});
 
-describe('boss art: production is unchanged', () => {
-  it('a production run draws exactly the old keys, frames, alpha and rise, and no effect sprite (both bosses, whole fights)', () => {
-    const old = /^(eye_sentinel_(idle|charge|hit|death)|lich_mage_(idle|cast|teleport_out|teleport_in|hit|death))$/;
+  it('under the rules of 0.10.0 the Eye is drawn exactly as he was (keys, frames, alpha, rise), the Lich is the Lich King, and there is no effect sprite', () => {
     const all = new Set<string>();
     for (const [kind, seed] of [['eye', 5], ['lich', 6], [null, 7], ['lich', 8]] as const) {
-      const seen = watch(FEATURES, kind, seed, 75, (sim, pose) => {
+      const seen = watch(DARK, kind, seed, 75, (sim, pose) => {
         const b = sim.state.boss;
-        expect(useNewBossArt(sim.params)).toBe(false);
         if (!b) return expect(pose).toBeNull();
-        const [key, frame, alpha, rise] = frozen(sim.state, sim.params, b);
-        expect(pose).toEqual({ key, frame, alpha, rise, dx: 0, dy: 0, visible: true });
-        expect(key).toMatch(old);
-        expect(bossFx(sim.state, sim.params, new BossMemo())).toEqual([]);
+        if (b.kind === 'eye') {
+          const [key, frame, alpha, rise] = frozenEye(sim.state, sim.params, b);
+          expect(pose).toEqual({ key, frame, alpha, rise, dx: 0, dy: 0, visible: true });
+        } else expect(pose!.key).toMatch(/^lich_king_(idle|cast|teleport_out|teleport_in|hit|death)$/);
       });
       for (const k of seen.body) all.add(k);
       expect(seen.fx.size).toBe(0);
     }
     // the runs really showed both old bosses in every state
-    for (const k of ['eye_sentinel_idle', 'eye_sentinel_charge', 'eye_sentinel_hit', 'lich_mage_idle', 'lich_mage_cast', 'lich_mage_teleport_out', 'lich_mage_teleport_in', 'lich_mage_hit'])
+    for (const k of ['eye_sentinel_idle', 'eye_sentinel_charge', 'eye_sentinel_hit', 'lich_king_idle', 'lich_king_cast', 'lich_king_teleport_out', 'lich_king_teleport_in', 'lich_king_hit'])
       expect(all, k).toContain(k);
-    for (const k of all) expect(k).toMatch(old);
   });
 
-  it('the old sprites are still in the atlas, whole (never trimmed), with their sizes', () => {
-    const old: Record<string, [number, number, number]> = {
-      eye_sentinel_idle: [48, 48, 4], eye_sentinel_charge: [48, 48, 3], eye_sentinel_hit: [48, 48, 2], eye_sentinel_death: [48, 48, 6], eye_beam: [16, 4, 2],
-      lich_mage_idle: [32, 40, 4], lich_mage_cast: [32, 40, 4], lich_mage_teleport_out: [32, 40, 4], lich_mage_teleport_in: [32, 40, 4], lich_mage_hit: [32, 40, 2], lich_mage_death: [32, 40, 6],
-    };
+  it('any mix of the blocks of bosses draws the same families', () => {
+    for (const f of ['thorn', 'toller', 'bossMotion', 'bossMoves'] as const) {
+      const seen = watch(withFeatures(f), 'lich', 31, 20);
+      expect([...seen.body].every((k) => k.startsWith('lich_king_'))).toBe(true);
+      expect(seen.body.size).toBeGreaterThan(1);
+    }
+  });
+
+  it('the first Lich is gone from the atlas and the sprite files; the Eye is still there, whole (never trimmed), with his sizes', () => {
+    const lich = [...Object.keys(SPRITES), ...Object.keys(FRAMES), ...readdirSync(new URL('../assets/sprites', import.meta.url))].filter((n) => /lich/.test(n));
+    expect(lich.length).toBeGreaterThan(20);
+    for (const n of lich) expect(n).toMatch(/^lich_king_/);
+    const old: Record<string, [number, number, number]> = { eye_sentinel_idle: [48, 48, 4], eye_sentinel_charge: [48, 48, 3], eye_sentinel_hit: [48, 48, 2], eye_sentinel_death: [48, 48, 6], eye_beam: [16, 4, 2] };
     for (const [n, [w, h, c]] of Object.entries(old)) {
       expect([SPRITES[n]!.w, SPRITES[n]!.h, SPRITES[n]!.frames]).toEqual([w, h, c]);
       for (let i = 0; i < c; i++) expect([FRAMES[`${n}_${i}`]!.frame.w, FRAMES[`${n}_${i}`]!.frame.h, FRAMES[`${n}_${i}`]!.trimmed]).toEqual([w, h, false]);
@@ -161,17 +134,15 @@ describe('boss art: production is unchanged', () => {
     const src = readFileSync(new URL('../src/render/BossView.ts', import.meta.url), 'utf8').replace(/\s+/g, ' ');
     expect(src).toContain("case 'beam': case 'pendulum': this.gfx.lineStyle(1, k > 0.6 ? COL.blood : COL.bloodDark, 1); this.gfx.lineBetween(b.x, b.y, b.x + a.dirX * 440, b.y + a.dirY * 440); break;");
     expect(src).toContain("case 'spawns': this.gfx.lineStyle(1, COL.violet, 1); for (const [x, y] of a.points) this.gfx.strokeCircle(Math.round(x), Math.round(y), Math.max(2, Math.round(8 - k * 6))); break;");
-    // and the old Lich's keys are still what the production path asks for
-    expect(readFileSync(new URL('../src/render/bossArt.ts', import.meta.url), 'utf8')).toContain("name: 'lich_mage'");
   });
 });
 
-describe('boss art: a flagged run draws the new families', () => {
-  it('the Lich: only lich_king rows (never the old art), with the grasp row, the bone hands and the soulfire embers', () => {
+describe('boss art: the runs a player gets', () => {
+  it('the Lich: only lich_king rows, with the grasp row, the bone hands and the soulfire embers', () => {
     const body = new Set<string>();
     const fx = new Set<string>();
     for (const seed of [21, 22, 23]) {
-      const seen = watch(ALL, 'lich', seed, 60, (sim, pose) => {
+      const seen = watch(FEATURES, 'lich', seed, 60, (sim, pose) => {
         if (sim.state.boss?.kind === 'lich') expect(pose!.key).toMatch(/^lich_king_/);
       });
       for (const k of seen.body) body.add(k);
@@ -179,15 +150,6 @@ describe('boss art: a flagged run draws the new families', () => {
     }
     for (const k of ['lich_king_idle', 'lich_king_cast', 'lich_king_grasp', 'lich_king_teleport_out', 'lich_king_teleport_in', 'lich_king_hit']) expect(body, k).toContain(k);
     for (const k of ['bone_hand', 'grasp_crack', 'lich_king_soulfire']) expect(fx, k).toContain(k);
-    for (const k of body) expect(k).not.toMatch(/^lich_mage_/);
-  });
-
-  it('the Lich with ONE flag (any boss row, motion or moves alone) is already the new family', () => {
-    for (const f of ['thorn', 'bossMotion', 'bossMoves'] as const) {
-      const seen = watch(withFeatures(f), 'lich', 31, 20);
-      expect([...seen.body].every((k) => k.startsWith('lich_king_'))).toBe(true);
-      expect(seen.body.size).toBeGreaterThan(1);
-    }
   });
 
   it('the Thorn Mother: idle 6f, cast, hedge, sink and emerge; under the ground she is not drawn', () => {
@@ -197,7 +159,7 @@ describe('boss art: a flagged run draws the new families', () => {
     let sunkAt: [number, number] | null = null;
     const idleFrames = new Set<number>();
     for (const seed of [41, 42, 43]) {
-      const seen = watch(ALL, 'thorn', seed, 70, (sim, pose) => {
+      const seen = watch(FEATURES, 'thorn', seed, 70, (sim, pose) => {
         const b = sim.state.boss;
         if (!b || b.kind !== 'thorn' || !pose) return;
         const a = b.attack;
@@ -233,7 +195,7 @@ describe('boss art: a flagged run draws the new families', () => {
     const body = new Set<string>();
     const fx = new Set<string>();
     for (const seed of [51, 52, 53, 54, 55, 56]) {
-      const seen = watch(ALL, 'toller', seed, 70, (sim, pose) => {
+      const seen = watch(FEATURES, 'toller', seed, 70, (sim, pose) => {
         const b = sim.state.boss;
         if (!b || b.kind !== 'toller' || !pose) return;
         const a = b.attack;
@@ -257,7 +219,7 @@ describe('boss art: a flagged run draws the new families', () => {
     let redWinds = 0;
     let fireTicks = 0;
     for (const [kind, seed] of [['thorn', 44], ['toller', 57], ['lich', 24]] as const)
-      watch(ALL, kind, seed, 60, (sim, pose, memo) => {
+      watch(FEATURES, kind, seed, 60, (sim, pose, memo) => {
         const b = sim.state.boss;
         const a = b?.attack;
         if (!b || !a || !pose || b.kind === 'eye') return;
@@ -266,7 +228,7 @@ describe('boss art: a flagged run draws the new families', () => {
         if (/_(cast)$/.test(pose.key)) expect(m?.color, `${a.pattern} on ${pose.key}`).not.toBe('red');
         if (m?.color === 'red' && /_(lash|hedge|grasp|strike)$/.test(pose.key)) redWinds++;
         if (a.pattern === 'grasp' && t >= a.windStart && t <= a.fire && b.deathTick < 0) {
-          const fx = bossFx(sim.state, sim.params, memo);
+          const fx = bossFx(sim.state, memo);
           expect(fx.filter((s) => s.key === 'bone_hand').length).toBeGreaterThanOrEqual(a.points.length);
           expect(fx.filter((s) => s.key === 'grasp_crack').length).toBeGreaterThanOrEqual(a.points.length);
           for (const s of fx) if (s.key === 'bone_hand' || s.key === 'grasp_crack') expect(s.base).toBe('over');
@@ -279,7 +241,7 @@ describe('boss art: a flagged run draws the new families', () => {
 
   it('the Eye keeps its art; with the motion it leans 1-2 whole px against its velocity, never without it', () => {
     let leaned = 0;
-    const seen = watch(ALL, 'eye', 61, 40, (sim, pose, memo) => {
+    const seen = watch(FEATURES, 'eye', 61, 40, (sim, pose, memo) => {
       const b = sim.state.boss;
       if (!b || b.kind !== 'eye' || !pose) return;
       expect(pose.key).toMatch(/^eye_sentinel_(idle|charge|hit|death)$/);
@@ -302,21 +264,21 @@ describe('boss art: a flagged run draws the new families', () => {
   });
 
   it('render never changes the sim: the same run with and without the view has the same state', () => {
-    const plain = new Sim(77, 'hard', { hero: 'wisp', features: ALL, startWave: 3, firstBoss: 'toller' });
+    const plain = new Sim(77, 'hard', { hero: 'wisp', features: FEATURES, startWave: 3, firstBoss: 'toller' });
     const bot = new SkilledBot(3);
     for (let i = 0; i < 40 * TICK_RATE; i++) {
       plain.state.alive = true;
       plain.step(bot.input(plain));
     }
     let viewed: Sim | null = null;
-    watch(ALL, 'toller', 77, 40, (sim) => {
+    watch(FEATURES, 'toller', 77, 40, (sim) => {
       viewed = sim;
     });
     expect(JSON.stringify(viewed!.state)).toBe(JSON.stringify(plain.state));
   });
 
   it('a paused state drawn again keeps the memo (no lean flicker, no second teleport)', () => {
-    const sim = new Sim(61, 'hard', { hero: 'wisp', features: ALL, startWave: 3, firstBoss: 'eye' });
+    const sim = new Sim(61, 'hard', { hero: 'wisp', features: FEATURES, startWave: 3, firstBoss: 'eye' });
     const bot = new SkilledBot(3);
     const memo = new BossMemo();
     for (let i = 0; i < 20 * TICK_RATE; i++) {
@@ -356,7 +318,7 @@ describe('boss art: atlas', () => {
     expect(atlas.meta.size).toEqual({ w: 512, h: 2048 });
   });
 
-  it('only the dark boss frames and the dark effects (fx_) are stored trimmed; every other frame is whole', () => {
+  it('only the redrawn boss frames and the effects (fx_) are stored trimmed; every other frame is whole', () => {
     const trim = /^(thorn_mother_|lich_king_|toller_tp_|toller_throw|toller_strike|fx_)/;
     let trimmed = 0;
     for (const [n, f] of Object.entries(FRAMES)) {

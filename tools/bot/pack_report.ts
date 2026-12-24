@@ -1,25 +1,26 @@
 /**
- * Pattern pack report (FEATURES.patternPack): the skilled bot under the production flags ("today") and under the
- * enabled variant, same seeds, both heroes. Prints the bot targets of the pack and per-piece numbers.
+ * Pattern pack report (FEATURES.patternPack): the skilled bot under the production rules without the pack ("without")
+ * and with it, same seeds, Knight and Wisp. Prints the bot targets of the pack and per-piece numbers.
  * Run: npx vite-node tools/bot/pack_report.ts [seeds=100] [difficulty=hard] [startWave=0]
  *
- * Targets (Hard, 100 seeds): median survival of each hero >= 85% of today's; the heroes within 12% of each other
+ * Targets (Hard, 100 seeds): median survival of each hero >= 85% of that without the pack; the heroes within 12% of each other
  * (median survival and median score); wave 8 reached by >= 8% of the runs; no single piece above 25% of all deaths.
  */
-import { FEATURES, PACK_KEYS, withFeatures, type Features, type PackKey } from '../../src/data/features';
+import { FEATURES, PACK_KEYS, type Features, type PackKey } from '../../src/data/features';
 import type { HeroId } from '../../src/data/heroes';
 import type { Difficulty } from '../../src/data/tuning';
 import { maxPossibleScore } from '../../src/shared/maxScore';
 import { Sim } from '../../src/sim/sim';
 import type { Projectile } from '../../src/sim/state';
 import { SkilledBot } from '../../tests/skilled';
+import { rulesOf } from './variant';
 
 const N = Number(process.argv[2] ?? 100);
 const D = (process.argv[3] ?? 'hard') as Difficulty;
 const START = Number(process.argv[4] ?? 0);
 const CAP = { easy: 60 * 900, medium: 60 * 540, hard: 60 * 270 }[D];
 const HEROES: HeroId[] = ['knight', 'wisp'];
-const PACK = withFeatures('patternPack');
+const WITHOUT = rulesOf('-patternPack');
 
 const median = (a: number[]): number => {
   const s = [...a].sort((x, y) => x - y);
@@ -70,11 +71,11 @@ function run(hero: HeroId, features: Features): Result {
   return out;
 }
 
-const today = Object.fromEntries(HEROES.map((h) => [h, run(h, FEATURES)])) as Record<HeroId, Result>;
-const pack = Object.fromEntries(HEROES.map((h) => [h, run(h, PACK)])) as Record<HeroId, Result>;
+const without = Object.fromEntries(HEROES.map((h) => [h, run(h, WITHOUT)])) as Record<HeroId, Result>;
+const pack = Object.fromEntries(HEROES.map((h) => [h, run(h, FEATURES)])) as Record<HeroId, Result>;
 
 console.log(`pattern pack report: ${D}, ${N} seeds${START ? `, start wave ${START}` : ''}`);
-for (const [name, r] of [['today', today], ['pack ', pack]] as const)
+for (const [name, r] of [['without', without], ['with   ', pack]] as const)
   for (const h of HEROES)
     console.log(`  ${name} ${h.padEnd(6)} survival median ${median(r[h].surv).toFixed(1)} s | score median ${median(r[h].score).toFixed(0)} | wave 8+ ${pct(r[h].wave8, N)} | best score / bound ${r[h].ratio.toFixed(3)}`);
 
@@ -83,10 +84,10 @@ const all = HEROES.flatMap((h) => Object.values(pack[h].deaths)).reduce((x, y) =
 const pieceDeaths = (k: PackKey): number => HEROES.reduce((n, h) => n + pack[h].pieces[k].deaths, 0);
 const worst = [...PACK_KEYS].sort((a, b) => pieceDeaths(b) - pieceDeaths(a))[0]!;
 const checks: [string, boolean, string][] = [
-  ...HEROES.map((h): [string, boolean, string] => [`${h}: median survival >= 85% of today`, median(pack[h].surv) >= 0.85 * median(today[h].surv), `${median(pack[h].surv).toFixed(1)} s vs ${median(today[h].surv).toFixed(1)} s (${pct(median(pack[h].surv), median(today[h].surv))})`]),
+  ...HEROES.map((h): [string, boolean, string] => [`${h}: median survival >= 85% of the rules without the pack`, median(pack[h].surv) >= 0.85 * median(without[h].surv), `${median(pack[h].surv).toFixed(1)} s vs ${median(without[h].surv).toFixed(1)} s (${pct(median(pack[h].surv), median(without[h].surv))})`]),
   ['heroes within 12%: median survival', gap(median(pack.knight.surv), median(pack.wisp.surv)) <= 0.12, pct(gap(median(pack.knight.surv), median(pack.wisp.surv)), 1)],
   ['heroes within 12%: median score', gap(median(pack.knight.score), median(pack.wisp.score)) <= 0.12, pct(gap(median(pack.knight.score), median(pack.wisp.score)), 1)],
-  ...HEROES.map((h): [string, boolean, string] => [`${h}: wave 8 reached by >= 8%`, pack[h].wave8 / N >= 0.08, `${pct(pack[h].wave8, N)} (today ${pct(today[h].wave8, N)})`]),
+  ...HEROES.map((h): [string, boolean, string] => [`${h}: wave 8 reached by >= 8%`, pack[h].wave8 / N >= 0.08, `${pct(pack[h].wave8, N)} (without ${pct(without[h].wave8, N)})`]),
   ['no piece above 25% of all deaths', pieceDeaths(worst) / (all || 1) <= 0.25, `${worst} ${pct(pieceDeaths(worst), all)}`],
   ['score bound above every run', Math.max(pack.knight.ratio, pack.wisp.ratio) < 1, `best ratio ${Math.max(pack.knight.ratio, pack.wisp.ratio).toFixed(3)}`],
 ];

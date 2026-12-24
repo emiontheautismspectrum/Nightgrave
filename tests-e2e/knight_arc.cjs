@@ -5,8 +5,8 @@
  * that it is null on the title screen, after quitting to the title and after death, and frozen while paused. A cheap
  * pixel check: no amber of the removed dash chevron where it used to be drawn (next to the Knight, outside its sprite). No brightness
  * assertions on the forest floor.
- * Everything is checked for both looks: the old arc, and with effects v2 (?fx=2) the golden magic shield in its place
- * (src/render/knightShield.ts), whose hook has a phase too: 'idle', 'pulse' and 'collapse'. Screenshots for the author (untracked): assets/preview/knight_arc_{right,left,up,
+ * Everything is checked for both looks: the golden magic shield that is live (src/render/knightShield.ts), whose hook has a
+ * phase too: 'idle', 'pulse' and 'collapse', and the old arc (?fx=0&light=0), which must not come back on the live page. Screenshots for the author (untracked): assets/preview/knight_arc_{right,left,up,
  * down,pulse,phone}.png and the same as knight_shield_*. Run: npm run e2e:knight-arc
  */
 const { chromium, devices } = require('playwright');
@@ -49,7 +49,7 @@ async function desktop(browser, fx) {
   const page = await ctx.newPage();
   const errors = [];
   page.on('pageerror', (e) => errors.push(String(e)));
-  await page.goto(`${URL}?hero=knight${fx ? '&fx=2' : ''}`);
+  await page.goto(`${URL}?hero=knight${fx ? '' : '&fx=0&light=0'}`);
   await sleep(3000);
   const arc = () => page.evaluate(() => (window.__nightgrave ? window.__nightgrave.arc : null));
   const dbg = () => page.evaluate(() => JSON.parse(JSON.stringify(window.__ngDebug ?? null)));
@@ -148,11 +148,11 @@ async function phone(browser, fx) {
   const ctx = await browser.newContext({ ...devices['iPhone 14'] });
   await setup(ctx);
   const page = await ctx.newPage();
-  await page.goto(`${URL}?hero=knight&play=1${fx ? '&fx=2' : ''}`);
+  await page.goto(`${URL}?hero=knight&play=1${fx ? '' : '&fx=0&light=0'}`);
   await sleep(3000);
   const d = await page.evaluate(() => JSON.parse(JSON.stringify(window.__ngDebug ?? null)));
   const a = await page.evaluate(() => (window.__nightgrave ? window.__nightgrave.arc : null));
-  ok(d && d.zoomed && a && a.cx === d.x && a.cy === d.y, 'portrait phone (zoomed camera): the arc is drawn at the hero');
+  ok(d && d.zoomed && a && a.cx === d.x && a.cy === d.y && !!a.shield === fx, `portrait phone (zoomed camera): the ${fx ? 'shield' : 'arc'} is drawn at the hero`);
   await page.screenshot({ path: path.join(OUT, `knight_${fx ? 'shield' : 'arc'}_phone.png`) });
   await ctx.close();
 }

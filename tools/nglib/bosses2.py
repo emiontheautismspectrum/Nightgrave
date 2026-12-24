@@ -1,4 +1,4 @@
-"""The new bosses (package B3 / B5, FEATURES.bosses; dark until enabled). Original designs.
+"""The new bosses (package B3 / B5, FEATURES.bosses; live since 0.11.0). Original designs.
 
 Same body rule as the old bosses: dark stone, forest, moss, bone and violet_dark only; bright violet / blood appear
 only where a frame is a telegraph (the cast frames' glow). The ROOT attacks of the Thorn Mother reuse the clearing's

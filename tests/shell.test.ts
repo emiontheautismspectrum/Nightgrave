@@ -28,9 +28,12 @@ const lay = (vw: number, vh: number, dpr: number, t: number, b: number, lh: bool
 };
 const hitRect = (b: Btn): Rect => ({ x: b.x - b.hitW! / 2, y: b.y - b.hitH! / 2, w: b.hitW!, h: b.hitH! });
 const inside = (r: Rect, o: Rect) => r.x >= o.x && r.y >= o.y && r.x + r.w <= o.x + o.w && r.y + r.h <= o.y + o.h;
+/** The four heroes of the build: the Knight has the most lamps (dash, guard x3, slow, double), the Monk the fewest (dash, slow, double). */
 const OPTS = [
   { lamps: heroLamps(heroDef('knight').ability), stick: true, title: TITLE },
   { lamps: heroLamps(heroDef('wisp').ability), stick: false, title: TITLE },
+  { lamps: heroLamps(heroDef('mage').ability), stick: true, title: TITLE },
+  { lamps: heroLamps(heroDef('monk').ability), stick: false, title: TITLE },
 ];
 
 describe('shell layout', () => {

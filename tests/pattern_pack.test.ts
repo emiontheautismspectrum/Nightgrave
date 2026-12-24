@@ -1,6 +1,6 @@
 /**
- * The pattern pack (FEATURES.patternPack, src/sim/patternPack.ts), tested in the ENABLED variant: the production flags
- * stay dark (tests/features.test.ts, tests/golden_corpus.test.ts).
+ * The pattern pack (FEATURES.patternPack, src/sim/patternPack.ts; live since 0.11.0), tested alone: `PACK` has this block on
+ * and every other off.
  */
 import { describe, expect, it } from 'vitest';
 import { HOLLOWS, RUNES } from '../src/data/arena';
@@ -17,6 +17,7 @@ import { CASTER_POINT_BLANK } from '../src/sim/waves';
 import { verifyItem, type PendingItem } from '../tools/verify/core';
 import { botInput } from './bot';
 import { onlyPiece, PACK, resolved, SPOTS, startPiece, walkingSolver, watch, type Piece } from './pack_tools';
+import { DARK } from './pins';
 import { mulberryInputs } from './scripted';
 import { SkilledBot } from './skilled';
 
@@ -82,13 +83,13 @@ describe('pattern pack: rows and the pool', () => {
     expect(packWeight(PP, 99)).toBeCloseTo(PACK_KEYS.reduce((a, k) => a + PP[k].weight, 0), 12);
   });
 
-  it('the existing pool is untouched: with every pack row at weight 0 the enabled run equals the production run (same draws)', () => {
+  it('the existing pool is untouched: with every pack row at weight 0 the enabled run equals the run without the block (same draws)', () => {
     const pp = { ...PP } as Record<string, unknown>;
     for (const k of PACK_KEYS) pp[k] = { ...PP[k], weight: 0 };
     const zero = { ...PACK, patternPack: pp as unknown as Features['patternPack'] };
     for (const [seed, wave] of [[3, 0], [8, 6], [21, 14]] as const) {
       const a = new Sim(seed, 'hard', { hero: 'knight', startWave: wave, features: zero });
-      const b = new Sim(seed, 'hard', { hero: 'knight', startWave: wave });
+      const b = new Sim(seed, 'hard', { hero: 'knight', startWave: wave, features: DARK });
       for (const f of mulberryInputs(seed, 60 * 45)) {
         a.step(f);
         b.step(f);

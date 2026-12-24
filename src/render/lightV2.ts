@@ -1,11 +1,13 @@
 /**
- * LIGHT_V2: an "HD-2D" light layer over the pixel art (render-only experiment, docs/LIGHT_V2.md). DARK: while the
- * constant is false a production run creates none of it and draws exactly the old look, and the layer is dead code in the
- * bundle. The dev preview turns it on with `?light=1` (src/web/devPreview.ts).
+ * LIGHT_V2: an "HD-2D" light layer over the pixel art (render-only, docs/LIGHT_V2.md). ON since 0.11.0.
+ *
+ * THE EMERGENCY SWITCH: if players report slowness, this one line set to false is a release of its own (0.11.1): the layer
+ * is then dead code in the bundle, nothing else changes, the fingerprint stays (docs/RELEASE_0_11_0.md). The dev
+ * preview overrides it with `?light=0` / `?light=1` (src/web/devPreview.ts).
  */
-export const LIGHT_V2: boolean = false;
+export const LIGHT_V2: boolean = true;
 
-/** Can the layer exist in this build at all? (dev server and smoke-test builds: behind ?light=1.) */
+/** Can the layer exist in this build at all? (With LIGHT_V2 off: only the dev server and smoke-test builds, behind ?light=1.) */
 export const LIGHT_BUILD = LIGHT_V2 || import.meta.env.DEV || import.meta.env.VITE_SMOKE === '1';
 
 /**
@@ -83,7 +85,7 @@ export const LIGHT = {
   /** `ticks`: how long it takes to come up under the body (it goes down twice as fast). */
   boss: { rx: 62, ry: 34, k: 0.32, ticks: 24 },
   motes: 18,
-  /** Together with the effects layer (?fx=2), whose fog banks lift the floor too, everything is this much weaker. */
+  /** Together with the effects layer (production has both), whose fog banks lift the floor too, everything is this much weaker. */
   withFx: 0.5,
 } as const;
 

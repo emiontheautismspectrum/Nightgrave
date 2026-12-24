@@ -1,5 +1,5 @@
 /**
- * Fairness of the new bosses (FEATURES.bosses, enabled variants only): every attack starts with a wind-up of >= 15
+ * Fairness of the new bosses (FEATURES.bosses, live since 0.11.0): every attack starts with a wind-up of >= 15
  * ticks, no boss shot appears within 60 px of the hero without a ground cue of >= 15 ticks, nothing attacks during the
  * intro, and a WALKING hero (no parry, no dash; the solver of tests/pack_tools.ts) gets through every attack alone,
  * from the centre, the corners and the edges, on 200 seeds, and through random attack sequences across attack

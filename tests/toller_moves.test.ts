@@ -1,6 +1,6 @@
 /**
  * The Toller's new moves (FEATURES.bossMoves.toller, docs/FEATURES.md): the ring (peal, echo), its cuts and the launch
- * deferral, and the chains (iron, parry-break). Enabled VARIANTS only; production stays dark.
+ * deferral, and the chains (iron, parry-break). Every test names its blocks (withFeatures = exactly those); live since 0.11.0.
  */
 import { describe, expect, it } from 'vitest';
 import { FEATURES, withFeatures, type Features } from '../src/data/features';
@@ -179,12 +179,12 @@ describe('bossMoves: dark and gated', () => {
   });
 
   it('rings and the chain exist in the state only with the block AND the Toller', () => {
-    expect('rings' in new Sim(1, 'hard').state).toBe(false);
+    expect('rings' in new Sim(1, 'hard', { features: withFeatures() }).state).toBe(false);
+    expect('rings' in new Sim(1, 'hard').state).toBe(true); // production has both
     expect('rings' in new Sim(1, 'hard', { features: withFeatures('toller') }).state).toBe(false);
     const s = new Sim(1, 'hard', { features: MOVES }).state;
     expect(s.rings).toEqual([]);
     expect(s.chain).toBeNull();
-    expect(FEATURES.bossMoves.enabled).toBe(false);
   });
 });
 

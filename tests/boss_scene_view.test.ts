@@ -9,7 +9,7 @@ import type { BossSceneView } from '../src/render/bossSceneView';
 import { SCENE } from '../src/render/bossScene';
 import { save } from '../src/storage';
 import { fxModes, KeepOut, stampThreats, FX_COL } from '../src/render/fxV2';
-import { bossLook, useNewBossArt } from '../src/render/bossArt';
+import { bossLook } from '../src/render/bossArt';
 import type { BossKind } from '../src/sim/state';
 import { fakeBrowser, type FakeObject } from './fake_phaser';
 import { describeObject, fnv, startScene, type LookRun, type Scene } from './look_tools';
@@ -19,11 +19,11 @@ vi.mock('phaser', async () => ({ default: (await import('./fake_phaser')).Phaser
 beforeEach(() => fakeBrowser());
 
 const flagged = withFeatures('bosses', 'bossOrder', 'bossMotion', 'bossMoves');
-/** [name, boss, run]: the dates on which the bot lives through the fight (tests-e2e/fx_lab.cjs); the Lich Mage is the production one. */
-const fight = (kind: BossKind, date: string, hero: HeroId = 'knight', features = flagged): LookRun => ({ seed: dailySeed(date), hero, startWave: 3, preview: { features, firstBoss: kind, fx: true, relief: true } });
+/** [name, run]: the dates on which the bot lives through the fight (tests-e2e/fx_lab.cjs). */
+const fight = (kind: BossKind, date: string, hero: HeroId = 'knight'): LookRun => ({ seed: dailySeed(date), hero, startWave: 3, preview: { features: flagged, firstBoss: kind, fx: true, relief: true } });
 const FIGHTS: [string, LookRun][] = [
   ['eye', fight('eye', '2026-11-03')], ['thorn', fight('thorn', '2026-11-04')], ['toller', fight('toller', '2026-11-25')],
-  ['lich king', fight('lich', '2026-11-17')], ['lich mage', fight('lich', '2026-11-17', 'knight', withFeatures())],
+  ['lich king', fight('lich', '2026-11-17')],
 ];
 const SPRITE = /^fx_(mist|vine|eyes|wisp|ripple|bird|lamp)/;
 /** The dusk is a grey tint of the still pictures of the floor and the forest. */
@@ -87,7 +87,7 @@ describe('a whole fight', () => {
           else expect([o.tint % 0x10101, o.tint >= Math.floor(255 * (1 - SCENE.dusk)) * 0x10101], 'a grey').toEqual([0, true]);
         // the few pictures above the floor stay clear of every threat, telegraph and the hero
         const b = st.boss;
-        stampThreats(keep, st, run.scene.sim.params, b ? bossLook(b.kind, useNewBossArt(run.scene.sim.params)).box : null);
+        stampThreats(keep, st, run.scene.sim.params, b ? bossLook(b.kind).box : null);
         for (const o of L) {
           if (o.depth < 3) continue;
           expect(o.frame, `${o.frame} at depth ${o.depth}`).toMatch(/^fx_(bird|eyes|lamp_flame)|^cabin/);
@@ -105,7 +105,7 @@ describe('a whole fight', () => {
       // (the game's own popups and glows may come: the scene's objects were all there from the start)
       expect(run.scene.children.list.filter((o) => SPRITE.test(o.frame) && !ours.has(o))).toEqual([]);
       expect(total).toBeGreaterThan(0);
-      const own = { eye: 'fx_eyes', thorn: 'fx_vine', toller: 'fx_ripple', 'lich king': 'fx_wisp', 'lich mage': 'fx_wisp' } as Record<string, string>;
+      const own = { eye: 'fx_eyes', thorn: 'fx_vine', toller: 'fx_ripple', 'lich king': 'fx_wisp' } as Record<string, string>;
       const marks = [...frames].filter((f) => /^fx_(eyes|vine|ripple|wisp)/.test(f));
       expect(marks.length).toBeGreaterThan(1);
       for (const f of marks) expect(f.startsWith(own[name]!), f).toBe(true);

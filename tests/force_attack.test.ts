@@ -1,12 +1,12 @@
 /**
  * The dev preview's forced attack (`?attack=`, DirectorOptions.forceAttack; docs/FEATURES.md "Dev preview"): it works
  * for every pattern of every boss, keeps every start rule, costs no PRNG draw, never reaches a replay, and a run
- * without it is tick by tick the run of the build before the option existed.
+ * without it is tick by tick the run of the build before the option existed (0.10.0: every feature block off).
  */
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { afterAll, afterEach, describe, expect, it, vi } from 'vitest';
-import { withFeatures } from '../src/data/features';
+import { FEATURES, withFeatures } from '../src/data/features';
 import type { Difficulty } from '../src/data/tuning';
 import type { ForceAttack } from '../src/sim/boss';
 import { encodeReplay } from '../src/sim/replay';
@@ -15,6 +15,7 @@ import type { BossKind, BossPattern } from '../src/sim/state';
 import { earlierHazardsAlive } from '../src/sim/tollerMoves';
 import { BOSS_ATTACKS, parseDevPreview } from '../src/web/devPreview';
 import { botInput } from './bot';
+import { DARK } from './pins';
 import { mulberryInputs } from './scripted';
 
 const ALL = withFeatures('bosses', 'bossOrder', 'bossMotion', 'bossMoves');
@@ -23,7 +24,7 @@ const EVERY: [BossKind, BossPattern][] = KINDS.flatMap((k) => BOSS_ATTACKS[k].ma
 
 /** SHA-256 over the whole state after EVERY tick of an immortal run (scripted inputs, no bot) through the first boss (wave 3 on). */
 function runHash(seed: number, d: Difficulty, hero: 'knight' | 'wisp', options: SimOptions = {}): string {
-  const sim = new Sim(seed, d, { hero, startWave: 3, ...options });
+  const sim = new Sim(seed, d, { hero, startWave: 3, features: DARK, ...options });
   const h = createHash('sha256');
   for (const frame of mulberryInputs(seed, 60 * 45)) {
     sim.state.alive = true;
@@ -56,7 +57,7 @@ const BEFORE: [number, Difficulty, 'knight' | 'wisp', string][] = [
   [730, 'hard', 'wisp', 'd33a7b8730e8b1c3'],
 ];
 
-describe('production is untouched by the forced-attack option', () => {
+describe('a run is untouched by the forced-attack option', () => {
   for (const [seed, d, hero, hash] of BEFORE)
     it(`${d} ${hero} seed ${seed}: every tick's state (the PRNG included) is the one of the build before`, () => {
       expect(runHash(seed, d, hero)).toBe(hash);
@@ -152,7 +153,7 @@ describe('?attack= forces every attack of the first boss', () => {
 
 describe('the preview parameters ?attack= and &chain=', () => {
   afterEach(() => vi.restoreAllMocks());
-  const FLAGS = 'flags=bosses,bossOrder,bossMotion,bossMoves';
+  const FLAGS = 'flags=dark,bosses,bossOrder,bossMotion,bossMoves';
   const parse = (q: string) => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     warn.mockClear();
@@ -163,9 +164,11 @@ describe('the preview parameters ?attack= and &chain=', () => {
   it.each(EVERY)('attack alone infers the boss: %s %s', (boss, pattern) => {
     for (const q of [`${FLAGS}&attack=${pattern}`, `${FLAGS}&boss=${boss}&attack=${pattern}`]) {
       const { r, warned } = parse(q);
-      expect(r).toEqual({ features: ALL, flags: ['bosses', 'bossOrder', 'bossMotion', 'bossMoves'], firstBoss: boss, forceAttack: { boss, pattern } });
+      expect(r).toEqual({ features: ALL, dark: true, flags: ['bosses', 'bossOrder', 'bossMotion', 'bossMoves'], firstBoss: boss, forceAttack: { boss, pattern } });
       expect(warned).toBe(0);
     }
+    // production has every boss and every move: no flag is needed
+    expect(parse(`attack=${pattern}`)).toEqual({ r: { features: FEATURES, flags: [], firstBoss: boss, forceAttack: { boss, pattern } }, warned: 0 });
   });
 
   it('the names are unique across the bosses', () => {
@@ -187,13 +190,13 @@ describe('the preview parameters ?attack= and &chain=', () => {
     expect(lich.r).toMatchObject({ firstBoss: 'lich' });
     expect(lich.r!.forceAttack).toBeUndefined();
     expect(lich.warned).toBe(1);
-    for (const q of ['attack=nonsense', 'attack=', 'attack=__proto__', 'attack=chains', 'attack=toll', 'attack=soulfire', 'flags=toller&attack=echo', 'flags=bossMoves&attack=echo']) {
+    for (const q of ['attack=nonsense', 'attack=', 'attack=__proto__', 'flags=dark&attack=chains', 'flags=dark&attack=toll', 'flags=dark&attack=soulfire', 'flags=dark,toller&attack=echo', 'flags=dark,bossMoves&attack=echo']) {
       const { r, warned } = parse(q);
       expect(r?.forceAttack, q).toBeUndefined();
       expect(r?.firstBoss, q).toBeUndefined();
       expect(warned, q).toBe(1);
     }
-    expect(parse('attack=beam').r).toMatchObject({ firstBoss: 'eye', forceAttack: { boss: 'eye', pattern: 'beam' } }); // the old bosses need no flag
+    expect(parse('flags=dark&attack=beam').r).toMatchObject({ firstBoss: 'eye', forceAttack: { boss: 'eye', pattern: 'beam' } }); // the old bosses need no flag
     expect(parse(FLAGS)).toMatchObject({ warned: 0 });
   });
 });

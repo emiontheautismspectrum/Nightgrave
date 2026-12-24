@@ -102,9 +102,9 @@ describe('the frames of the Mage', () => {
 });
 
 describe('the wiring', () => {
-  it('the skin is available with views of her own; the hero stays dark (FEATURES.newHeroes)', () => {
+  it('she is a hero of the live game (FEATURES.newHeroes), drawn in views of her own', () => {
     expect(HERO_VIEWS.mage).toMatchObject({ available: true, size: [16, 24], facings: 'dir3', dashTrail: 'mage_blink_flash' });
-    expect(heroIds()).toEqual(['knight', 'wisp']);
+    expect(heroIds()[2]).toBe('mage');
     const has = (k: string): boolean => k in SPRITES;
     expect(poseKeys('mage', has).parry).toEqual({ side: 'mage_cast', down: 'mage_cast_dn', up: 'mage_cast_up' });
     expect(resolveKey('mage', 'death', 'up', has)).toBe('mage_death');

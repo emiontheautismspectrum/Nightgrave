@@ -371,6 +371,6 @@ describe('the signatures', () => {
       }
       for (const [dx, dy] of B.WISPS) expect(B.coldY(y0, dy) + 8 - B.WISP_RISE > 27).toBe(true);
     }
-    expect([B.wispCount(false), B.wispCount(true)]).toEqual([4, 2]);
+    expect(B.WISP_PALE).toBe(2); // two pale wisps, two motes of the King's own flame
   });
 });

@@ -335,7 +335,7 @@ def main():
                     err(f"atlas missing frame {name}_{i}")
                     continue
                 f, src, ss = fr["frame"], fr["sourceSize"], fr["spriteSourceSize"]
-                # a frame is stored whole, or (the dark boss art and effects only) trimmed to its opaque box: then the box must
+                # a frame is stored whole, or (the boss art of 0.11.0 and the effects only) trimmed to its opaque box: then the box must
                 # hold every opaque pixel of the source frame and sit inside it
                 trimmed = (f["w"], f["h"]) != (fw, fh)
                 if trimmed != fr["trimmed"] or (trimmed and not name.startswith(gen_assets.ATLAS_TRIM)):

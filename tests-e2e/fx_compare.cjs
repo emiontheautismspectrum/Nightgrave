@@ -1,9 +1,12 @@
 /**
- * FX_V2 off = the old look, pixel by pixel: the same moments (tests-e2e/fx_lab.cjs `MOMENTS`: title, run, parry, pickup,
+ * The same look in two checkouts, pixel by pixel: the same moments (tests-e2e/fx_lab.cjs `MOMENTS`: title, run, parry, pickup,
  * dash, the bosses, game over; desktop and a 390x844 phone) are played by the same bot at the same ticks in THIS checkout
- * and in another one (a worktree of `main` with its node_modules), and the two game canvases must be identical.
- * Run: git worktree add ../ng-main origin/main && (cd ../ng-main && npm ci) && node tests-e2e/fx_compare.cjs ../ng-main
- * Options: --out <dir> also writes this checkout's frames there; names (e.g. `run toller`) limit the moments.
+ * and in another one (a worktree with its node_modules), and the two game canvases must be identical.
+ * By default THIS side has every switch of 0.11.0 off (`?flags=dark&fx=0&light=0`) and the other one is a checkout of 0.10.0
+ * as it is: nothing but the switches changed what the game looks like.
+ * Run: git worktree add ../ng-0.10.0 9fc51c9 && (cd ../ng-0.10.0 && npm ci) && node tests-e2e/fx_compare.cjs ../ng-0.10.0
+ * Options: --out <dir> also writes this checkout's frames there; names (e.g. `run toller`) limit the moments; OURS / THEIRS
+ * (environment) = the query of each side: OURS= THEIRS= compares two builds as players see them (a render refactor).
  */
 const fs = require('node:fs');
 const path = require('node:path');
@@ -16,6 +19,7 @@ const L = require('./fx_lab.cjs');
   const other = args.shift();
   if (!other) throw new Error('usage: node tests-e2e/fx_compare.cjs <checkout of main> [--out dir] [moments]');
   const moments = L.MOMENTS.filter((m) => !args.length || args.includes(m[0]));
+  const looks = [process.env.OURS ?? `flags=dark&${L.LOOKS.old}`, process.env.THEIRS ?? ''];
   if (out) fs.mkdirSync(out, { recursive: true });
   const [a, b] = await Promise.all([L.serve(L.ROOT, 4311), L.serve(path.resolve(other), 4312)]);
   const browser = await L.chromium.launch();
@@ -27,8 +31,9 @@ const L = require('./fx_lab.cjs');
       const name = `${m[0]}${phone ? '_phone' : ''}`;
       const shots = [];
       try {
-        for (const s of [a, b]) {
-          const p = await L.playTo(browser, s.url, m, { phone });
+        for (const [i, s] of [a, b].entries()) {
+          // (his own skin changes nothing, but makes both sides a preview run: the tag in the HUD)
+          const p = await L.playTo(browser, s.url, m, { phone, query: [looks[i], `skin=${m[1].hero ?? 'knight'}`].filter(Boolean).join('&') });
           shots.push(await L.shot(p.page));
           if (p.errors.length) throw new Error(p.errors[0]);
           await p.close();

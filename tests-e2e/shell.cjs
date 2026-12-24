@@ -6,9 +6,9 @@
  * - 20 relayouts keep the texture count constant (the old shell texture is destroyed), each one bakes again;
  * - a WebGL context loss + restore bakes again and the render still matches;
  * - a Hard death with a mocked board: the death panel and the name field stay on the visible screen, above the deck;
- * - the boss bar sits in its slot; Left-handed; Knight and Wisp lamps; screenshots in assets/preview/ (untracked):
+ * - the boss bar sits in its slot; Left-handed; the lamps of all four heroes; screenshots in assets/preview/ (untracked):
  *   shell_run_390, shell_run_360, shell_run_375x667, shell_boss, shell_death_submit, shell_knight_lamps,
- *   shell_wisp_lamps, shell_lefthanded.
+ *   shell_wisp_lamps, shell_mage_lamps, shell_monk_lamps, shell_lefthanded.
  * Run: node tests-e2e/shell.cjs
  */
 const { chromium } = require('playwright');
@@ -290,12 +290,14 @@ async function renderMatchesBake(page) {
       await s.ctx.close();
     }
 
-    // ---- Knight lamps (guard charges come from parries; dash lamp on), Wisp lamps, Left-handed, Drag mode
-    for (const [hero, lh, drag, shot] of [['knight', false, false, 'shell_knight_lamps'], ['wisp', false, false, 'shell_wisp_lamps'], ['knight', true, false, 'shell_lefthanded'], ['wisp', false, true, null]]) {
+    // ---- the lamps of every hero (dash, slow, double and his ability: the Knight three guard charges, the Wisp the trail, the
+    // Mage the ward, the Monk none), Left-handed, Drag mode
+    const LAMPS = { knight: 6, wisp: 4, mage: 4, monk: 3 };
+    for (const [hero, lh, drag, shot] of [['knight', false, false, 'shell_knight_lamps'], ['wisp', false, false, 'shell_wisp_lamps'], ['mage', false, false, 'shell_mage_lamps'], ['monk', false, false, 'shell_monk_lamps'], ['knight', true, false, 'shell_lefthanded'], ['wisp', false, true, null]]) {
       const s = await session(b, 390, 844, 3, { hero, leftHanded: lh, drag });
       await s.step(30);
       const sh = await s.shell();
-      ok(sh.parts.lamps.length === (hero === 'knight' ? 6 : 4), `${hero}${lh ? ' left-handed' : ''}${drag ? ' drag' : ''}: ${sh.parts.lamps.length} lamps`);
+      ok(sh.parts.lamps.length === LAMPS[hero], `${hero}${lh ? ' left-handed' : ''}${drag ? ' drag' : ''}: ${sh.parts.lamps.length} lamps`);
       if (lh) ok(sh.layout.stick.x > sh.layout.W / 2 && sh.layout.buttons[0].x < sh.layout.W / 2, 'Left-handed: stick right, PARRY left');
       if (drag) {
         const d = await s.dbg();

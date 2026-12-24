@@ -35,10 +35,10 @@ export interface HeroView {
   /** The effect sprite left behind at a dash's start, and small dust puffs on sharp turns. */
   dashTrail: string;
   dust: boolean;
-  /** Effects v2 (dark): the afterimage of a dash; null = the layer adds nothing to it (the Wisp's flame and the motes the Mage leaves are enough). */
+  /** Effects v2: the afterimage of a dash; null = the layer adds nothing to it (the Wisp's flame and the motes the Mage leaves are enough). */
   ghost: 'fx_ghost_knight' | null;
   /**
-   * DARK until the release (FEATURES.newHeroes): what is drawn round his dash, tick by tick, in place of `dashTrail` and `ghost`
+   * With FEATURES.newHeroes (0.11.0): what is drawn round his dash, tick by tick, in place of `dashTrail` and `ghost`
    * (src/render/dashFx.ts): the Knight rams with his golden shield, the Monk vanishes in an ink cloud, both only in their OWN
    * skin; null = his dash stays as it is.
    */

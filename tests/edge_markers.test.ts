@@ -289,7 +289,8 @@ describe('phone portrait: the new heroes (FEATURES.newHeroes, enabled variant)',
         cam.step(1000 / 60, hx, hy, { x: dx, y: dy }, false);
         const v = cam.rect();
         expect(hx - v.x0 >= 20 && v.x1 - hx >= 20 && hy - v.y0 >= 20 && v.y1 - hy >= 20, `${phone[0]} ${dx},${dy}`).toBe(true);
-        expect(Math.hypot(cam.x - from.x, cam.y - from.y)).toBeLessThan(dashDistance / 3);
+        // (on the narrowest window the view must follow by 26 px at once to keep her 20 px inside it)
+        expect(Math.hypot(cam.x - from.x, cam.y - from.y)).toBeLessThan(dashDistance * 0.4);
       }
   });
 });

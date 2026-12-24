@@ -1,4 +1,10 @@
+/**
+ * The Eye and the Lich, the ember charge, the reflect bonus and the pickups. The two bosses are tested under the rules of
+ * 0.10.0 (every feature block off: the alternation, standing bodies, the old attacks) and under those of production (motion
+ * and the new moves; the kind is forced, for the order is random there: tests/boss_moves.test.ts).
+ */
 import { describe, expect, it } from 'vitest';
+import { FEATURES, type Features } from '../src/data/features';
 import { TUNING, type Difficulty } from '../src/data/tuning';
 import { isBossWave } from '../src/sim/boss';
 import { makeParams, type SimParams } from '../src/sim/params';
@@ -7,15 +13,19 @@ import { encodeReplay, playReplay } from '../src/sim/replay';
 import { createState, parryActiveTicks, score, Sim, spawnProjectile, step } from '../src/sim/sim';
 import type { SimState } from '../src/sim/state';
 import { botInput } from './bot';
+import { DARK } from './pins';
 import { mulberryInputs } from './scripted';
 
 const EYE_WAVE = 3;
 const LICH_WAVE = 7;
 const idle = { cursor: false, mx: 0, my: 0, buttons: 0 };
 
+const RULES: [string, Features][] = [['0.10.0', DARK], ['production', FEATURES]];
+type Old = 'eye' | 'lich';
+
 /** Run one boss fight with the parry bot; calls `each` after every tick. */
-function fight(seed: number, wave: number, d: Difficulty = 'easy', each?: (sim: Sim) => void, parry = true): Sim {
-  const sim = new Sim(seed, d, { startWave: wave });
+function fight(seed: number, kind: Old, d: Difficulty = 'easy', each?: (sim: Sim) => void, parry = true, features: Features = FEATURES): Sim {
+  const sim = new Sim(seed, d, { features, ...(features === DARK ? { startWave: kind === 'eye' ? EYE_WAVE : LICH_WAVE } : { startWave: EYE_WAVE, firstBoss: kind }) });
   while (sim.state.alive && sim.state.bossesDefeated === 0 && sim.state.tick < 60 * 90) {
     sim.step(botInput(sim, { parry }));
     each?.(sim);
@@ -24,11 +34,10 @@ function fight(seed: number, wave: number, d: Difficulty = 'easy', each?: (sim: 
 }
 
 describe('boss schedule', () => {
-  it('every 4th wave is a boss wave, alternating eye and lich', () => {
-    const p = makeParams('medium');
-    expect([0, 1, 2, 3, 4, 5, 6, 7, 11].map((w) => isBossWave(p, w))).toEqual([false, false, false, true, false, false, false, true, true]);
-    const a = new Sim(1, 'easy', { startWave: EYE_WAVE });
-    const b = new Sim(1, 'easy', { startWave: LICH_WAVE });
+  it('every 4th wave is a boss wave; with every block off the eye and the lich alternate', () => {
+    for (const [, f] of RULES) expect([0, 1, 2, 3, 4, 5, 6, 7, 11].map((w) => isBossWave(makeParams('medium', 'classic', f), w))).toEqual([false, false, false, true, false, false, false, true, true]);
+    const a = new Sim(1, 'easy', { features: DARK, startWave: EYE_WAVE });
+    const b = new Sim(1, 'easy', { features: DARK, startWave: LICH_WAVE });
     for (let i = 0; i < 70; i++) {
       a.step(idle);
       b.step(idle);
@@ -64,8 +73,8 @@ describe('boss schedule', () => {
 });
 
 describe('segments and defeat', () => {
-  for (const [name, wave] of [['eye', EYE_WAVE], ['lich', LICH_WAVE]] as const) {
-    it(`${name}: exactly one segment per launched attack, on 100 seeds; ends only after the final attack is gone`, () => {
+  for (const [rules, f] of RULES) for (const name of ['eye', 'lich'] as const) {
+    it(`${name} (${rules}): exactly one segment per launched attack, on 100 seeds; ends only after the final attack is gone`, () => {
       let finished = 0;
       for (let seed = 1; seed <= 100; seed++) {
         let prev = -1;
@@ -74,7 +83,7 @@ describe('segments and defeat', () => {
         let finalSerial = 0;
         let defeated = -1;
         let bad = '';
-        const sim = fight(seed, wave, 'easy', (s) => {
+        const sim = fight(seed, name, 'easy', (s) => {
           const st = s.state;
           for (const e of st.events) {
             if (e.type === 'boss_attack') {
@@ -92,9 +101,10 @@ describe('segments and defeat', () => {
             }
           }
           if (st.events.filter((e) => e.type === 'boss_attack').length > 1) bad = 'two attacks in one tick';
-        });
+        }, true, f);
         expect(bad).toBe('');
         if (defeated >= 0) {
+          expect(sim.state.bossMet[name]).toBe(1);
           finished++;
           expect(attacks).toBe(sim.state.boss?.segments ?? TUNING.bosses[name].segments);
           expect(defeated).toBeGreaterThan(lastLaunch);
@@ -171,7 +181,7 @@ describe('ember charge', () => {
   });
 
   it('a defeated boss grants one charge and a longer parry window', () => {
-    const sim = fight(2, EYE_WAVE);
+    const sim = fight(2, 'eye');
     expect(sim.state.bossesDefeated).toBe(1);
     expect(sim.state.emberCharges).toBe(1);
     expect(parryActiveTicks(sim.state, sim.params)).toBeGreaterThan(sim.params.parryActive);
@@ -210,8 +220,8 @@ describe('reflect bonus', () => {
 
 describe('review fixes', () => {
   it('hugging a boss never cancels its attacks: shots move to 60 px instead of being dropped', () => {
-    for (const [wave, kind] of [[3, 'eye'], [7, 'lich']] as const) {
-      const sim = new Sim(21, 'hard', { startWave: wave });
+    for (const [wave, kind] of [[EYE_WAVE, 'eye'], [LICH_WAVE, 'lich']] as const) {
+      const sim = new Sim(21, 'hard', { features: DARK, startWave: wave });
       let launched = 0;
       let shots = 0;
       while (sim.state.tick < 60 * 20) {
@@ -341,12 +351,12 @@ describe('pickups', () => {
 });
 
 describe('boss fairness fuzz', () => {
-  for (const [name, wave] of [['eye', EYE_WAVE], ['lich', LICH_WAVE]] as const)
+  for (const [rules, f] of RULES) for (const name of ['eye', 'lich'] as const)
     for (const d of ['easy', 'medium', 'hard'] as Difficulty[])
-      it(`${name} ${d}: wind-up >= 15 ticks, no boss shot within 60 px, no attack in the intro; lich teleports >= 80 px away`, () => {
+      it(`${name} ${d} (${rules}): wind-up >= 15 ticks, no uncued boss shot within 60 px, no attack in the intro; lich teleports >= 80 px away`, () => {
         for (let seed = 1; seed <= 25; seed++) {
           let windStart = -1;
-          const sim = fight(seed, wave, d, (s) => {
+          const sim = fight(seed, name, d, (s) => {
             const st = s.state;
             const b = st.boss;
             if (b?.attack && windStart < 0 && st.tick - 1 >= b.attack.windStart) windStart = b.attack.windStart;
@@ -357,8 +367,10 @@ describe('boss fairness fuzz', () => {
                 expect(t).toBeGreaterThanOrEqual(b!.introEnd);
                 windStart = -1;
               }
-              if (e.type === 'spawn' && st.projectiles.find((q) => q.id === e.id)?.boss) {
-                expect(e.dist).toBeGreaterThanOrEqual(60);
+              const shot = e.type === 'spawn' ? st.projectiles.find((q) => q.id === e.id) : undefined;
+              if (e.type === 'spawn' && shot?.boss) {
+                // (the Lich's only blades burst from the hands of his grasp: ground cues lit for the whole wind-up)
+                if (!(name === 'lich' && shot.kind === 'blade')) expect(e.dist).toBeGreaterThanOrEqual(60);
                 expect(e.telegraphTicks).toBeGreaterThanOrEqual(15);
               }
               if (e.type === 'boss_teleport') expect(Math.hypot(e.x - st.hero.x, e.y - st.hero.y)).toBeGreaterThanOrEqual(80 - s.params.heroSpeed);
@@ -368,7 +380,7 @@ describe('boss fairness fuzz', () => {
               expect(Math.acos(Math.min(1, bm.turnC)) * 60 * (180 / Math.PI)).toBeLessThanOrEqual(60 + 1e-6);
               expect(((bm.end - bm.start) / 60) * TUNING.bosses.eye.beam.degPerSecond).toBeLessThanOrEqual(TUNING.bosses.eye.beam.sweepDeg + 1);
             }
-          });
+          }, true, f);
           expect(sim.state.tick).toBeGreaterThan(0);
         }
       });

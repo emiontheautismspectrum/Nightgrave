@@ -9,7 +9,7 @@ import { ticks } from '../sim/params';
 import type { SimParams } from '../sim/params';
 import { parryActiveTicks } from '../sim/sim';
 import type { Boss, Chain, Ring, SimEvent, SimState } from '../sim/state';
-import { BossMemo, bossFx, bossLook, bossPose, HIT_TICKS, ringRuns, useNewBossArt } from './bossArt';
+import { BossMemo, bossFx, bossLook, bossPose, HIT_TICKS, ringRuns } from './bossArt';
 import { ringReturning } from './edgeMarkers';
 import { ATLAS, frame, type SpriteName } from './assets';
 import { save } from '../storage';
@@ -41,7 +41,7 @@ export class BossView {
   private zoomed = false;
   /** What the view remembers of the boss between draws (the Eye's lean, the Toller's teleport); never read by the sim. */
   private memo = new BossMemo();
-  /** The effect sprites of the boss moves (new art, flagged runs only; pooled, created on first use). */
+  /** The effect sprites of the boss moves (pooled, created on first use). */
   private fxPool: Phaser.GameObjects.Sprite[] = [];
   private ringDark: number[] = [];
   private ringCore: number[] = [];
@@ -90,10 +90,10 @@ export class BossView {
   }
 
   /** Box for the translucency rule ([x0, y0, x1, y1, base]); base 0 for the hovering eye: everything over it fades. */
-  box(st: SimState, p: SimParams): [number, number, number, number, number] | null {
+  box(st: SimState): [number, number, number, number, number] | null {
     const b = st.boss;
     if (!b) return null;
-    const L = bossLook(b.kind, useNewBossArt(p));
+    const L = bossLook(b.kind);
     return [b.x + L.box[0], b.y + L.box[1], b.x + L.box[2], b.y + L.box[3], L.hovers ? 0 : b.y + (L.base ?? L.box[3])];
   }
 
@@ -154,7 +154,7 @@ export class BossView {
     // FEATURES.bossMoves: the Toller's rings (rasterised, pixel-exact) and the chain's spot; the effect sprites
     for (const ring of st.rings ?? []) this.drawRing(ring, p);
     if (st.chain && b) this.drawChain(st, st.chain);
-    const fx = bossFx(st, p, this.memo);
+    const fx = bossFx(st, this.memo);
     fx.forEach((e, i) => {
       const sp = this.fxPool[i] ?? (this.fxPool[i] = this.scene.add.sprite(0, 0, ATLAS, frame(e.key as SpriteName)));
       sp.setVisible(true).setFrame(frame(e.key as SpriteName, e.frame)).setOrigin(e.ox ?? 0.5, e.oy ?? 0.5).setPosition(e.x, e.y).setAlpha(e.alpha);
@@ -182,7 +182,7 @@ export class BossView {
 
   private drawBoss(st: SimState, p: SimParams, b: Boss, motion: boolean): void {
     const t = st.tick;
-    const L = bossLook(b.kind, useNewBossArt(p));
+    const L = bossLook(b.kind);
     const a = b.attack;
     // the body: family, row, frame, alpha and whole-pixel shifts all come from the sim state (bossArt.ts)
     const pose = bossPose(st, p, this.memo, motion)!;

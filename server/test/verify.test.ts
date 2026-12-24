@@ -140,6 +140,30 @@ describe('pending slot and races', () => {
   });
 });
 
+describe('a release that changes the rules (docs/RELEASE_0_11_0.md)', () => {
+  it("the board of the version before stays: a verified entry names no version, a run left in the queue is skipped, then expires, and takes nothing with it", async () => {
+    const { cleanup } = await import('../src/index');
+    const { DB, raw } = makeD1();
+    env.DB = DB as Env['DB'];
+    const short = honestRun(600);
+    await submit(short.log, short.score);
+    expect(await runVerifier()).toEqual(['verified']);
+    const before = await board();
+    expect(before.top.map((e) => e.score)).toEqual([short.score]);
+    expect({ ...raw.prepare('SELECT verified, p_tuning, p_client FROM entries').get() }).toEqual({ verified: 1, p_tuning: null, p_client: null });
+    // the same player's better run of 0.10.0, still waiting when the new code goes live (the runbook drains the queue first)
+    await submit(RUN.log, RUN.score);
+    raw.exec("UPDATE entries SET p_tuning = 'f0214eba', p_client = '0.10.0' WHERE p_replay IS NOT NULL");
+    const [left] = await pending();
+    expect(left).toMatchObject({ tuningFingerprint: 'f0214eba', clientVersion: '0.10.0' });
+    expect(verifyItem(parseItem(left)!)).toEqual({ status: 'rejected', reason: 'outdated' }); // tools/verify/pending.ts leaves it there
+    expect(await board()).toEqual(before);
+    await cleanup(env, NOW + 3 * 86_400_000);
+    expect(await pending()).toEqual([]);
+    expect(await board()).toEqual(before);
+  });
+});
+
 describe('verifier endpoints', () => {
   it('wrong or missing token -> 404; limit capped at 50; not rate limited; public GET unaffected', async () => {
     expect((await v('GET', '/api/verify/pending', undefined, null)).status).toBe(404);

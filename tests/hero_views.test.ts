@@ -17,6 +17,7 @@ import { CLIENT_VERSION, tuningFingerprint } from '../src/shared/version';
 import { makeParams } from '../src/sim/params';
 import { parseDevPreview } from '../src/web/devPreview';
 import OLD from './fixtures/atlas_frames.json';
+import { RELEASE } from './pins';
 
 const SPRITES = manifest.sprites as Record<string, { w: number; h: number; frames: number }>;
 const FRAMES = atlas.frames as Record<string, { sourceSize: { w: number; h: number } }>;
@@ -27,9 +28,10 @@ const FACINGS: Facing[] = ['side', 'down', 'up'];
 const SIZES = [[16, 16], [24, 24], [16, 24], [16, 18], [20, 20]] as const;
 
 describe('the table', () => {
-  it('has a row per skin; the skins of the dark heroes are no heroes of the live game (FEATURES.newHeroes)', () => {
+  it('has a row per skin, and every hero of the live game has his own', () => {
     expect(SKIN_IDS).toEqual(['knight', 'wisp', 'mage', 'monk']);
-    expect(heroIds()).toEqual(['knight', 'wisp']);
+    expect(heroIds()).toEqual(SKIN_IDS);
+    expect(heroIds(withFeatures())).toEqual(['knight', 'wisp']);
     for (const id of heroIds()) expect(HERO_VIEWS[id].available).toBe(true);
   });
 
@@ -160,11 +162,11 @@ describe('resolveKey', () => {
     expect(resolveKey('wisp', 'run', 'side', none)).toBe('wisp_idle');
   });
 
-  it('with the atlas of today: the Knight has a view of his own for every side but the death, the Wisp one set', () => {
+  it('with the atlas of today: every hero has a view of his own for every side but the death, the Wisp one set', () => {
     for (const s of heroIds()) {
       const keys = poseKeys(s, has);
       for (const a of ANIMS) for (const f of FACINGS) {
-        const own = s === 'knight' && a !== 'death' ? { side: '', down: '_dn', up: '_up' }[f] : '';
+        const own = s !== 'wisp' && a !== 'death' ? { side: '', down: '_dn', up: '_up' }[f] : '';
         expect(keys[a][f]).toBe(keys[a].side + own);
         expect(FRAMES[`${keys[a][f]}_0`]).toBeDefined();
       }
@@ -182,7 +184,7 @@ describe('resolveKey', () => {
     for (const n of ['knight_run', 'knight_run_dn', 'knight_run_up']) expect(heroRate(n, table)).toBe(table.knight_run);
     expect(heroRate('mage_cast_up', table)).toEqual(heroRate('mage_cast', table));
     expect(heroRate('mage_cast', table)).toMatchObject({ loop: false });
-    for (const n of ['knight_bash', 'knight_cloak_trail', 'orb_small', 'well_wisp', 'lich_mage_cast', 'fx_ghost_knight']) expect(heroRate(n, table)).toBeNull();
+    for (const n of ['knight_bash', 'knight_cloak_trail', 'orb_small', 'well_wisp', 'lich_king_cast', 'fx_ghost_knight']) expect(heroRate(n, table)).toBeNull();
   });
 });
 
@@ -300,7 +302,7 @@ describe('nothing else moved', () => {
   });
 
   it('the rules: client version and fingerprint', () => {
-    expect(CLIENT_VERSION).toBe('0.10.0');
-    expect(tuningFingerprint()).toBe('f0214eba');
+    expect(CLIENT_VERSION).toBe(RELEASE.version);
+    expect(tuningFingerprint()).toBe(RELEASE.fingerprint);
   });
 });

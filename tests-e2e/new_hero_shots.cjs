@@ -1,5 +1,5 @@
 /**
- * Review pictures of the Mage and the Monk (FEATURES.newHeroes, dark): docs/screenshots/h3_heroes/ palm.png, palm.gif,
+ * Review pictures of the Mage and the Monk: docs/screenshots/h3_heroes/ palm.png, palm.gif,
  * ward.png and hero_page.png. Staged on the lab of tests-e2e/fx_lab.cjs (a fixed seed, clock and dice): the hero stands on
  * a chosen spot, the director is silenced and the threats are put where they are wanted.
  * The stage and the sheets are used by dash_shots.cjs too.
@@ -42,7 +42,7 @@ async function stage() {
 
 /** One staged run; `cells` collects [caption, frame, centre] of a row. */
 async function open(browser, url, hero, o = {}) {
-  const p = await L.open(browser, { url, hero, date: '2026-11-02T12:00:00Z', ...o, query: `play=1&flags=newHeroes&hero=${hero}${o.query ?? ''}` });
+  const p = await L.open(browser, { url, hero, date: '2026-11-02T12:00:00Z', ...o, query: `play=1&hero=${hero}${o.query ?? ''}` });
   await p.page.evaluate(stage);
   const ticks = async (n) => { for (let i = 0; i < n; i++) await L.run(p.page, 'true', 1); };
   const at = { x: 240, y: 135 };
@@ -237,7 +237,7 @@ async function heroPages(browser, url) {
     const page = await ctx.newPage();
     const errors = [];
     page.on('pageerror', (e) => errors.push(String(e)));
-    await page.goto(new URL('/?flags=newHeroes&hero=mage', url).href);
+    await page.goto(new URL('/?hero=mage', url).href);
     await page.waitForFunction(() => window.__ngLayout, null, { timeout: 30000 });
     await sleep(1500);
     for (const k of ['ArrowDown', 'ArrowDown', 'Enter', 'ArrowDown']) {
@@ -274,7 +274,7 @@ if (require.main === module) (async () => {
       const jobs = [
         ...eight.map(([label, deg]) => row(label, deg)),
         row('right, a violet and a red threat', 0, {}, [['orb_small', 34, -8], ['blade', 24, 12]]),
-        row('up-left, effects v2', 215, { query: '&fx=2' }, [['orb_small', -24, -26]]),
+        row('up-left, no effects or light', 215, { query: `&${L.LOOKS.old}` }, [['orb_small', -24, -26]]),
         row('down, low fx, reduced flashes', 90, still, [], STEADY_TICKS),
       ];
       const palm = [];
@@ -285,7 +285,7 @@ if (require.main === module) (async () => {
       shrink('palm');
     }
     if (wanted('ward')) {
-      const mage = await Promise.all([wardRow(browser, srv.url, ''), wardRow(browser, srv.url, 'fx v2', { query: '&fx=2' }), wardRow(browser, srv.url, 'low + reduced', still), blinkRow(browser, srv.url)]);
+      const mage = await Promise.all([wardRow(browser, srv.url, ''), wardRow(browser, srv.url, 'no fx, no light', { query: `&${L.LOOKS.old}` }), wardRow(browser, srv.url, 'low + reduced', still), blinkRow(browser, srv.url)]);
       note(mage);
       await sheet(browser, 'ward', mage.map((r) => r.cells));
       shrink('ward');

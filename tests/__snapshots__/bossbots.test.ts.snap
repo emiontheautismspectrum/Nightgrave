@@ -53,3 +53,111 @@ exports[`golden replays > medium wisp: golden bot run 1`] = `
   "tick": 7200,
 }
 `;
+
+exports[`golden replays: production > easy knight: golden bot run 1`] = `
+{
+  "alive": true,
+  "bosses": 1,
+  "score": 3402,
+  "tick": 7200,
+}
+`;
+
+exports[`golden replays: production > easy mage: golden bot run 1`] = `
+{
+  "alive": false,
+  "bosses": 1,
+  "score": 2625,
+  "tick": 5211,
+}
+`;
+
+exports[`golden replays: production > easy monk: golden bot run 1`] = `
+{
+  "alive": false,
+  "bosses": 1,
+  "score": 2499,
+  "tick": 5215,
+}
+`;
+
+exports[`golden replays: production > easy wisp: golden bot run 1`] = `
+{
+  "alive": true,
+  "bosses": 1,
+  "score": 3547,
+  "tick": 7200,
+}
+`;
+
+exports[`golden replays: production > hard knight: golden bot run 1`] = `
+{
+  "alive": true,
+  "bosses": 1,
+  "score": 5095,
+  "tick": 7200,
+}
+`;
+
+exports[`golden replays: production > hard mage: golden bot run 1`] = `
+{
+  "alive": false,
+  "bosses": 0,
+  "score": 279,
+  "tick": 787,
+}
+`;
+
+exports[`golden replays: production > hard monk: golden bot run 1`] = `
+{
+  "alive": true,
+  "bosses": 1,
+  "score": 3697,
+  "tick": 7200,
+}
+`;
+
+exports[`golden replays: production > hard wisp: golden bot run 1`] = `
+{
+  "alive": false,
+  "bosses": 0,
+  "score": 349,
+  "tick": 787,
+}
+`;
+
+exports[`golden replays: production > medium knight: golden bot run 1`] = `
+{
+  "alive": true,
+  "bosses": 1,
+  "score": 3510,
+  "tick": 7200,
+}
+`;
+
+exports[`golden replays: production > medium mage: golden bot run 1`] = `
+{
+  "alive": true,
+  "bosses": 1,
+  "score": 3413,
+  "tick": 7200,
+}
+`;
+
+exports[`golden replays: production > medium monk: golden bot run 1`] = `
+{
+  "alive": true,
+  "bosses": 1,
+  "score": 3103,
+  "tick": 7200,
+}
+`;
+
+exports[`golden replays: production > medium wisp: golden bot run 1`] = `
+{
+  "alive": true,
+  "bosses": 1,
+  "score": 3996,
+  "tick": 7200,
+}
+`;

@@ -25,7 +25,7 @@ const CLIPS = [['s.tick>=2', 22], ['s.boss&&s.boss.deathTick>0', 17]];
   const browser = await L.chromium.launch();
   const open = (kind) => {
     const o = L.boss(kind, DATES[kind]);
-    return L.open(browser, { url: srv.url, ...o, query: `${o.query}&fx=2&relief=1` });
+    return L.open(browser, { url: srv.url, ...o, query: `${o.query}&relief=1` });
   };
   const job = async (k) => {
     const p = await open(k === 'gif' ? 'toller' : k);

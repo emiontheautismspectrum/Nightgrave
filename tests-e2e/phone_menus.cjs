@@ -131,7 +131,7 @@ function targetsOk(l) {
       // hero: tap WISP
       ok(await s.tap(lab('HERO')), 'tap HERO');
       l = await s.L();
-      ok(l.title === lab('HERO') && !targetsOk(l), 'hero page by tap, targets >= 44', targetsOk(l));
+      ok(l.title === lab('HERO') && l.targets.filter((t) => t.kind === 'row').length === 4 && !targetsOk(l), 'hero page by tap, four heroes, targets >= 44', targetsOk(l));
       if (shots) {
         await s.page.screenshot({ path: path.join(OUT, 'phone_hero.png') });
         await s.page.screenshot({ path: path.join(OUT, 'hero_select_phone.png') }); // the heroes pass: stat lines from HeroDef
@@ -203,19 +203,17 @@ function targetsOk(l) {
       }
       ok(s.errs.length === 0, 'no page errors / CSP messages', s.errs.join(' | '));
       await s.ctx.close();
-      // the dark hero page of four (FEATURES.newHeroes, by the preview flag): the last one by tap, a run of his, nothing saved
-      s = await session(b, dev, `${URL0}?flags=newHeroes`);
+      // the last hero of the page by tap: saved, and a run of his
+      s = await session(b, dev, URL0);
       await s.tap(lab('HERO'));
-      l = await s.L();
-      ok(l.targets.filter((t) => t.kind === 'row').length === 4 && !targetsOk(l), 'preview: four heroes, targets >= 44', targetsOk(l));
       ok(await s.tap(lab('MONK')), 'tap MONK');
       l = await s.L();
       const kept = await s.page.evaluate(() => JSON.parse(localStorage.getItem('nightgrave.v1')).hero ?? 'none');
-      ok(l.title === 'NIGHTGRAVE' && l.targets.some((t) => t.label.endsWith(lab('MONK'))) && kept === 'none', 'preview: the Monk is picked by tap and not saved', kept);
+      ok(l.title === 'NIGHTGRAVE' && l.targets.some((t) => t.label.endsWith(lab('MONK'))) && kept === 'monk', 'the Monk is picked by tap and saved', kept);
       ok(await s.tap(lab('PLAY')), 'tap PLAY');
       await sleep(600);
       d = await s.dbg();
-      ok(d && d.alive && !d.menu && d.hero === 'monk', 'preview: a run of the Monk', d && d.hero);
+      ok(d && d.alive && !d.menu && d.hero === 'monk', 'a run of the Monk', d && d.hero);
       ok(s.errs.length === 0, 'no page errors / CSP messages', s.errs.join(' | '));
       await s.ctx.close();
       // the death panel (iPhone 14 portrait): a later wave, the hero stands still until a hit

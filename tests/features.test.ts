@@ -1,22 +1,28 @@
 /**
- * Feature flags (src/data/features.ts, docs/FEATURES.md): every block ships dark; a disabled block is never read by
+ * Feature flags (src/data/features.ts, docs/FEATURES.md): which blocks production has on; a disabled block is never read by
  * the sim and is not in the fingerprint; a variant run can never be decoded, replayed or verified as a production run.
  */
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { ARENA_LAYOUT } from '../src/data/arena';
-import { enabledFeaturesText, FEATURE_FLAGS, FEATURES, flagOn, NEW_BOSS_KINDS, withFeatures, type FeatureFlag, type FeatureKey, type Features } from '../src/data/features';
+import { enabledFeaturesText, FEATURE_FLAGS, FEATURES, flagOn, NEW_BOSS_KINDS, productionWith, withFeatures, type FeatureFlag, type FeatureKey, type Features } from '../src/data/features';
 import { HERO_RULES, HEROES, TEST_HEROES } from '../src/data/heroes';
 import { TUNING } from '../src/data/tuning';
 import { CLIENT_VERSION, tuningFingerprint } from '../src/shared/version';
-import { makeParams } from '../src/sim/params';
+import { makeParams, tollerMoves } from '../src/sim/params';
 import { decodeReplay, encodeReplay, playReplay, replayOf, tuningHash } from '../src/sim/replay';
 import { Sim } from '../src/sim/sim';
+import { ALL_DARK, DARK, RELEASE } from './pins';
 import { mulberryInputs } from './scripted';
 
 const KEYS = Object.keys(FEATURES) as FeatureKey[];
 /** Every switch: the plain blocks and the rows of the `bosses` group. */
 const FLAGS = FEATURE_FLAGS;
 const VARIANT = withFeatures('patternPack');
+/** The switches 0.11.0 turned on, and the ones it left dark (the author's decision: the hunts wait for a redesign). */
+const ON: FeatureFlag[] = ['patternPack', 'thorn', 'toller', 'bossOrder', 'bossMotion', 'bossMoves', 'newHeroes'];
+const OFF: FeatureFlag[] = ['knot', 'briar'];
 
 /** The fingerprint exactly as it was computed before the flags existed (src/sim/replay.ts at d9831fd). */
 function legacyHash(): string {
@@ -56,49 +62,80 @@ export function guarded(features: Features): Features {
   return out as unknown as Features;
 }
 
-describe('feature flags: the production build is dark', () => {
-  it('every block is disabled and the table is frozen', () => {
+describe('feature flags: what production has on', () => {
+  it('0.11.0: everything but the hunts, exactly true, and the table is frozen', () => {
     expect(KEYS.length).toBeGreaterThan(0);
     expect(FLAGS).toEqual(['patternPack', 'knot', 'briar', 'thorn', 'toller', 'bossOrder', 'bossMotion', 'bossMoves', 'newHeroes']);
-    for (const k of FLAGS) expect(flagOn(FEATURES, k), k).toBe(false);
+    expect([...ON, ...OFF].sort()).toEqual([...FLAGS].sort());
+    for (const k of FLAGS) expect(flagOn(FEATURES, k), k).toBe(ON.includes(k));
     expect(Object.isFrozen(FEATURES)).toBe(true);
     for (const k of KEYS) expect(Object.isFrozen(FEATURES[k])).toBe(true);
     expect(Object.isFrozen(FEATURES.bosses)).toBe(true);
     for (const b of NEW_BOSS_KINDS) expect(Object.isFrozen(FEATURES.bosses[b]), b).toBe(true);
-    expect(() => ((FEATURES.patternPack as { enabled: boolean }).enabled = true)).toThrow(); // modules are strict
+    expect(() => ((FEATURES.knot as { enabled: boolean }).enabled = true)).toThrow(); // modules are strict
   });
 
-  it('PINNED: fingerprint f0214eba and version 0.10.0 (a dark merge changes neither)', () => {
-    expect(tuningHash()).toBe('f0214eba');
-    expect(tuningFingerprint()).toBe('f0214eba');
-    expect(CLIENT_VERSION).toBe('0.10.0');
+  it('PINNED: the version and the fingerprint of the release (tests/pins.ts); every block off = 0.10.0, to the letter', () => {
+    expect(CLIENT_VERSION).toBe(RELEASE.version);
+    expect(tuningHash()).toBe(RELEASE.fingerprint);
+    expect(tuningFingerprint()).toBe(RELEASE.fingerprint);
+    expect(tuningHash(withFeatures(...ON))).toBe(RELEASE.fingerprint);
+    expect(tuningHash(DARK)).toBe(ALL_DARK.fingerprint);
+    expect(RELEASE.fingerprint).not.toBe(ALL_DARK.fingerprint);
+    expect(RELEASE.version).not.toBe(ALL_DARK.version);
+  });
+
+  it('package.json and its lock file name the same version', () => {
+    const json = (f: string): { version: string; packages?: Record<string, { version: string }> } => JSON.parse(readFileSync(join(__dirname, '..', f), 'utf8'));
+    expect(json('package.json').version).toBe(CLIENT_VERSION);
+    expect([json('package-lock.json').version, json('package-lock.json').packages?.['']?.version]).toEqual([CLIENT_VERSION, CLIENT_VERSION]);
   });
 
   it('with no block enabled the hashed text is byte-identical to the pre-flags text (nothing appended)', () => {
-    expect(enabledFeaturesText(FEATURES)).toBe('');
-    expect(tuningHash(FEATURES)).toBe(legacyHash());
-    expect(tuningHash()).toBe(legacyHash());
+    expect(enabledFeaturesText(DARK)).toBe('');
+    expect(tuningHash(DARK)).toBe(legacyHash());
+    expect(legacyHash()).toBe(ALL_DARK.fingerprint);
   });
 
-  it('a disabled block is not in the fingerprint: changing its rows changes nothing', () => {
-    const edited: Features = { ...FEATURES, patternPack: { ...FEATURES.patternPack, spiral: { ...FEATURES.patternPack.spiral, weight: 99 } } };
-    expect(tuningHash(edited)).toBe(tuningHash());
-    expect(tuningHash(guarded(FEATURES))).toBe(tuningHash()); // not even read
+  it('the dark blocks are not in the production fingerprint: neither their names nor their numbers, not even read', () => {
+    const text = enabledFeaturesText(FEATURES);
+    for (const k of ['patternPack', 'bosses', 'thorn', 'toller', 'bossOrder', 'bossMotion', 'bossMoves', 'newHeroes']) expect(text, k).toContain(`"${k}"`);
+    for (const k of OFF) expect(text, k).not.toContain(`"${k}"`);
+    const edited: Features = { ...FEATURES, knot: { ...FEATURES.knot, weight: 99 }, briar: { ...FEATURES.briar, speed: 1 } };
+    expect(tuningHash(edited)).toBe(RELEASE.fingerprint);
+    expect(tuningHash(guarded(FEATURES))).toBe(RELEASE.fingerprint);
+    // and every one that IS on counts: turning any of them off is another set of rules
+    for (const k of ON) expect(tuningHash(withFeatures(...ON.filter((x) => x !== k))), k).not.toBe(RELEASE.fingerprint);
+    // an all-dark build reads nothing of any block
+    expect(tuningHash({ ...DARK, patternPack: { ...DARK.patternPack, spiral: { ...DARK.patternPack.spiral, weight: 99 } } })).toBe(ALL_DARK.fingerprint);
+    expect(tuningHash(guarded(DARK))).toBe(ALL_DARK.fingerprint);
   });
 
-  it('a disabled block is never read by the sim (params, a whole run, the replay round trip)', () => {
-    const G = guarded(FEATURES);
-    expect(makeParams('hard', 'knight', G).pack).toBeNull();
-    const frames = mulberryInputs(11, 60 * 40);
-    const a = new Sim(4242, 'hard', { hero: 'wisp', features: G, startWave: 9 });
-    const b = new Sim(4242, 'hard', { hero: 'wisp', startWave: 9 });
-    for (const f of frames) {
-      a.step(f);
-      b.step(f);
-    }
-    expect(JSON.stringify(a.state)).toBe(JSON.stringify(b.state));
-    const r = encodeReplay(4242, 'hard', 'wisp', mulberryInputs(11, 600), undefined, G);
-    expect(playReplay(r, { features: G }).score).toBe(playReplay(r).score);
+  for (const [name, F] of [['production', FEATURES], ['every block off', DARK]] as const)
+    it(`a disabled block is never read by the sim (${name}): params, a whole run, the replay round trip`, () => {
+      const G = guarded(F);
+      expect(makeParams('hard', 'knight', G).pack).toBe(F.patternPack.enabled ? F.patternPack : null);
+      const frames = mulberryInputs(11, 60 * 40);
+      const a = new Sim(4242, 'hard', { hero: 'wisp', features: G, startWave: 9 });
+      const b = new Sim(4242, 'hard', { hero: 'wisp', features: F, startWave: 9 });
+      for (const f of frames) {
+        a.step(f);
+        b.step(f);
+      }
+      expect(JSON.stringify(a.state)).toBe(JSON.stringify(b.state));
+      expect(['knots', 'walls'].filter((k) => k in a.state)).toEqual([]); // no hunt exists in either
+      const r = encodeReplay(4242, 'hard', 'wisp', mulberryInputs(11, 600), undefined, G);
+      expect(playReplay(r, { features: G }).score).toBe(playReplay(r, { features: F }).score);
+    });
+
+  it('what each block needs of the others: the Toller\'s moves need the Toller, nothing else is tied', () => {
+    const moves = (...f: FeatureFlag[]) => tollerMoves(makeParams('hard', 'knight', withFeatures(...f)));
+    expect([moves(), moves('toller'), moves('bossMoves'), moves('bossMoves', 'thorn')]).toEqual([null, null, null, null]);
+    expect(moves('bossMoves', 'toller')).toBe(FEATURES.bossMoves.toller); // the numbers, whoever asks
+    expect(tollerMoves(makeParams('hard', 'knight'))).toBe(FEATURES.bossMoves.toller); // production has both
+    const p = makeParams('hard', 'knight');
+    expect([p.pack, p.thorn, p.toller, p.order, p.motion, p.moves].every((x) => x !== null)).toBe(true);
+    expect([p.knot, p.briar]).toEqual([null, null]);
   });
 });
 
@@ -110,14 +147,14 @@ describe('feature flags: the bosses group (one switch per new boss)', () => {
     expect(withFeatures('thorn', 'toller')).toEqual(both);
     expect([withFeatures('thorn').bosses.thorn.enabled, withFeatures('thorn').bosses.toller.enabled]).toEqual([true, false]);
     expect([withFeatures('toller').bosses.thorn.enabled, withFeatures('toller').bosses.toller.enabled]).toEqual([false, true]);
-    expect(withFeatures('knot').bosses).toBe(FEATURES.bosses); // untouched rows are the production objects
-    expect(FEATURES.bosses.thorn.enabled || FEATURES.bosses.toller.enabled).toBe(false);
+    // the numbers of a row never depend on who switched it: the same as in the production table
+    for (const b of NEW_BOSS_KINDS) expect({ ...withFeatures('knot').bosses[b], enabled: true }).toEqual(FEATURES.bosses[b]);
     expect(Object.isFrozen(both.bosses) && Object.isFrozen(both.bosses.toller.toll)).toBe(true);
   });
 
   it('a disabled row is not in the fingerprint and never read; an enabled row is, by its values', () => {
-    const edited: Features = { ...FEATURES, bosses: { ...FEATURES.bosses, thorn: { ...FEATURES.bosses.thorn, segments: 99 } } };
-    expect(tuningHash(edited)).toBe('f0214eba');
+    const edited: Features = { ...DARK, bosses: { ...DARK.bosses, thorn: { ...DARK.bosses.thorn, segments: 99 } } };
+    expect(tuningHash(edited)).toBe(ALL_DARK.fingerprint);
     const th = withFeatures('thorn');
     expect(enabledFeaturesText(th)).toContain('"bosses"');
     expect(enabledFeaturesText(th)).not.toContain('"toller"');
@@ -126,16 +163,16 @@ describe('feature flags: the bosses group (one switch per new boss)', () => {
     // editing the DISABLED toller row of the thorn variant changes nothing
     const thOther: Features = { ...th, bosses: { ...th.bosses, toller: { ...th.bosses.toller, segments: 10 } } };
     expect(tuningHash(thOther)).toBe(tuningHash(th));
-    expect(makeParams('hard', 'knight', guarded(FEATURES)).thorn).toBeNull();
-    expect(makeParams('hard', 'knight', guarded(FEATURES)).toller).toBeNull();
+    expect(makeParams('hard', 'knight', guarded(DARK)).thorn).toBeNull();
+    expect(makeParams('hard', 'knight', guarded(DARK)).toller).toBeNull();
     expect(makeParams('hard', 'knight', th).thorn).toBe(th.bosses.thorn);
   });
 
-  it('a dark build through two boss fights: guarded rows are never read and the state is identical', () => {
-    const G = guarded(FEATURES);
+  it('every block off, through two boss fights: guarded rows are never read and the state is identical', () => {
+    const G = guarded(DARK);
     const frames = mulberryInputs(13, 60 * 70);
     const a = new Sim(4243, 'hard', { hero: 'knight', features: G, startWave: 3 });
-    const b = new Sim(4243, 'hard', { hero: 'knight', startWave: 3 });
+    const b = new Sim(4243, 'hard', { hero: 'knight', features: DARK, startWave: 3 });
     for (const f of frames) {
       a.state.alive = b.state.alive = true; // immortal: walk through the whole fight
       a.step(f);
@@ -148,11 +185,17 @@ describe('feature flags: the bosses group (one switch per new boss)', () => {
 });
 
 describe('feature flags: an enabled variant', () => {
-  it('withFeatures enables only the named blocks and never touches the production table', () => {
-    expect(VARIANT.patternPack.enabled).toBe(true);
-    expect(FEATURES.patternPack.enabled).toBe(false);
-    expect({ ...VARIANT.patternPack, enabled: false }).toEqual(FEATURES.patternPack);
-    expect(withFeatures()).toEqual(FEATURES);
+  it('withFeatures = exactly the named blocks, productionWith = those on top of production; neither touches the table', () => {
+    const before = JSON.stringify(FEATURES);
+    const on = (f: Features): FeatureFlag[] => FLAGS.filter((k) => flagOn(f, k));
+    expect(on(VARIANT)).toEqual(['patternPack']);
+    expect(on(DARK)).toEqual([]);
+    expect(on(withFeatures('bosses', 'knot'))).toEqual(['knot', 'thorn', 'toller']);
+    expect(on(productionWith())).toEqual(on(FEATURES));
+    expect(productionWith()).toEqual(FEATURES);
+    expect(on(productionWith('briar', 'knot'))).toEqual(FLAGS); // the hunts are all that is missing
+    expect({ ...VARIANT.patternPack, enabled: true }).toEqual({ ...FEATURES.patternPack, enabled: true });
+    expect(JSON.stringify(FEATURES)).toBe(before);
   });
 
   it('a variant is frozen too, and a value that cannot be fingerprinted is refused', () => {
@@ -162,10 +205,10 @@ describe('feature flags: an enabled variant', () => {
     for (const bad of [NaN, Infinity, -Infinity, undefined, -0]) expect(() => tuningHash(withTurns(bad)), String(bad)).toThrow(/fingerprint/);
     expect(tuningHash(withTurns(0))).not.toBe(tuningHash(withTurns(1.5)));
     // the same odd value in a DISABLED block is never looked at
-    expect(tuningHash({ ...FEATURES, patternPack: { ...FEATURES.patternPack, spiral: { ...FEATURES.patternPack.spiral, turns: NaN } } })).toBe('f0214eba');
+    expect(tuningHash({ ...DARK, patternPack: { ...DARK.patternPack, spiral: { ...DARK.patternPack.spiral, turns: NaN } } })).toBe(ALL_DARK.fingerprint);
     // "enabled" must be exactly true everywhere: a truthy 1 is off for the sim AND for the fingerprint
-    const one = { ...FEATURES, patternPack: { ...FEATURES.patternPack, enabled: 1 as unknown as boolean } };
-    expect(tuningHash(one)).toBe('f0214eba');
+    const one = { ...DARK, patternPack: { ...DARK.patternPack, enabled: 1 as unknown as boolean } };
+    expect(tuningHash(one)).toBe(ALL_DARK.fingerprint);
     expect(makeParams('hard', 'knight', one).pack).toBeNull();
   });
 
@@ -181,7 +224,8 @@ describe('feature flags: an enabled variant', () => {
   });
 
   it('reaches the sim through SimParams (and only there)', () => {
-    expect(makeParams('hard', 'knight').pack).toBeNull();
+    expect(makeParams('hard', 'knight').pack).toBe(FEATURES.patternPack);
+    expect(makeParams('hard', 'knight', DARK).pack).toBeNull();
     expect(makeParams('hard', 'knight', VARIANT).pack).toBe(VARIANT.patternPack);
     expect(new Sim(1, 'hard', { hero: 'knight' }).features).toBe(FEATURES);
     expect(new Sim(1, 'hard', { hero: 'knight', features: VARIANT }).params.pack).toBe(VARIANT.patternPack);
@@ -192,7 +236,7 @@ describe('feature flags: an enabled variant', () => {
     for (const f of mulberryInputs(5, 60 * 30)) sim.step(f);
     // replayOf(sim) always encodes under the flags the Sim was built with
     expect(replayOf(sim)).toEqual(encodeReplay(77, 'hard', 'knight', sim.log, undefined, VARIANT));
-    expect(replayOf(new Sim(1, 'hard', { hero: 'wisp' })).tuning).toBe('f0214eba');
+    expect(replayOf(new Sim(1, 'hard', { hero: 'wisp' })).tuning).toBe(RELEASE.fingerprint);
     const r = JSON.parse(JSON.stringify(replayOf(sim))) as { tuning: string };
     expect(r.tuning).toBe(tuningHash(VARIANT));
     expect(r.tuning).not.toBe(tuningFingerprint());
@@ -204,11 +248,12 @@ describe('feature flags: an enabled variant', () => {
     expect(again.state.tick).toBe(sim.state.tick);
   });
 
-  it('every combination of blocks: its own fingerprint, its replay refused by production, played back under its flags', () => {
+  it('every combination of blocks: its own fingerprint, its replay refused by production (but its own), played back under its flags', () => {
     const combos: FeatureFlag[][] = [];
     for (let m = 1; m < 1 << FLAGS.length; m++) combos.push(FLAGS.filter((_k, i) => m & (1 << i)));
     expect(combos.length).toBe((1 << FLAGS.length) - 1);
-    const hashes = new Set<string>(['f0214eba']);
+    const hashes = new Set<string>([ALL_DARK.fingerprint]);
+    let production = 0;
     for (const combo of combos) {
       const f = withFeatures(...combo);
       for (const k of FLAGS) expect(flagOn(f, k), `${combo} ${k}`).toBe(combo.includes(k));
@@ -219,8 +264,14 @@ describe('feature flags: an enabled variant', () => {
       for (const fr of mulberryInputs(3, 60 * 20)) sim.step(fr);
       const r = JSON.parse(JSON.stringify(replayOf(sim))) as { tuning: string };
       expect(r.tuning).toBe(h);
-      expect(() => decodeReplay(r), combo.join('+')).toThrow(/different tuning/);
-      expect(() => playReplay(r), combo.join('+')).toThrow(/different tuning/);
+      if (ON.every((k) => combo.includes(k)) && combo.length === ON.length) {
+        production++;
+        expect(h).toBe(RELEASE.fingerprint);
+        expect(playReplay(r).score).toBe(sim.score);
+      } else {
+        expect(() => decodeReplay(r), combo.join('+')).toThrow(/different tuning/);
+        expect(() => playReplay(r), combo.join('+')).toThrow(/different tuning/);
+      }
       expect(playReplay(r, { features: f }).score).toBe(sim.score);
       // never under the flags of another combination either (every combination has its own fingerprint, checked
       // above: the replay is tried under each combination one switch away from its own)
@@ -229,11 +280,12 @@ describe('feature flags: an enabled variant', () => {
         expect(() => decodeReplay(r, withFeatures(...other)), `${combo.join('+')} vs ${other.join('+')}`).toThrow(/different tuning/);
       }
     }
+    expect(production).toBe(1);
   }, 30_000); // every block doubles the number of combinations
 
   it('a replay is never re-simulated under flags other than the ones its fingerprint names', () => {
     const prod = encodeReplay(77, 'hard', 'wisp', mulberryInputs(5, 600));
-    expect(prod.tuning).toBe('f0214eba');
+    expect(prod.tuning).toBe(RELEASE.fingerprint);
     expect(() => playReplay(prod, { features: VARIANT })).toThrow(/different tuning/);
     expect(() => decodeReplay(prod, VARIANT)).toThrow(/different tuning/);
     expect(playReplay(prod).state.tick).toBeGreaterThan(0);

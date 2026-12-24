@@ -8,7 +8,7 @@ import type Phaser from 'phaser';
 import type { SimParams } from '../sim/params';
 import { parryActiveTicks, parryCooldownLeft } from '../sim/sim';
 import type { BossKind, SimState } from '../sim/state';
-import { bossLook, useNewBossArt, type BossLook } from './bossArt';
+import { bossLook, type BossLook } from './bossArt';
 import { casterCircles, KEEP_OUT, KeepOut, spriteHalf, stampThreats } from './keepOut';
 import type { ArcGeom } from './knightArc';
 
@@ -102,7 +102,7 @@ export class FloorInk {
     if (st.pickup) this.add(st.pickup.x, st.pickup.y, 7);
     const all = this.figures === 'all';
     const b = this.figures && (all || st.boss?.attack) ? st.boss : null;
-    if (b && b.kind !== this.boss) this.body = bossLook((this.boss = b.kind), useNewBossArt(p)).box;
+    if (b && b.kind !== this.boss) this.body = bossLook((this.boss = b.kind)).box;
     stampThreats(this.ground, st, p, b && this.body, false);
     if (!this.figures) return;
     for (const c of st.casters) {
