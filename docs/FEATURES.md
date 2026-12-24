@@ -355,13 +355,20 @@ beam, no ring, the rings >= 2 beats apart; an iron bind starts with the dash rea
 before they can reach the hero (red), an echo's return >= 45 ticks (bone while it is out; the full view marks the arena
 border with bone ticks); grasp hands red, soulfire orbs violet.
 
-Known limit of the parry-break chain: the rings of a bound hero are 1.0 s apart, the Mage's parry needs 1.4 s (3 s after
-a whiff), the Monk's 1.85 (2 s). A pulse fired on the very tick the chain lands leaves the Knight and the Wisp a way out
-in every bind; for the Mage there is none in 17 of 938 binds (whiff only) and for the Monk in 5 of 939 (3 of them also
-after a parry that hit): every pulse timing was searched, and in each of them the first shot arrives before the parry is
-back. The spot is marked for a second before, and every hero can leave it. Wider rings do not help (measured: the same
-binds stay lost), so the rule was left as it is. With the parry ready there was always a way out, and in 293 fights of the
-skilled bot on Hard, 207 such binds, none was lost.
+Known limit of the parry-break chain (review of 0.11.0): a bound hero cannot step aside, and a parry that hit nothing is
+back later than the next shot may come (1.4 s; the Mage 3 s, the Monk 2 s). With the parry ready there was always a way
+out (1,530 binds per hero on Hard, hero and body anywhere). A pulse that hits nothing can take it away: binds without a
+way out, of 450 per hero on all three difficulties, every later pulse timing and all inputs searched:
+
+| The pulse that hits nothing | Knight | Wisp | Mage | Monk |
+|---|---|---|---|---|
+| on the tick the chain lands | 0 | 0 | 24 | 5 |
+| 0.6 s after it | 5 | 6 | 26 | 13 |
+
+Most of them are on Hard (0 / 0 / 17 / 5 and 5 / 6 / 18 / 10 of its 150). So it pays to parry what comes: PARRY pressed
+whenever it is back dies in 5% of the binds on Hard (the Mage 10%), standing still in 11%. In 293 fights of the skilled bot
+on Hard with the Mage and the Monk, 207 such binds, none was lost. The spot is marked for a second before the landing, and
+every hero can leave it. Rings as far apart as the hero's own recovery do not help (measured), so the rule was left as it is.
 
 **Entity caps:** rings <= 1, chains <= 1, soulfire <= 12 orbs per attack, grasp <= 3 hands x 6 blades; the existing
 ones unchanged (toll <= 30 orbs, knell rings <= 1, blooms <= 3, walls <= 1).

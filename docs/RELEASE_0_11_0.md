@@ -179,8 +179,9 @@ because the old rules are again another rule set:
 1. **Pause the verifier** (Actions -> verify-replays -> Disable workflow).
 2. **Pause submissions with the code that is LIVE** (0.11.0): `"false"` in `server\wrangler.toml`, `cd server; npx wrangler deploy; cd ..`. This
    alone takes the pressure off: the game and the board go on, nothing wrong can be written.
-3. **Empty the queue with the LIVE code**: `npm run verify:pending` until `verify: nothing pending`. (If the runs do not verify, skip this:
-   what is left expires after 2 days.)
+3. **Empty the queue with the LIVE code**: both lines of step 3 of the cut-over (that terminal is closed, so the token is asked for again),
+   the second one until `verify: nothing pending`; then close the terminal. (If the runs do not verify, skip this: what is left expires
+   after 2 days.)
 4. **Bring the old page back.** On the merged pull request press **Revert**, and merge the pull request that GitHub makes (it is
    `git revert -m 1 <the merge commit of 0.11.0>`; nothing else has to be reverted). Pages builds the old game. Faster by a minute:
    **Workers & Pages** -> **nightgrave** -> **Deployments** -> the last deployment before the merge -> **Rollback**; the revert is needed all

@@ -17,8 +17,12 @@ render only: the fingerprint, the replays and the board do not change. The exact
 ## Weak devices
 
 - **The automatic drop** (`src/render/perfWatch.ts`): a running mean of the frame time over about 120 frames; above 20.5 ms the game
-  goes to low effects. 30 fps drop within 1.2 s, 40 fps within 2 s, 45 fps within 4 s; a screen of 50 Hz and single hitches never do. A
-  paused game does not count. (Phaser smooths the first two seconds after a start or a return to the tab, so nothing can drop there.)
+  goes to low effects. 30 fps drop within 1.2 s, 40 fps within 2 s, 45 fps within 4 s. At 60 Hz and more a hitch does not (it takes three
+  frames of 200 ms in a row). A paused game does not count. (Phaser smooths the first two seconds after a start or a return to the tab,
+  so nothing can drop there.)
+- **The price of the narrow line**: a slow SCREEN looks like a slow device. At 50 Hz (20 ms a frame) the game keeps its look only until the
+  first hitch of about 0.1 s, and a screen of 48 Hz drops after 9 s. Such a player has the look of EFFECTS LOW until the page is loaded
+  again: the light and the loud effects are gone, no information is. A higher line would leave the phones just under 50 fps alone.
 - **It is one way**: once down, low for the session, over new runs and the title. A device on the edge is fast again BECAUSE it
   dropped; climbing back up would make it flicker between two looks for the whole run.
 - **EFFECTS LOW** in Settings and the drop are the same look: no light at all (shafts, dust, pools, sheen), and the quiet form of effects

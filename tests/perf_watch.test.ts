@@ -32,6 +32,13 @@ describe('PerfWatch', () => {
     expect(dropAfter((i) => (i === 200 || i === 201 ? 200 : 1000 / 60))).toBeNull();
   });
 
+  it('the price of the narrow line, as docs/LIGHT_V2.md says it: a slow screen counts as a slow device', () => {
+    expect(dropAfter(() => 1000 / 48)).toBeLessThan(10); // a screen of 48 Hz
+    const hitch = (hz: number, ms: number, frames = 1): number | null => dropAfter((i) => (i >= 1000 && i < 1000 + frames ? ms : 1000 / hz));
+    expect([hitch(50, 70), hitch(60, 199), hitch(60, 199, 2)]).toEqual([null, null, null]);
+    expect([hitch(50, 100), hitch(60, 199, 3)]).toEqual([expect.any(Number), expect.any(Number)]);
+  });
+
   it('is never undone, and says so only once', () => {
     const w = new PerfWatch();
     let said = 0;
