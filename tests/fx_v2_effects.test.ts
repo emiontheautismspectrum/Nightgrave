@@ -2,7 +2,7 @@
 // alone, on the rules of 0.10.0; with every switch of production on: tests/weak_devices.test.ts, tests/release_look.test.ts.
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { withFeatures } from '../src/data/features';
-import type { BossKind } from '../src/sim/state';
+import type { BossKind, SimEvent } from '../src/sim/state';
 import { dailySeed } from '../src/daily';
 import { SCENE } from '../src/render/bossScene';
 import { FX, FX_COL, FX_DEPTH } from '../src/render/fxV2';
@@ -16,7 +16,7 @@ beforeAll(() => fakeBrowser());
 
 const day = (d: string, extra: Partial<LookRun> = {}): LookRun => ({ seed: dailySeed(d), hero: 'knight', preview: { features: DARK, fx: true, light: false }, ...extra });
 const isFx = (o: FakeObject): boolean => o.depth >= 2 && o.depth < 3;
-/** The dark rim under the threats: no effect, it is there as long as they are (tests/threat_rim.test.ts). */
+/** The small glow under the threats (the rim): no effect, it is there as long as they are (tests/threat_rim.test.ts). */
 const isRim = (o: FakeObject): boolean => Math.abs(o.depth - FX_DEPTH.rim) < 1e-9;
 /** Play to `tick`, calling `each` after every frame. */
 async function play(r: LookRun, tick: number, each?: (s: Scene) => void): Promise<Scene> {
@@ -97,6 +97,7 @@ describe('pickups', () => {
         frames++;
         const L = s.drawList();
         const glow = L.filter((q) => q.frame.startsWith(pk.kind === 'slow' ? 'fx_glow_teal' : 'fx_glow_gold'));
+        for (const q of glow) expect(q.alpha).toBe(0.45);
         const crowd = s.sim.state.projectiles.some((q) => Math.abs(q.x - pk.x) < 32 && Math.abs(q.y - pk.y) < 32);
         expect(glow.length === 1 || (crowd && glow.length === 0)).toBe(true); // (it yields to a threat beside it)
         expect(L.some((q) => q.frame.startsWith('pickup_glow'))).toBe(false);
@@ -114,6 +115,53 @@ describe('pickups', () => {
       });
     expect(frames).toBeGreaterThan(100);
     expect(raised).toBeGreaterThan(0);
+  });
+});
+
+describe('the cue of a pickup is small', () => {
+  type Fx = { onEvent(e: SimEvent, st: unknown): void; ring(...a: unknown[]): void; parts: { add(...a: unknown[]): boolean } };
+  /** The rings and the particles (their sizes) that one event starts. */
+  async function cues(settings: Record<string, unknown>, motion = false): Promise<Record<string, { rings: number; sizes: number[] }>> {
+    fakeBrowser({ reducedMotion: motion });
+    const run = await startScene(day('2026-11-02', { settings }));
+    run.tick();
+    const fx = (run.scene as unknown as { fx2: Fx }).fx2;
+    let now = { rings: 0, sizes: [] as number[] };
+    const [ring, add] = [fx.ring.bind(fx), fx.parts.add.bind(fx.parts)];
+    fx.ring = (...a) => (now.rings++, ring(...a));
+    fx.parts.add = (...a) => (now.sizes.push(Number(a[6] ?? 1)), add(...a));
+    const out: Record<string, { rings: number; sizes: number[] }> = {};
+    const st = run.scene.sim.state;
+    for (const kind of ['slow', 'double'] as const)
+      for (const type of ['pickup_spawn', 'pickup_take'] as const) {
+        now = { rings: 0, sizes: [] };
+        // (the middle of the arena: no rune stone near)
+        st.pickup = { ...(st.pickup ?? { born: st.tick, expires: st.tick + 600 }), kind, x: 240, y: 135 } as NonNullable<typeof st.pickup>;
+        fx.onEvent({ type, kind, x: 240, y: 135, id: 1 } as unknown as SimEvent, st);
+        out[`${type} ${kind}`] = now;
+      }
+    fakeBrowser();
+    return out;
+  }
+  const ones = (n: number): number[] => Array.from({ length: n }, () => 1);
+
+  it('full: no ring; 4 motes when it appears, 6 when it is taken, all 1 px', async () => {
+    const c = await cues({});
+    for (const kind of ['slow', 'double']) {
+      expect(c[`pickup_spawn ${kind}`], kind).toEqual({ rings: 0, sizes: ones(4) });
+      expect(c[`pickup_take ${kind}`], kind).toEqual({ rings: 0, sizes: ones(6) });
+    }
+  });
+
+  it('quiet shows less than full, off shows nothing', async () => {
+    const full = await cues({});
+    for (const [name, c] of [['reduced flashes', await cues({ reducedFlashes: true })], ['effects low', await cues({ effects: 'low' })], ['reduced motion', await cues({}, true)]] as const)
+      for (const [k, q] of Object.entries(c)) {
+        expect(q.rings, `${name}, ${k}`).toBe(0);
+        expect(q.sizes.length, `${name}, ${k}`).toBeLessThan(full[k]!.sizes.length);
+        expect(q.sizes, `${name}, ${k}`).toEqual(ones(q.sizes.length));
+        expect(q.sizes.length > 0, `${name}, ${k}`).toBe(name === 'reduced flashes');
+      }
   });
 });
 
@@ -227,12 +275,12 @@ describe('guarantees of the layer', () => {
           // alpha: fog and the vignette pulse; sprites and particles are opaque pixels
           if (fx && o.frame.startsWith('fx_fog')) expect(o.alpha).toBeLessThanOrEqual(FX.fog.alpha * SCENE.fogLift);
           else if (o.frame.startsWith('fx_light')) expect(o.alpha).toBeGreaterThanOrEqual(SCENE.lampLow - 1e-6); // (a boss dims the lamps)
-          else if (fx) expect(o.alpha, o.frame).toBe(1);
+          else if (fx) expect(o.alpha, o.frame).toBe(/^fx_glow_(teal|gold)/.test(o.frame) ? FX.pickup.glow : 1);
           if (!isFx(o) || o.type !== 'Graphics') continue;
           expect(o.alpha).toBe(1);
           const fills = o.cmds.filter((c) => c[0] === 'fillStyle');
           if (Math.abs(o.depth - FX_DEPTH.edge) < 1e-9) for (const c of fills) expect([c[1], Number(c[2]) <= FX.edge.nearMiss]).toEqual([FX_COL.bg0, true]);
-          else if (isRim(o)) for (const c of fills) expect([c[1], Number(c[2]) <= RIM.alpha]).toEqual([FX_COL.bg0, true]);
+          else if (isRim(o)) for (const c of fills) expect([[RIM.violet, RIM.red].includes(c[1] as never), Number(c[2]) <= RIM.alpha]).toEqual([true, true]);
           else
             for (const c of fills) {
               // (no expect per fill: there are many. The magic shield is translucent by design)

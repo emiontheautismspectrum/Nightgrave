@@ -1,11 +1,11 @@
-// The dark rim under every threat (src/render/threatRim.ts): where it lies, when it comes and goes, and that no setting
-// takes it away. What it does for the contrast is measured by tools/check_readability.py (every place of the arena, section
+// The small glow under every threat, in the dark shade of its own colour (src/render/threatRim.ts, the "rim"): where it
+// lies, its colour, when it comes and goes, and that no setting takes it away. What it does for the contrast is measured by tools/check_readability.py (every place of the arena, section
 // 7) and tests-e2e/fx_audit.cjs (real runs).
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import atlas from '../assets/atlas/nightgrave.json';
 import { dailySeed } from '../src/daily';
 import { productionWith } from '../src/data/features';
-import { FX_COL, FX_DEPTH } from '../src/render/fxV2';
+import { FX_DEPTH } from '../src/render/fxV2';
 import { spriteHalf } from '../src/render/keepOut';
 import { bandRects, discRects, RIM, threatRims } from '../src/render/threatRim';
 import { Sim } from '../src/sim/sim';
@@ -29,23 +29,29 @@ function pixels(rects: Rects): Map<string, number> {
 }
 const FRAMES = atlas.frames as unknown as Record<string, { frame: { x: number; y: number; w: number; h: number }; spriteSourceSize: { x: number; y: number }; sourceSize: { w: number; h: number } }>;
 const sheet = decode('assets/atlas/nightgrave.png');
-/** The 3 px round the opaque pixels of a sprite, from its middle: what the contrast of a threat is measured against. */
-function ring(frame: string): string[] {
+/** How much of the 1 px ring round a sprite the disc holds at least (square frames stick out at their corners). */
+const MIN_1PX = 0.92;
+/** The `n` px round the opaque pixels of a sprite, from its middle. */
+function ring(frame: string, n: number): string[] {
   const { frame: f, spriteSourceSize: s, sourceSize: z } = FRAMES[frame]!;
   const body = new Set<string>();
   for (let y = 0; y < f.h; y++) for (let x = 0; x < f.w; x++) if (sheet.px[((f.y + y) * sheet.w + f.x + x) * 4 + 3]) body.add(`${s.x + x - z.w / 2},${s.y + y - z.h / 2}`);
   const out = new Set<string>();
   for (const q of body) {
     const [x, y] = q.split(',').map(Number) as [number, number];
-    for (let j = -3; j <= 3; j++) for (let i = -3; i <= 3; i++) if (!body.has(`${x + i},${y + j}`)) out.add(`${x + i},${y + j}`);
+    for (let j = -n; j <= n; j++) for (let i = -n; i <= n; i++) if (!body.has(`${x + i},${y + j}`)) out.add(`${x + i},${y + j}`);
   }
   return [...out];
 }
 
-/** The rims of a state: every rectangle with its strength. */
-function rims(sim: Sim): { r: [number, number, number, number]; k: number }[] {
-  const out: { r: [number, number, number, number]; k: number }[] = [];
-  threatRims(sim.state, sim.params, (x, y, w, h, k) => out.push({ r: [x, y, w, h], k }));
+/** violet_dark and blood_dark of tools/nglib/palette.py: the dark shades, never the signal colours. */
+const VIOLET_DARK = 0x3d2a78;
+const BLOOD_DARK = 0x6e1423;
+
+/** The rims of a state: every rectangle with its strength and colour. */
+function rims(sim: Sim): { r: [number, number, number, number]; k: number; col: number }[] {
+  const out: { r: [number, number, number, number]; k: number; col: number }[] = [];
+  threatRims(sim.state, sim.params, (x, y, w, h, k, col) => out.push({ r: [x, y, w, h], k, col }));
   return out;
 }
 const empty = (): Sim => {
@@ -60,18 +66,22 @@ const shot = (o: Partial<Projectile>): Projectile => ({
 });
 
 describe('where it lies', () => {
-  it('covers the ring round every sprite that a contrast is measured against: whole pixels, each once', () => {
+  it('is tiny: 2 px beyond the sprite at 0.35', () => {
+    expect([RIM.px, RIM.alpha]).toEqual([2, 0.35]);
+  });
+
+  it('covers the pixels right round every sprite (the 1 px ring): whole pixels, each once', () => {
     const kinds: [Projectile['kind'], string][] = [['orb_small', 'orb_small'], ['orb_large', 'orb_large'], ['orb_armored', 'orb_armored'], ['orb_armored', 'orb_armored_crack'], ['orb_split', 'orb_split'], ['rune_shard', 'rune_shard'], ['wraith', 'wraith'], ['wraith', 'wraith_fade'], ['blade', 'blade']];
     for (const [kind, name] of kinds) {
       const px = pixels(discRects(spriteHalf(kind) + RIM.px));
       expect(Math.max(...px.values())).toBe(1);
       for (let i = 0; FRAMES[`${name}_${i}`]; i++) {
-        const q = ring(`${name}_${i}`);
-        expect(q.filter((p) => px.has(p)).length / q.length, `${name}_${i}`).toBeGreaterThan(0.89);
+        const q = ring(`${name}_${i}`, 1);
+        expect(q.filter((p) => px.has(p)).length / q.length, `${name}_${i}`).toBeGreaterThan(MIN_1PX);
       }
     }
     const sigil = pixels(discRects(16 + RIM.px));
-    for (let i = 0; FRAMES[`blood_sigil_${i}`]; i++) expect(ring(`blood_sigil_${i}`).every((p) => sigil.has(p)), `sigil ${i}`).toBe(true);
+    for (let i = 0; FRAMES[`blood_sigil_${i}`]; i++) expect(ring(`blood_sigil_${i}`, 1).every((p) => sigil.has(p)), `sigil ${i}`).toBe(true);
   });
 
   it('a band is the disc without its middle', () => {
@@ -88,6 +98,25 @@ describe('where it lies', () => {
     expect(rims(sim).every((q) => q.k === 1)).toBe(true);
   });
 
+  it('each threat has the dark shade of its own colour: violet_dark for what a parry takes, blood_dark for what it does not', () => {
+    const sim = empty();
+    const only = (): number[] => [...new Set(rims(sim).map((q) => q.col))];
+    const kinds: [Projectile['kind'], boolean][] = [['orb_small', true], ['orb_large', true], ['orb_armored', true], ['orb_split', true], ['rune_shard', true], ['wraith', true], ['blade', false], ['orb_small', false]];
+    for (const [kind, parryable] of kinds) {
+      sim.state.projectiles = [shot({ kind, parryable })];
+      expect(only(), `${kind} ${parryable}`).toEqual([parryable ? VIOLET_DARK : BLOOD_DARK]);
+    }
+    sim.state.projectiles = [];
+    sim.state.sigils.push({ id: 1, x: 200, y: 100, r: 14, start: 90, fill: 110, end: 120, gone: 130 });
+    expect(only(), 'a blood sigil').toEqual([BLOOD_DARK]);
+    sim.state.sigils = [];
+    sim.state.knots = [{ id: 1, x: 200, y: 100 } as NonNullable<Sim['state']['knots']>[number]];
+    expect(only(), 'a knot').toEqual([VIOLET_DARK]);
+    sim.state.knots = [];
+    sim.state.walls = [{ id: 1, axis: 'x', dir: 1, pos: 240, startPos: 24, endPos: 1000, start: 0, move: 90, speed: 1, gap: 135, gapHalf: 22, halfWidth: 3 }];
+    expect(only(), 'a briar wall').toEqual([BLOOD_DARK]);
+  });
+
   it('a hedge has it along its band and round both posts, also round a post that stands outside the arena; none before it moves', () => {
     const sim = empty();
     for (const gap of [135, 30]) {
@@ -98,7 +127,7 @@ describe('where it lies', () => {
       const px = pixels(rims(sim).map((q) => q.r));
       for (let y = 27; y < 243; y++) {
         const open = y >= gap - 22 + RIM.px && y < gap + 22 - RIM.px; // (the rim of a post reaches into its gap)
-        expect([px.has(`${240 - 4 - 3},${y}`), px.has(`${240 + 4 + 2},${y}`)], `gap ${gap}, y ${y}`).toEqual([!open, !open]);
+        expect([px.has(`${240 - 4 - RIM.px},${y}`), px.has(`${240 + 3 + RIM.px},${y}`)], `gap ${gap}, y ${y}`).toEqual([!open, !open]);
       }
       for (const post of [gap - 26, gap + 26]) for (const [dx, dy] of [[-8, 0], [7, 0], [0, -4], [0, 3]] as const) expect(px.has(`${240 + dx},${post + dy}`), `post ${post}`).toBe(true);
     }
@@ -135,7 +164,7 @@ describe('in the game', () => {
   const MODES: [string, LookRun['settings'], { motion?: boolean; slow?: boolean }][] = [
     ['full', {}, {}], ['EFFECTS LOW', { effects: 'low' }, {}], ['the automatic drop', {}, { slow: true }], ['REDUCED FLASHES', { reducedFlashes: true }, {}], ['reduced motion', {}, { motion: true }],
   ];
-  it.each(MODES)('is under every threat, a shade of the darkest colour below every telegraph: %s', async (_, settings, o) => {
+  it.each(MODES)('is under every threat in its own dark shade, below every telegraph: %s', async (_, settings, o) => {
     fakeBrowser({ reducedMotion: !!o.motion });
     const run = await startScene({ ...RUN, settings });
     const perf = (run.scene as unknown as { perf: { dropped: boolean } }).perf;
@@ -144,11 +173,15 @@ describe('in the game', () => {
     let threats = 0;
     for (let i = 0; i < 500 && run.tick().alive; i++) {
       const st = run.scene.sim.state;
-      const want: number[][] = [];
-      threatRims(st, run.scene.sim.params, (x, y, w, h) => want.push([x, y, w, h]));
-      const cmds = drawn(run.scene);
-      expect(cmds.filter((c) => c[0] === 'fillRect').map((c) => c.slice(1)), `tick ${st.tick}`).toEqual(want);
-      for (const c of cmds) if (c[0] === 'fillStyle') expect([c[1], Number(c[2]) > 0 && Number(c[2]) <= RIM.alpha]).toEqual([FX_COL.bg0, true]);
+      const want: unknown[][] = [];
+      threatRims(st, run.scene.sim.params, (x, y, w, h, k, col) => want.push([x, y, w, h, col, RIM.alpha * k]));
+      // every rectangle with the fill it is drawn with
+      const got: unknown[][] = [];
+      let fill: unknown[] = [];
+      for (const c of drawn(run.scene))
+        if (c[0] === 'fillStyle') fill = c.slice(1);
+        else if (c[0] === 'fillRect') got.push([...c.slice(1), ...fill]);
+      expect(got, `tick ${st.tick}`).toEqual(want);
       threats += st.projectiles.length;
     }
     expect(threats).toBeGreaterThan(500);

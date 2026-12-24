@@ -1,8 +1,10 @@
 /**
- * The dark rim under every threat (pure: no Phaser; part of the effects layer, src/render/fxView.ts). The layer and the
- * light brighten the floor here and there; the rim takes that back right where it matters: the few pixels round a threat
- * are always darker than its signal colour, wherever it flies. It lies above everything that shines on the floor and below
- * everything that has to be read, so it changes no pixel of a threat, a telegraph or the hero.
+ * The small glow under every threat, the "rim" (pure: no Phaser; part of the effects layer, src/render/fxView.ts): a
+ * tight halo on the floor in the dark shade of the threat's own colour (violet_dark: a parry takes it; blood_dark: it does
+ * not). The layer and the light brighten the floor here and there; the rim takes most of that back right where it matters:
+ * the floor round a threat stays darker than its signal colour. (Never that signal colour itself: a bright halo would eat
+ * the contrast.) It lies above everything that shines on the floor and below everything that has to be read, so it changes
+ * no pixel of a threat, a telegraph or the hero.
  * It is information, not an effect: no control and no automatic drop takes it away, and it never moves or blinks.
  * The numbers were chosen with tools/check_readability.py (every place of the arena) and tests-e2e/fx_audit.cjs (real runs).
  */
@@ -12,9 +14,12 @@ import { spriteHalf } from './keepOut';
 
 export const RIM = {
   /** How far it reaches beyond the sprite (px); the contrast of a threat is measured against the 3 px round it. */
-  px: 4,
-  /** How much of the floor it takes away (the darkest colour of the palette over it). */
-  alpha: 0.4,
+  px: 2,
+  /** How much of the floor its shade takes over. */
+  alpha: 0.35,
+  /** violet_dark and blood_dark of the palette (tools/nglib/palette.py). */
+  violet: 0x3d2a78,
+  red: 0x6e1423,
   /** A new projectile and its rim come up together (ticks; GameScene fades a sprite in within 120 ms). */
   inTicks: 7,
 } as const;
@@ -53,15 +58,18 @@ function presence(pr: Projectile, tick: number): number {
   return come * go;
 }
 
-/** Every rim of the state as rectangles of whole pixels with their strength (0..1). */
-export function threatRims(st: SimState, p: SimParams, rect: (x: number, y: number, w: number, h: number, k: number) => void): void {
-  const put = (x: number, y: number, shape: Shape, k: number): void => {
-    if (k > 0) for (const [dx, dy, w, h] of shape) rect(x + dx, y + dy, w, h, k);
+/** What draws one rectangle of a rim: whole pixels, its strength (0..1) and its colour. */
+export type RimRect = (x: number, y: number, w: number, h: number, k: number, col: number) => void;
+
+/** Every rim of the state as rectangles. */
+export function threatRims(st: SimState, p: SimParams, rect: RimRect): void {
+  const put = (x: number, y: number, shape: Shape, k: number, col: number): void => {
+    if (k > 0) for (const [dx, dy, w, h] of shape) rect(x + dx, y + dy, w, h, k, col);
   };
-  for (const pr of st.projectiles) put(Math.round(pr.x), Math.round(pr.y), disc(spriteHalf(pr.kind) + RIM.px), presence(pr, st.tick));
+  for (const pr of st.projectiles) put(Math.round(pr.x), Math.round(pr.y), disc(spriteHalf(pr.kind) + RIM.px), presence(pr, st.tick), pr.parryable ? RIM.violet : RIM.red);
   for (const s of st.sigils)
-    if (st.tick < s.end) put(Math.round(s.x), Math.round(s.y), st.tick < s.fill ? (sigilBand ??= bandRects(SIGIL + RIM.px, SIGIL - RIM.px)) : disc(SIGIL + RIM.px), 1);
-  if (st.knots) for (const k of st.knots) put(Math.round(k.x), Math.round(k.y), disc(6 + RIM.px), 1);
+    if (st.tick < s.end) put(Math.round(s.x), Math.round(s.y), st.tick < s.fill ? (sigilBand ??= bandRects(SIGIL + RIM.px, SIGIL - RIM.px)) : disc(SIGIL + RIM.px), 1, RIM.red);
+  if (st.knots) for (const k of st.knots) put(Math.round(k.x), Math.round(k.y), disc(6 + RIM.px), 1, RIM.violet);
   if (st.walls)
     for (const w of st.walls) {
       if (st.tick < w.move) continue; // still outside the arena, dimmed
@@ -70,8 +78,8 @@ export function threatRims(st: SimState, p: SimParams, rect: (x: number, y: numb
       const pos = Math.round(w.pos);
       const strip = (from: number, to: number, half: number): void => {
         if (to <= from) return;
-        if (across) rect(pos - half, from, 2 * half, to - from, 1);
-        else rect(from, pos - half, to - from, 2 * half, 1);
+        if (across) rect(pos - half, from, 2 * half, to - from, 1, RIM.red);
+        else rect(from, pos - half, to - from, 2 * half, 1, RIM.red);
       };
       const [a, b] = [Math.round(w.gap - w.gapHalf - 4), Math.round(w.gap + w.gapHalf + 4)];
       strip(across ? p.y0 : p.x0, a - 4, 4 + RIM.px);

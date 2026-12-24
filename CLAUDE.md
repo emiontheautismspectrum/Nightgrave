@@ -231,10 +231,12 @@ The title lives in ONE constant (`TITLE` in `src/config.ts`); it must be trivial
   review sheets to `docs/screenshots/boss_art/`, `tools/check_repro.py` proves a re-run is byte-identical.
 
 - Effects v2 (stage U5, live since 0.11.0; docs/ASSETS_SPEC.md "Effects v2"): glows, ground fog, pickups above props, parry /
-  dash / death / boss feedback, cues of the new boss moves, motes. No effect is red but the glow under an unparryable
+  dash / death / boss feedback, cues of the new boss moves, motes. No effect is red but the glows under an unparryable
   threat, and none is centred on a rune stone (a pickup lying on one keeps only its glow). One render constant `FX_V2`
-  (`src/render/fxV2.ts`: rules and numbers; `fxView.ts`: the layer); the dev preview `?fx=0` turns it off. A dark rim lies on the floor under
-  every threat (`src/render/threatRim.ts`): information, never taken away. Every effect obeys EFFECTS LOW, REDUCED FLASHES and prefers-reduced-motion
+  (`src/render/fxV2.ts`: rules and numbers; `fxView.ts`: the layer); the dev preview `?fx=0` turns it off. A very small glow lies on the floor under
+  every threat, 2 px beyond its sprite, in the dark shade of its own colour (`violet_dark`, unparryable `blood_dark`; alpha 0.35;
+  never the bright signal colour, which fails the readability check for red; `src/render/threatRim.ts`): information, never taken away.
+  It replaced the dark rim of 0.11.0. A pickup is quiet: its glow at 0.45, a few 1 px motes as it appears and is taken, no rings. Every effect obeys EFFECTS LOW, REDUCED FLASHES and prefers-reduced-motion
   through `FX_RULES`; none may cover or tint a threat (`tests-e2e/fx_audit.cjs`). Part of it is the BOSS SCENE (stage U5D,
   `src/render/bossScene.ts` pure, `bossSceneView.ts`): dread / fight / relief from the sim state only: the lamps die and flare up
   again, the floor darkens, the crows leave, the fog gathers at the edges, one signature per boss (vines, ripples, cold mist,
@@ -250,7 +252,7 @@ The title lives in ONE constant (`TITLE` in `src/config.ts`); it must be trivial
   slow phones: render only, no cut-over.
 - Weak devices: a running mean of the frame time above 20.5 ms drops the game to low effects for the rest of the session
   (`src/render/perfWatch.ts`), the same look as EFFECTS LOW: no light, quiet effects. Looks that carry information (the golden shield, the palm,
-  the ward, the dash looks in their reduced form, the dark rim) are never removed (`tests/weak_devices.test.ts`).
+  the ward, the dash looks in their reduced form, the small glow under the threats) are never removed (`tests/weak_devices.test.ts`).
 
 ## Pickups on the map (MVP)
 - Slow Time (teal): projectiles at 50% speed for 6 s.
