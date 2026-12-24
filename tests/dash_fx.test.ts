@@ -1,10 +1,11 @@
 /**
  * The dash of the Knight (the shield ram) and of the Monk (the ink cloud): src/render/dashFx.ts, dashArt.ts, dashFxView.ts.
+ * They are drawn only while FEATURES.newHeroes is on; the describe block at the end holds both states of the flag.
  * First the pure half, then the real GameScene on tests/fake_phaser.ts. (What a dash DOES is the sim's and is not here.)
  */
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import atlas from '../assets/atlas/nightgrave.json';
-import { withFeatures } from '../src/data/features';
+import { FEATURES, withFeatures } from '../src/data/features';
 import type { HeroId } from '../src/data/heroes';
 import { CLOUDS, INK, SMALL_CLOUD } from '../src/render/dashArt';
 import { cloudAt, cloudBody, cloudFloor, DASH_FX, DASH_COLORS, DashTrack, ghostAt, ramFloor, ramShield, ramShown } from '../src/render/dashFx';
@@ -316,9 +317,9 @@ const pixels = (o: FakeObject | undefined): Map<string, { c: number; a: number }
   }
   return out;
 };
-async function hands(hero: HeroId, o: Partial<LookRun> & { fx?: boolean; skin?: HeroId } = {}): Promise<Hands> {
-  const { fx, skin, ...r } = o;
-  const run = await startScene({ seed: 5, hero, ...r, preview: { features: hero === 'knight' || hero === 'wisp' ? withFeatures() : NEW, ...(fx ? { fx } : {}), ...(skin ? { skin } : {}) } });
+async function hands(hero: HeroId, o: Partial<LookRun> & { fx?: boolean; skin?: HeroId; dark?: boolean } = {}): Promise<Hands> {
+  const { fx, skin, dark, ...r } = o;
+  const run = await startScene({ seed: 5, hero, ...r, preview: { features: dark ? withFeatures() : NEW, ...(fx ? { fx } : {}), ...(skin ? { skin } : {}) } });
   const { InputCollector } = await import('../src/render/input');
   const go = { cursor: false, mx: 0, my: 0, buttons: 0 };
   InputCollector.prototype.sample = () => {
@@ -532,6 +533,55 @@ describe('in the game', () => {
       };
       const sixty = await film(60);
       for (const hz of [30, 144]) for (const [age, s] of await film(hz)) if (age > 0) expect(s, `${hero}, ${hz} Hz, tick ${age}`).toBe(sixty.get(age));
+    }
+  });
+});
+
+describe('the flag (FEATURES.newHeroes)', () => {
+  /** What is drawn in one dash of the Knight: ticks with each thing. */
+  const film = async (o: Parameters<typeof hands>[1]) => {
+    const h = await hands('knight', o);
+    h.tick(3);
+    dash(h);
+    const n = { ram: 0, trail: 0, ghosts: 0, noShield: 0 };
+    for (let i = 0; i < 40; i++) {
+      h.tick();
+      const L = h.scene.drawList();
+      if (h.body().size) n.ram++;
+      if (L.some((q) => q.frame.startsWith('knight_cloak_trail'))) n.trail++;
+      if (L.some((q) => q.frame.startsWith('fx_ghost_knight'))) n.ghosts++;
+      if (!(o?.fx ? h.scene.fx2!.shield.info() : h.scene.arcGfx.cmds.length)) n.noShield++;
+    }
+    return { ...n, view: !!h.scene.dashFx };
+  };
+
+  it('is off in production, and a run without a preview has the old dash', async () => {
+    expect(FEATURES.newHeroes.enabled).toBe(false);
+    const run = await startScene({ seed: 5, hero: 'knight', idle: true });
+    run.tick();
+    expect((run.scene as unknown as Inner).dashFx).toBeNull();
+  });
+
+  for (const fx of [false, true]) {
+    const what = fx ? 'with effects v2' : 'without effects v2';
+    it(`off, ${what}: the cloak trail, ${fx ? 'the afterimages, ' : ''}and the shield of his zone in every tick; nothing of the ram`, async () => {
+      const f = await film({ fx, dark: true });
+      expect([f.view, f.ram, f.noShield]).toEqual([false, 0, 0]);
+      expect(f.trail).toBeGreaterThan(5);
+      if (fx) expect(f.ghosts).toBeGreaterThan(10);
+      else expect(f.ghosts).toBe(0);
+    });
+
+    it(`on, ${what}: the ram, no shield at his zone meanwhile, and nothing of the old dash`, async () => {
+      const ram = KNIGHT.dashTicks - 1 + DASH_FX.fade;
+      expect(await film({ fx })).toEqual({ view: true, ram, noShield: ram, trail: 0, ghosts: 0 });
+    });
+  }
+
+  it("the Monk's skin follows it too: the old trail while it is off, nothing borrowed while it is on", async () => {
+    for (const dark of [true, false]) {
+      const f = await film({ skin: 'monk', dark });
+      expect([f.view, f.trail > 0], `off: ${dark}`).toEqual([false, dark]);
     }
   });
 });

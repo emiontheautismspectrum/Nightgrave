@@ -51,8 +51,7 @@ it('all of it lies under every telegraph, threat, prop and hero, whatever happen
     const top = Math.max(...L.map((o, n) => (own.has(o) ? n : -1)));
     expect(top).toBeGreaterThan(0);
     for (const o of own) expect(o.depth).toBeLessThan(3);
-    // (but for the two faint silhouettes of the Knight's dash on the floor)
-    for (const o of L.slice(0, top)) if (!o.frame.startsWith('knight_dash') || o.alpha > 0.4) expect(/^(orb|blade|rune_glow|wraith|briar|blood_sigil|chain|knight|portal|toller)/.test(o.frame), o.frame).toBe(false);
+    for (const o of L.slice(0, top)) expect(/^(orb|blade|rune_glow|wraith|briar|blood_sigil|chain|knight|portal|toller)/.test(o.frame), o.frame).toBe(false);
   }
 });
 

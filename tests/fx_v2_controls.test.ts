@@ -58,6 +58,7 @@ async function measure(control: Control): Promise<Seen> {
       for (const b of of(/^fx_fog/)) if (b.y === 40) note('fog', 1, String(b.x));
       note('ground', of(/^fx_(crack|dust)/).length);
       note('light', of(/^fx_light/).length, of(/^fx_light/).map((o) => o.frame).join());
+      note('dash', of(/^fx_ghost/).length);
       const edge = L.find((o) => Math.abs(o.depth - 2.4) < 1e-6 && o.type === 'Graphics' && o.cmds.some((c) => c[0] === 'fillRect'));
       if (edge) note('edge', Math.round(100 * Math.max(...edge.cmds.filter((c) => c[0] === 'fillStyle').map((c) => Number(c[2])))));
       if (L.some((o) => o.type === 'Text' && o.x === 52 && o.scale > 1)) note('score', 1);

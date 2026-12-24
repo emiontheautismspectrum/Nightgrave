@@ -74,10 +74,10 @@ describe("4. the Wisp's dash is the one of production", () => {
       expect([d.ghosts, d.streak]).toEqual([0, 0]);
     });
 
-  it('the Knight has neither any more: his shield ram is the same with and without the layer (dash_fx.test.ts)', async () => {
+  it('the Knight keeps his afterimages and his streak', async () => {
     const d = await dashes('knight');
-    expect(d.n).toBeGreaterThan(0);
-    expect(d.ghosts).toBe(0);
+    expect(d.ghosts).toBeGreaterThan(20);
+    expect(d.streak).toBeGreaterThan(10);
   });
 
   it('the cut-out sprites of the Wisp are gone from the atlas', () => {

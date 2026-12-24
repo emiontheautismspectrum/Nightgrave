@@ -444,6 +444,7 @@ by name; no PRNG.
   with the common rule his median on seeds 1-2000 is 3201, and the Knight's 23% below it.
 - **The Monk's dash** has the common rules (80 px, i-frames for the first 0.12 s). It LOOKS like an ink cloud that hides him, and only while
   nothing can hurt him; the Knight's looks like a shield ram and blocks nothing (render only; docs/ASSETS_SPEC.md "The dashes").
+  This flag switches BOTH looks: enabling it changes the dash of the production Knight too, so re-record the look fixtures then.
 - Optional HeroDef fields, for any hero: `blink`, `dashCooldownSeconds`, `parry.cooldownSeconds`, `parry.whiffCooldownSeconds`,
   `parry.perfectRadius`. Without them a hero has the common numbers of TUNING.
 - `maxPossibleScore(ticks, features)` takes the heroes of the build: the shortest parry recovery, the most kills per pulse and the best

@@ -4,16 +4,16 @@
   "tick": 1800,
   "score": 1974,
   "at": [
-   "f6e7a325",
-   "cd64fc42",
-   "7b22dd00",
-   "5df65f9a",
-   "4a308792",
-   "d0e18be4"
+   "bf9625b4",
+   "7f087b6f",
+   "56506ca1",
+   "2ee7699e",
+   "a1c76e19",
+   "a9f82c91"
   ],
-  "end": "d0e18be4",
-  "maxObjects": 175,
-  "sumObjects": 289943,
+  "end": "a9f82c91",
+  "maxObjects": 171,
+  "sumObjects": 282755,
   "shakes": 0
  },
  "wisp": {
@@ -38,11 +38,11 @@
   "tick": 279,
   "score": 46,
   "at": [
-   "2096d4dd"
+   "f491ad66"
   ],
-  "end": "b7c62add",
-  "maxObjects": 163,
-  "sumObjects": 57860,
+  "end": "9cac767a",
+  "maxObjects": 159,
+  "sumObjects": 56388,
   "shakes": 1
  },
  "eye": {
@@ -67,14 +67,14 @@
   "tick": 1200,
   "score": 362,
   "at": [
-   "84d24bac",
-   "fe482a1b",
-   "1514f622",
-   "7099414b"
+   "48bf2971",
+   "f4eebb45",
+   "19e8e629",
+   "7ad6da14"
   ],
-  "end": "7099414b",
-  "maxObjects": 170,
-  "sumObjects": 189051,
+  "end": "7ad6da14",
+  "maxObjects": 166,
+  "sumObjects": 184251,
   "shakes": 0
  },
  "low": {
@@ -82,13 +82,13 @@
   "tick": 900,
   "score": 713,
   "at": [
-   "93aee92d",
-   "101b916e",
-   "a3f32740"
+   "3f9d27f1",
+   "49c9446",
+   "1a477f"
   ],
-  "end": "a3f32740",
-  "maxObjects": 173,
-  "sumObjects": 144365,
+  "end": "1a477f",
+  "maxObjects": 169,
+  "sumObjects": 140765,
   "shakes": 0
  },
  "reduced": {

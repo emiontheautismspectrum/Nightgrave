@@ -138,7 +138,7 @@ export class GameScene extends Phaser.Scene {
   private arcKey = { x: NaN, y: NaN, ax: NaN, ay: NaN, pulse: false, reduced: false, on: false };
   /** The Monk's palm (src/render/palmView.ts) and the Mage's ward (wardView.ts); null for every other hero. */
   private palm: PalmView | null = null;
-  /** The dash of the Knight and of the Monk (src/render/dashFxView.ts); null for every other hero, or in a borrowed skin. */
+  /** The new dash of the Knight and of the Monk (src/render/dashFxView.ts); null while it is dark, for every other hero and in a borrowed skin. */
   private dashFx: DashFxView | null = null;
   /** The hero's own objects in the y-sorted world: effects v2 lifts them above a pickup close by. */
   private heroParts: (Phaser.GameObjects.GameObject & { depth: number; setDepth(d: number): unknown })[] = [];
@@ -360,6 +360,7 @@ export class GameScene extends Phaser.Scene {
         pickupGlow: this.bossView['glow'],
         orbs: this.orbs,
         heroParts: this.heroParts,
+        newDash: () => this.newDash(),
         ram: () => this.ramming(),
         score: this.hudScore,
         hero: () => this.view,
@@ -918,7 +919,7 @@ export class GameScene extends Phaser.Scene {
     };
     this.palm = fresh(this.palm, ownView(this.sim.state.heroId).parryLook === 'palm', () => new PalmView(this));
     this.ward = fresh(this.ward, this.sim.params.ability.kind === 'ward', () => new WardView(this));
-    const look = this.view === ownView(this.sim.state.heroId) ? this.view.dashLook : null;
+    const look = this.newDash() && this.view === ownView(this.sim.state.heroId) ? this.view.dashLook : null;
     if (this.dashFx && this.dashFx.kind !== look) {
       this.heroParts.splice(this.heroParts.indexOf(this.dashFx.body), 1);
       this.dashFx.destroy();
@@ -926,6 +927,11 @@ export class GameScene extends Phaser.Scene {
     }
     if (look && !this.dashFx) this.heroParts.push((this.dashFx = new DashFxView(this, look)).body);
     this.dashFx?.reset();
+  }
+
+  /** The dash looks of 0.11.0 (`HeroView.dashLook`) are DARK: they come with the new heroes. Off: every dash is the old one. */
+  private newDash(): boolean {
+    return this.sim.features.newHeroes.enabled === true;
   }
 
   /** The Knight's shield is ahead of him in a dash: the one at the edge of his zone is not drawn. */
@@ -984,10 +990,10 @@ export class GameScene extends Phaser.Scene {
     return isDashing(st, p) || (p.blink && st.tick - st.hero.dashStart < p.dashInvuln && !this.parrying());
   }
 
-  /** The effect sprite a dash leaves behind: a streak of flame, the motes of a blink. */
+  /** The effect sprite a dash leaves behind: a cloak, a streak of flame, the motes of a blink. */
   private dashTrail(x: number, y: number, flip: boolean): void {
-    const trail = this.view.dashTrail as SpriteName | null;
-    if (!trail) return;
+    if (this.newDash() && this.view.dashLook) return;
+    const trail = this.view.dashTrail as SpriteName;
     const t = this.add.sprite(x, y, ATLAS, frame(trail)).setFlipX(flip);
     t.setDepth(D_YSORT + y + 3);
     t.play(trail).once(Phaser.Animations.Events.ANIMATION_COMPLETE, () => t.destroy());
@@ -1473,7 +1479,8 @@ export class GameScene extends Phaser.Scene {
   }
 
   /**
-   * The Knight's shield arc, visible while the hero is alive in a run (frozen while paused) but for his shield ram (dashFx.ts):
+   * The Knight's shield arc, visible while the hero is alive in a run (also during dashes; frozen while paused),
+   * but for the dark shield ram (dashFx.ts):
    * the nominal sim parry zone (src/render/knightArc.ts), 1 px crisp violet pixels, faint while idle with brighter end
    * pixels so the width reads; brighter and 2 px thick during the pulse (less bright with reduced flashes). It is drawn
    * above the props, below the fog, and redrawn only when the position, the aim or the pulse state changes.

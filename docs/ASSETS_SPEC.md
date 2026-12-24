@@ -239,7 +239,7 @@ Shell (the phone-portrait console around the run screen; `tools/nglib/shell.py`,
 - Knight (redrawn at 24x24, side, front and back: HERO_ART_SPEC.md): great pauldrons, a closed helm with a glowing amber
   slit and a glint in it, a streaming plume, a torn cloak, the sword in the right hand, the kite shield on the left arm; the
   parry pose has a 60 ms render-only hit-stop when it hits. Effects: `knight_bash` 32x32x4 (shield arc flash in the facing direction: bone -> gold with an amber
-  edge, then bone/amber metallic chips), `knight_cloak_trail` 24x24x3 (stone_dark/fog cloak streaks + one bone glint; in the atlas, drawn no more: "The dashes"),
+  edge, then bone/amber metallic chips), `knight_cloak_trail` 24x24x3 (stone_dark/fog cloak streaks + one bone glint; not drawn with `FEATURES.newHeroes`: "The dashes"),
   `dust_puff` 8x8x4 (stone/fog, render-only on sharp turns). The Wisp keeps `parry_pulse` (flare) and `dash_trail`
   (flame streak).
 - Parry reach ring (both heroes): a 1 px amber circle at 45% alpha, radius = TUNING parry radius (read at runtime, so it
@@ -250,6 +250,9 @@ Shell (the phone-portrait console around the run screen; `tools/nglib/shell.py`,
   Latin + Greek + Cyrillic; 16 px = 2x nearest); white glyphs tinted to palette colours.
 
 ## The dashes of the Knight and of the Monk
+
+DARK: drawn only while `FEATURES.newHeroes` is on (preview `?flags=newHeroes&hero=knight|monk`). While it is off every dash is the old one:
+`knight_cloak_trail`, with effects v2 also `fx_ghost_knight` and the pale streak, and the shield or arc of the Knight's zone all the while.
 
 `src/render/dashFx.ts` (all rules and numbers, `DASH_FX`), `dashArt.ts` (the clouds), `shieldArt.ts` (the golden shield, shared with the
 magic shield) and `dashFxView.ts` (draws them). Drawn in code, whole pixels, the same with and without effects v2, for a hero in his OWN
@@ -353,7 +356,7 @@ atlas so that no older frame moves (`ATLAS_FILL`), at most 6% of 512 x 1024 (the
 | `fx_light` | 56x26, 2 (flicker) | earth, dry | pools of light at the lamps |
 | `fx_fog` | 96x16, 2 | fog | ground fog banks |
 | `fx_crack`, `fx_dust` | 14x8x4, 10x6x3 | ground tones | ground details |
-| `fx_ghost_knight` | 24x24, 2 | moon, bone | drawn no more (it was the Knight's dash afterimage; see "The dashes"); it stays so that no other frame of the atlas moves |
+| `fx_ghost_knight` | 24x24, 2 | moon, bone | the Knight's dash afterimages (the Wisp's dash is the game's own: no layer effect); not drawn with `FEATURES.newHeroes`, see "The dashes" |
 | `fx_root_tip` | 10x14, 4 | root tones | the Thorn Mother's sink and emerge |
 | `fx_vine_side`, `fx_vine_low` | 68x38x4, 48x40x4 | ground greens and browns | the Thorn Mother's vines, 4 stages of growth (boss scene) |
 | `fx_mist` | 100x18, 3 | mist (3: stone) | edge mist; the third is the Lich's cold mist (boss scene) |

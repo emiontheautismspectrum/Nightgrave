@@ -349,8 +349,7 @@ describe('in the game', () => {
     const r = await startScene(run(true, { startWave: 4 }));
     for (let i = 0; i < 900 && r.scene.sim.state.alive; i++) {
       r.tick();
-      // (the two faint silhouettes of his dash lie on the floor: dash_fx.test.ts)
-      for (const o of r.scene.drawList()) if (o.alpha > 0.4 && /^(orb_|rune_|wraith_|blade_|blood_|pickup_|portal_|knight_|shade_|stalker_)/.test(o.frame)) expect(o.depth, o.frame).toBeGreaterThan(FX_DEPTH.shield);
+      for (const o of r.scene.drawList()) if (/^(orb_|rune_|wraith_|blade_|blood_|pickup_|portal_|knight_|shade_|stalker_)/.test(o.frame)) expect(o.depth, o.frame).toBeGreaterThan(FX_DEPTH.shield);
     }
   });
 
@@ -376,7 +375,7 @@ describe('in the game', () => {
         if (st.events.some((e) => e.type === 'parry_hit')) killed = true;
         const now = isParryActive(st, p);
         const o = shield(r.scene);
-        expect(view(r.scene).info()?.phase === 'pulse').toBe(now); // (null: the shield is ahead of him in a dash)
+        expect(view(r.scene).info()!.phase === 'pulse').toBe(now);
         const alpha = Math.fround(settings.reducedFlashes ? SHIELD.bandSoft : SHIELD.band);
         const drawn = pixels(o);
         const strong = [...drawn].filter(([, q]) => Math.abs(q.a - alpha) < 1e-6).map(([k]) => k);

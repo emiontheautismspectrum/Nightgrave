@@ -32,12 +32,15 @@ export interface HeroView {
   menuScale: { readonly row: number; readonly page: number };
   /** The parry pose stops for this long (ms) on a successful parry, then plays on (src/render/heroPose.ts); 0 = it does not. */
   hitPause: number;
-  /** The effect sprite left behind at a dash's start (null: `dashLook` is drawn instead), and small dust puffs on sharp turns. */
-  dashTrail: string | null;
+  /** The effect sprite left behind at a dash's start, and small dust puffs on sharp turns. */
+  dashTrail: string;
   dust: boolean;
+  /** Effects v2 (dark): the afterimage of a dash; null = the layer adds nothing to it (the Wisp's flame and the motes the Mage leaves are enough). */
+  ghost: 'fx_ghost_knight' | null;
   /**
-   * What is drawn round his dash, tick by tick (src/render/dashFx.ts): the Knight rams with his golden shield, the Monk vanishes
-   * in an ink cloud; null = nothing but the sprite. Only for a hero in his OWN skin.
+   * DARK until the release (FEATURES.newHeroes): what is drawn round his dash, tick by tick, in place of `dashTrail` and `ghost`
+   * (src/render/dashFx.ts): the Knight rams with his golden shield, the Monk vanishes in an ink cloud, both only in their OWN
+   * skin; null = his dash stays as it is.
    */
   dashLook: 'ram' | 'cloud' | null;
   /**
@@ -54,22 +57,22 @@ export const HERO_VIEWS: Record<SkinId, HeroView> = {
   knight: {
     size: [24, 24], facings: 'dir3', anims: { idle: 'idle', run: 'run', parry: 'parry', dash: 'dash', death: 'death' },
     shadow: 'hero_shadow_knight', pipsY: -21, labelY: -26, chevronY: -6, menuScale: { row: 1, page: 2 }, hitPause: 60,
-    dashTrail: null, dust: true, dashLook: 'ram', parryLook: 'shield', available: true,
+    dashTrail: 'knight_cloak_trail', dust: true, ghost: 'fx_ghost_knight', dashLook: 'ram', parryLook: 'shield', available: true,
   },
   wisp: {
     size: [16, 18], facings: 'omni', anims: { idle: 'idle', parry: 'pulse', dash: 'dash', death: 'death' },
     shadow: 'hero_shadow', pipsY: -15, labelY: -20, chevronY: -5, menuScale: { row: 1, page: 2 }, hitPause: 0,
-    dashTrail: 'dash_trail', dust: false, dashLook: null, parryLook: 'ring', available: true,
+    dashTrail: 'dash_trail', dust: false, ghost: null, dashLook: null, parryLook: 'ring', available: true,
   },
   mage: {
     size: [16, 24], facings: 'dir3', anims: { idle: 'idle', run: 'run', parry: 'cast', dash: 'blink', death: 'death' },
     shadow: 'hero_shadow', pipsY: -21, labelY: -26, chevronY: -6, chevronRY: 16, menuScale: { row: 1, page: 2 }, hitPause: 0,
-    dashTrail: 'mage_blink_flash', dust: false, dashLook: null, parryLook: 'halo', available: true,
+    dashTrail: 'mage_blink_flash', dust: false, ghost: null, dashLook: null, parryLook: 'halo', available: true,
   },
   monk: {
     size: [20, 20], facings: 'dir3', anims: { idle: 'idle', run: 'run', parry: 'parry', dash: 'dash', death: 'death' },
     shadow: 'hero_shadow', pipsY: -17, labelY: -22, chevronY: -4, menuScale: { row: 1, page: 2 }, hitPause: 60,
-    dashTrail: null, dust: true, dashLook: 'cloud', parryLook: 'palm', available: true,
+    dashTrail: 'knight_cloak_trail', dust: true, ghost: 'fx_ghost_knight', dashLook: 'cloud', parryLook: 'palm', available: true,
   },
 };
 export const SKIN_IDS = Object.keys(HERO_VIEWS) as SkinId[];
