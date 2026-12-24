@@ -1,6 +1,6 @@
 /**
  * The Monk's palm (src/render/monkPalm.ts, palmArt.ts, palmView.ts; FEATURES.newHeroes, dark): one open hand in black, white
- * and grey that flies out along the aim, strikes at the far edge of the zone and dissolves. It shows the strike and is no
+ * and grey that flies out along the aim, strikes at the far edge of the zone, lies there spent for a moment and dissolves. It shows the strike and is no
  * outline of the zone (what the sim destroys: tests/new_heroes_sim.test.ts). First the drawings and the pure half, then the
  * real GameScene on tests/fake_phaser.ts.
  */
@@ -34,7 +34,9 @@ const PLACES = [[240, 135], [240.3, 135.7], [200.9, 100.1]] as const;
 const SOLID = 4;
 /** The live ticks of a parry (an ember charge or two make it longer), then those of its end: [age, over]. */
 const LIVE = [1, 2, 3, 4, 5, 6, 7].map((age) => [age, 0] as const);
-const END = Array.from({ length: PALM.dissolve }, (_, i) => [6 + i, 1 + i] as const);
+const LINGER = PALM.hold + PALM.dissolve;
+const LINGER_STEADY = PALM.quickHold + PALM.quick;
+const END = Array.from({ length: LINGER }, (_, i) => [6 + i, 1 + i] as const);
 
 /** A parry pressed at `place` with the aim at `deg`. */
 const aimed = (deg: number, [x, y]: readonly [number, number] = PLACES[0]): PalmStrike => {
@@ -167,8 +169,8 @@ describe('which hand, where', () => {
           height.push(h);
         }
         for (const i of [1, 2, 3]) expect(along[i]! - along[i - 1]!, `${deg} deg, tick ${i + 1}`).toBeGreaterThan(1);
-        expect(height.slice(0, 4)).toEqual([16, 26, 37, 37]); // it does not only move: it grows
-        expect(new Set(along.slice(3, LIVE.length)).size).toBe(1);
+        expect(height.slice(0, 4)).toEqual([26, 26, 26, 37]); // it does not only move: it grows
+        expect(new Set(along.slice(3, LIVE.length + PALM.hold)).size).toBe(1); // (the hold too: it stands still)
         for (let i = LIVE.length; i < along.length; i++) expect(along[i]! - along[3]!).toBeGreaterThanOrEqual(-0.75);
         expect(along.at(-1)! - along[3]!).toBeLessThanOrEqual(PALM.drift + 1);
         // full size at the far edge: the hand reaches it and hardly beyond
@@ -177,9 +179,50 @@ describe('which hand, where', () => {
         expect(far, `${deg} deg`).toBeLessThan(MONK.parryRadius + 9);
       }
   });
+
+  it('starts as the medium hand, well on its way; full size arrives with the strike on tick 4', () => {
+    const s = aimed(0);
+    const at = (age: number): object => ({ ...palmPlace(s, age, 0, false, { size: 0, dx: 0, dy: 0 }) });
+    expect([1, 2, 3, 4, 5].map(at)).toEqual([{ size: 1, dx: 21, dy: 0 }, { size: 1, dx: 23, dy: 0 }, { size: 1, dx: 26, dy: 0 }, { size: 2, dx: 29, dy: 0 }, { size: 2, dx: 29, dy: 0 }]);
+  });
 });
 
 describe('the picture', () => {
+  /** The box of afterimage `i` (0 = the small hand, 1 = the medium one). */
+  const ghostBox = (s: PalmStrike, i: number): [number, number, number, number] => {
+    const [size, way] = PALM.ghosts[i]!;
+    const look = PALM_LOOKS[s.sector]!;
+    const { w, h } = PALM_ART[look][size]!;
+    const mirrored = palmMirrored(s.sector);
+    const x = Math.round((mirrored ? -s.ux : s.ux) * PALM.reach[look] * way) - (w >> 1);
+    const y = s.y + Math.round(s.uy * PALM.reach[look] * way) - (h >> 1);
+    return mirrored ? [s.x - x - w, y, s.x - x, y + h] : [s.x + x, y, s.x + x + w, y + h];
+  };
+
+  it('the afterimages: the small hand at 45% of the way and the medium one at 72%, 30% and 45% strong on tick 4, 10% less on every tick, also when the parry is over', () => {
+    for (let deg = 0; deg < 360; deg += 45) {
+      const s = aimed(deg);
+      const look = PALM_LOOKS[s.sector]!;
+      const strike = new Set(solid(picture(s, 4)).map(key));
+      const clouds = new Set(picture(s, 12).filter((q) => q.col >= SOLID).map(key));
+      for (const [age, over] of [[4, 0], [5, 0], [6, 0], [6, 1], [7, 2]] as const) {
+        const want = new Map<string, number>();
+        for (const [i, [size, alpha]] of ([[0, 0.3], [1, 0.45]] as const).entries()) {
+          const art = PALM_ART[look][size]!;
+          const b = ghostBox(s, i);
+          expect([[0, 0.45], [1, 0.72]][i]).toEqual(PALM.ghosts[i]!.slice(0, 2));
+          art.c.forEach((c, n) => {
+            const k = `${palmMirrored(s.sector) ? b[2] - 1 - art.x[n]! : b[0] + art.x[n]!},${b[1] + art.y[n]!}`;
+            if (c > 0 && !strike.has(k) && !clouds.has(k)) want.set(k, alpha - 0.1 * (age - 4)); // (the medium one is put down last here: it lies on top)
+          });
+        }
+        const got = picture(s, age, over).filter((q) => q.col >= SOLID && !clouds.has(key(q)));
+        expect(got.map(key).sort(), `${deg} deg, tick ${age}`).toEqual([...want].filter(([, a]) => a >= 0.03).map(([k]) => k).sort());
+        for (const q of got) expect(q.a, `${deg} deg, tick ${age}`).toBeCloseTo(want.get(key(q))!, 5);
+      }
+    }
+  });
+
   it('at the strike two afterimages and two clouds are behind the hand: faint, fading, never over it', () => {
     for (let deg = 0; deg < 360; deg += 15) {
       const s = aimed(deg);
@@ -213,7 +256,7 @@ describe('the picture', () => {
     const r = MONK.parryRadius;
     for (let deg = 0; deg < 360; deg += 5) {
       const s = aimed(deg);
-      const boxes = [...[1, 2, 3, 4].map((age) => box(solid(picture(s, age))))]; // (the first two stay as afterimages)
+      const boxes = [...[1, 2, 3, 4].map((age) => box(solid(picture(s, age)))), ghostBox(s, 0), ghostBox(s, 1)];
       const [x0, y0, x1, y1] = boxes[3]!;
       const mid = Math.floor((x0 + x1) / 2);
       boxes.push([mid - PALM.cloudX - CLOUD_ART.w - 2, y0 + 18 + PALM.cloudY - 1, mid + PALM.cloudX + CLOUD_ART.w + 2, y1 + 4]);
@@ -231,42 +274,76 @@ describe('the picture', () => {
     }
   });
 
-  it('it dissolves in place: every tick fewer and fainter pixels of the same hand, after the last one nothing', () => {
+  it('when the parry is over the hand lies where it struck, spent: whole and still for 14 ticks, at 65% of its live opacity; so do the clouds', () => {
+    expect([PALM.hold, PALM.held]).toEqual([14, 0.65]);
     for (let deg = 0; deg < 360; deg += 45) {
       const s = aimed(deg);
-      /** Pixels in the drawing's own grid (it still drifts a px or two outwards). */
-      const own = (over: number): Px[] => {
-        const at = palmPlace(s, 5 + over, over, false, { size: 0, dx: 0, dy: 0 });
-        return solid(picture(s, 5 + over, over)).map((q) => ({ ...q, x: q.x - (palmMirrored(s.sector) ? -at.dx : at.dx), y: q.y - at.dy }));
-      };
-      let had = own(0);
-      for (let over = 1; over <= PALM.dissolve; over++) {
-        const now = own(over);
-        const before = new Set(had.map(key));
-        expect(now.length, `${deg} deg, ${over} over`).toBeLessThan(had.length);
-        expect(now.length).toBeGreaterThan(0);
-        expect(now.every((q) => before.has(key(q)))).toBe(true); // what is gone stays gone: it never sparkles
-        expect(now[0]!.a).toBeLessThan(had[0]!.a);
-        had = now;
+      const live = picture(s, 12, 0, false, 0.9); // (12: the afterimages are gone)
+      for (let over = 1; over <= 14; over++) {
+        const px = picture(s, 12 + over, over, false, 0.9);
+        expect(px.map((q) => [key(q), q.col]), `${deg} deg, ${over} over`).toEqual(live.map((q) => [key(q), q.col]));
+        px.forEach((q, i) => expect(q.a).toBeCloseTo(live[i]!.a * 0.65, 5));
       }
-      expect(picture(s, 5 + PALM.dissolve + 1, PALM.dissolve + 1)).toEqual([]);
     }
   });
 
-  it('steady (low effects, reduced flashes): the full hand at the strike from the first tick on, no flight, nothing behind it, a quick plain fade', () => {
+  it('then it dissolves in place within 16 ticks: ever fewer and fainter pixels of the same hand and clouds, after the last one nothing', () => {
+    expect([PALM.dissolve, PALM.drift]).toEqual([16, 2]);
+    for (let deg = 0; deg < 360; deg += 45) {
+      const s = aimed(deg);
+      /** Pixels in the drawing's own grid (it still drifts a px or two outwards). */
+      const own = (over: number, faint: boolean): Px[] => {
+        const at = palmPlace(s, 12 + over, over, false, { size: 0, dx: 0, dy: 0 });
+        return picture(s, 12 + over, over).filter((q) => q.col >= SOLID === faint).map((q) => ({ ...q, x: q.x - (palmMirrored(s.sector) ? -at.dx : at.dx), y: q.y - at.dy }));
+      };
+      for (const faint of [false, true]) {
+        const first = own(14, faint);
+        const strongest = (px: Px[]): number => Math.max(...px.map((q) => q.a));
+        let had = first;
+        for (let over = 15; over <= 30; over++) {
+          const now = own(over, faint);
+          const before = new Set(had.map(key));
+          const where = `${deg} deg, ${over} over`;
+          expect(now.length, where).toBeGreaterThan(0);
+          if (faint) { // (the hand no longer covers what is behind it: a cloud may show through its holes)
+            expect(strongest(now), where).toBeLessThan(strongest(had));
+          } else {
+            // 16 steps of dither, one of them has to last to the end: the last tick is only fainter
+            if (over < 30) expect(now.length, where).toBeLessThan(had.length);
+            expect(now.every((q) => before.has(key(q))), where).toBe(true); // what is gone stays gone: it never sparkles
+            expect(now[0]!.a, where).toBeLessThan(had[0]!.a);
+          }
+          had = now;
+        }
+        expect(own(15, faint).length).toBeGreaterThan(first.length * 0.85); // it begins gently, from the held picture
+        expect(strongest(own(15, faint))).toBeGreaterThan(strongest(first) * 0.9);
+        expect(had.length).toBeLessThan(first.length * 0.15);
+      }
+      expect(picture(s, 43, 31)).toEqual([]);
+      const far = (over: number): number => { const at = palmPlace(s, 12 + over, over, false, { size: 0, dx: 0, dy: 0 }); return Math.hypot(at.dx, at.dy); };
+      expect(far(30) - far(14)).toBeGreaterThan(1);
+      expect(far(30) - far(14)).toBeLessThan(3);
+    }
+  });
+
+  it('steady (low effects, reduced flashes): the full hand at the strike from the first tick on, no flight, nothing behind it, held for 8 ticks, a plain fade within 8 more', () => {
+    expect([PALM.quickHold, PALM.quick]).toEqual([8, 8]);
     for (let deg = 0; deg < 360; deg += 45) {
       const s = aimed(deg);
       const still = picture(s, 1, 0, true);
       expect(still).toEqual(solid(picture(s, 4)));
       for (const [age] of LIVE) expect(picture(s, age, 0, true)).toEqual(still);
-      for (let over = 1; over <= PALM.quick; over++) {
+      let last = 1;
+      for (let over = 1; over <= 16; over++) {
         const px = picture(s, 5 + over, over, true);
         expect(px.map(key)).toEqual(still.map(key));
-        expect(px[0]!.a).toBeLessThan(1 - over / (PALM.quick + 2));
+        if (over <= 8) expect(px[0]!.a).toBeCloseTo(0.65, 5);
+        else expect(px[0]!.a).toBeLessThan(last - 0.05);
+        last = px[0]!.a;
       }
-      expect(picture(s, 10, PALM.quick + 1, true)).toEqual([]);
+      expect(last).toBeLessThan(0.1);
+      expect(picture(s, 22, 17, true)).toEqual([]);
     }
-    expect(PALM.quick).toBeLessThan(PALM.dissolve);
     expect(PALM.opacity).toBeCloseTo(0.9, 1);
     expect(PALM.soft).toBeLessThan(PALM.opacity - 0.2); // (reduced flashes: a white hand that pops up is one)
   });
@@ -312,7 +389,7 @@ describe('in the game', () => {
         const r = await startScene(run(fx, { settings }));
         const p = r.scene.sim.params;
         const steady = Object.keys(settings).length > 0;
-        const last = steady ? PALM.quick : PALM.dissolve;
+        const last = steady ? LINGER_STEADY : LINGER;
         const s = new PalmStrike(); // by the test's own book-keeping: the aim of the press, his place while the parry is live
         let [pulses, active, ends, over] = [0, 0, 0, 1e9];
         for (let i = 0; i < 1500 && r.scene.sim.state.alive; i++) {
@@ -384,7 +461,19 @@ describe('in the game', () => {
       tick();
     }
     expect(view(r.scene).info()!.phase).toBe('collapse');
-    expect(middle()[0]).toBeCloseTo(hx + 24, 0);
+    for (let i = 0; i < PALM.hold; i++) {
+      expect(middle(), `held, tick ${i}`).toEqual([hx + 24, hy + PALM.chest + PALM.reach.down + 0.5]);
+      h.x -= 3; // (he runs over it and turns again)
+      [h.aimX, h.aimY] = [i % 2, 1 - (i % 2)];
+      tick();
+    }
+    for (let i = 1; i < PALM.dissolve; i++) {
+      expect(view(r.scene).info(), `dissolving, tick ${i}`).toMatchObject({ phase: 'collapse', sector: 2 });
+      const [x0, , x1] = view(r.scene).propBox()!;
+      expect((x0! + x1!) / 2).toBe(hx + 24);
+      h.x -= 3;
+      tick();
+    }
   });
 
   it('a pulse that only cracked a shell dissolves like any other (he is ready again at once); the next press takes its place', async () => {
@@ -393,7 +482,7 @@ describe('in the game', () => {
     [st.hero.parryHit, st.hero.parryScored] = [true, false]; // (the short cooldown)
     const p = r.scene.sim.params;
     const phases: string[] = [];
-    for (let i = 0; i < 30; i++) {
+    for (let i = 0; i < 50; i++) {
       tick();
       phases.push(view(r.scene).info()!.phase);
       if (phases.at(-1) === 'collapse') expect(pixels(layer(r.scene)).size).toBeGreaterThan(AT_REST);
@@ -401,15 +490,20 @@ describe('in the game', () => {
     }
     expect(parryCooldownLeft(st, p)).toBe(0);
     expect(phases.filter((x) => x === 'pulse')).toHaveLength(parryActiveTicks(st, p) - 1); // (the pulse was put in after its own tick)
-    expect(phases.filter((x) => x === 'collapse')).toHaveLength(PALM.dissolve);
+    expect(phases.filter((x) => x === 'collapse')).toHaveLength(LINGER);
     expect(phases.at(-1)).toBe('idle');
-    st.hero.parryStart = st.tick - 9;
-    tick();
-    expect(view(r.scene).info()!.phase).toBe('collapse');
-    st.hero.parryStart = st.tick;
-    tick();
-    const px = pixels(layer(r.scene));
-    expect(px.size).toBe(PALM_ART.side[0].c.length); // the small hand of the new one, nothing of the old one
+    for (const age of [parryActiveTicks(st, p), 9, 19, 20, 34]) { // (from the first tick of the hold to the last ones of the dissolve)
+      [st.hero.aimX, st.hero.aimY] = [0, -1];
+      st.hero.parryStart = st.tick + 1 - age;
+      tick();
+      expect(view(r.scene).info(), `${age}`).toMatchObject({ phase: 'collapse', sector: 6 });
+      [st.hero.aimX, st.hero.aimY] = [1, 0];
+      st.hero.parryStart = st.tick;
+      tick();
+      const px = pixels(layer(r.scene));
+      expect(px.size, `${age}`).toBe(PALM_ART.side[1].c.length); // the first hand of the new one, nothing of the old one
+      expect(Math.min(...[...px.values()].map((q) => q.a))).toBeCloseTo(PALM.opacity, 5);
+    }
   });
 
   it('the ticks at rest: 1 px wide, at both ends of the zone, faint; white when ready, grey and dim while the parry recovers', async () => {
@@ -438,7 +532,7 @@ describe('in the game', () => {
     const [ready, wait] = [[[PALM_COLORS[PALM_READY], PALM.tick]], [[PALM_COLORS[PALM_WAIT], PALM.tickDim]]];
     expect(look()).toEqual(ready);
     h.parryStart = st.tick;
-    for (let i = 0; i < parryActiveTicks(st, p) + PALM.dissolve; i++) tick();
+    for (let i = 0; i < parryActiveTicks(st, p) + LINGER; i++) tick();
     expect(parryCooldownLeft(st, p)).toBeGreaterThan(10);
     while (parryCooldownLeft(st, p) > 0) {
       expect(look()).toEqual(wait);
@@ -459,7 +553,7 @@ describe('in the game', () => {
         st.projectiles.push(o);
         const reach = { orb_small: 3, orb_armored: 5, blade: 8, wraith: 8 }[kind] + 3;
         let [dark, faint] = [0, 0];
-        for (let i = 0; i < 12; i++) {
+        for (let i = 0; i < 6 + LINGER; i++) {
           r.tick();
           expect(st.projectiles).toContain(o);
           Object.assign(o, { x: st.hero.x + dx, y: st.hero.y + dy });
@@ -474,6 +568,39 @@ describe('in the game', () => {
         expect(dark, `${what}, ${kind}`).toBeGreaterThan(30);
         expect(faint).toBeGreaterThan(0);
       }
+  });
+
+  it('a threat that flies through the hand while it lies there takes the dark with it, tick by tick: the hand is still, its dark is not', async () => {
+    for (const settings of [{}, { reducedFlashes: true }]) {
+      const { r, st, tick } = await still(false, { settings });
+      const h = st.hero;
+      h.parryStart = st.tick;
+      for (let i = 0; i < 6; i++) tick();
+      const [x0, y0, x1, y1] = view(r.scene).propBox() as [number, number, number, number];
+      const y = Math.round((y0 + y1) / 2);
+      const o = shot(st, { kind: 'orb_small', armor: 9, radius: 0.1, x: x0 - 8, y });
+      st.projectiles.push(o);
+      const end = 'reducedFlashes' in settings ? LINGER_STEADY : LINGER;
+      const step = (x1 - x0 + 16) / end;
+      const seen = new Set<string>();
+      let back = 0;
+      for (let i = 1; i < end - 1; i++) {
+        o.x += step;
+        r.tick();
+        expect(view(r.scene).info()!.phase).toBe('collapse');
+        let dark = '';
+        for (const [k, q] of pixels(layer(r.scene))) {
+          const [px, py] = k.split(',').map(Number) as [number, number];
+          const d = Math.hypot(px + 0.5 - Math.round(o.x), py + 0.5 - Math.round(o.y));
+          if (d < 6) expect(PALM_SHADED, `tick ${i}, ${k}`).toContain(q.c);
+          if (d > 9 && PALM_COLORS.slice(1).includes(q.c) && px < o.x && Math.abs(py - y) < 3) back++; // white again behind it
+          if (PALM_SHADED.slice(1).includes(q.c)) dark += k;
+        }
+        seen.add(dark);
+      }
+      expect(seen.size).toBeGreaterThan(end / 2);
+      expect(back).toBeGreaterThan(50);
+    }
   });
 
   it('looks for threats all over the hand and at both ticks, for every aim, also when he has run far away from the hand', async () => {
@@ -491,7 +618,7 @@ describe('in the game', () => {
       for (const a of [g.start, g.end]) spots.push([g.cx + Math.cos(a) * (g.r + 4), g.cy + Math.sin(a) * (g.r + 4)]);
       for (const [x, y] of spots) st.projectiles.push(shot(st, { kind: 'blade', parryable: false, radius: 0.1, x, y }));
       const dark = spots.map(() => 0);
-      for (let i = 0; i < 14; i++) {
+      for (let i = 0; i < LINGER + 4; i++) {
         r.tick();
         expect([st.alive, st.projectiles.length]).toEqual([true, spots.length]);
         for (const [k, q] of pixels(layer(r.scene))) {
@@ -549,7 +676,7 @@ describe('in the game', () => {
       st.casters.push(c);
       const seen: Record<string, number> = {};
       while (st.tick < c.end) {
-        if ((st.tick - at) % 14 === 0) h.parryStart = st.tick;
+        if ((st.tick - at) % 36 === 0) h.parryStart = st.tick;
         tick();
         for (const name of kind === 'shade' ? ['portal_ignite', 'shade_', 'portal_smoke'] : ['forest_eyes']) {
           const [bright, dark] = touching(r.scene, glow(r.scene, sheet, new RegExp(`^${name}`)));
@@ -577,7 +704,7 @@ describe('in the game', () => {
       for (let i = 0; i < 300; i++) {
         const b = st.boss!;
         [h.x, h.y] = [b.x - 30, b.y - 4];
-        if (i % 14 === 0) h.parryStart = st.tick;
+        if (i % 36 === 0) h.parryStart = st.tick;
         [h.aimX, h.aimY] = [1, 0];
         tick();
         expect(st.alive).toBe(true);
@@ -586,7 +713,7 @@ describe('in the game', () => {
           expect(bright, `${firstBoss}, tick ${st.tick}`).toBe(0);
           dark += n;
           glowing++;
-        } else if ([...pixels(layer(r.scene)).values()].some((q) => q.c === PALM_COLORS[1] && q.a > 0.8)) calm++;
+        } else if ([...pixels(layer(r.scene)).values()].some((q) => q.c === PALM_COLORS[1] && q.a > 0.5)) calm++;
       }
       expect(glowing, firstBoss).toBeGreaterThan(40);
       expect(dark, firstBoss).toBeGreaterThan(100);
@@ -607,9 +734,9 @@ describe('in the game', () => {
         InputCollector.prototype.sample = () => ({ cursor: false, mx: 0, my: 0, buttons: 1 });
         r.tick();
         InputCollector.prototype.sample = idle;
-        for (let i = 0; i < 12; i++) {
+        for (let i = 0; i < 6 + LINGER; i++) {
           const labels = r.scene.drawList().filter((o) => o.type === 'Text' && o.depth < 2000 && /^(\+\d|X\d|PERFECT)/.test(o.text));
-          expect(labels.length, `${deg} deg`).toBe(2);
+          if (i < 12) expect(labels.length, `${deg} deg`).toBe(2);
           const under = [...pixels(layer(r.scene))].filter(([k, q]) => {
             const [x, y] = k.split(',').map(Number) as [number, number];
             return q.a > 0.5 && !PALM_SHADED.includes(q.c) && labels.some((o) => { const b = o.getBounds(); return x >= b.x && x < b.right && y >= b.y && y < b.bottom; });
@@ -695,12 +822,56 @@ describe('in the game', () => {
     const hand = [...pixels(layer(r.scene))].filter(([, q]) => q.a > 0.8).map(([k]) => { const [x, y] = k.split(',').map(Number); return { x: x!, y: y! }; });
     expect(view(r.scene).propBox()).toEqual([...box(hand), -1]); // (-1: on the floor, behind every prop)
     expect(early).toEqual([...box(hand), -1]); // from the first tick on: no prop fades twice
-    for (let i = 0; i < 20; i++) tick();
+    // as long as there is anything of it
+    while (view(r.scene).info()!.phase !== 'idle') {
+      expect(view(r.scene).propBox()).toEqual(early);
+      tick();
+    }
+    expect(st.tick - st.hero.parryStart).toBe(parryActiveTicks(st, r.scene.sim.params) + LINGER);
     expect(view(r.scene).propBox()).toBeNull();
   });
 
+  it('from a real press to its last pixel: 5 pictures live (the one after the 6th tick of the parry is the first of the hold), 14 held, 16 dissolving; steady 5, 8 and 8; labels keep clear of it exactly as long', async () => {
+    const { InputCollector } = await import('../src/render/input');
+    for (const [settings, want] of [[{}, 35], [{ effects: 'low' }, 21], [{ reducedFlashes: true }, 21]] as const) {
+      const { r, st, tick } = await still(false, { settings });
+      const idle = InputCollector.prototype.sample;
+      InputCollector.prototype.sample = () => ({ cursor: false, mx: 0, my: 0, buttons: 1 });
+      tick();
+      InputCollector.prototype.sample = idle;
+      let there = 0;
+      for (let i = 0; i < 60; i++) {
+        if (i) tick();
+        const hand = pixels(layer(r.scene)).size > AT_REST;
+        if (hand) there++;
+        const avoid: unknown[] = [];
+        const palm = (r.scene as unknown as { palm: { tick(s: SimState, p: unknown): void; labelsClear(a: unknown[]): void } }).palm;
+        palm.tick(st, r.scene.sim.params); // (what the labels of this tick were placed by)
+        palm.labelsClear(avoid);
+        expect(avoid, `${JSON.stringify(settings)}, tick ${i + 1}`).toHaveLength(hand ? 1 : 0);
+      }
+      expect(there, JSON.stringify(settings)).toBe(want);
+    }
+  });
+
+  it('goes with the Monk: a new run with another hero in the middle of the hold or the dissolve has no hand', async () => {
+    const { save } = await import('../src/storage');
+    for (const age of [10, 28]) {
+      const { r, st, tick } = await still();
+      st.hero.parryStart = st.tick;
+      for (let i = 0; i < age; i++) tick();
+      expect(pixels(layer(r.scene)).size).toBeGreaterThan(AT_REST);
+      save().hero = 'knight';
+      (r.scene as unknown as { newRun(): void }).newRun();
+      r.scene.update(r.scene.time.now, 0);
+      expect(r.scene.sim.state.heroId).toBe('knight');
+      expect(layer(r.scene)).toBeUndefined();
+      expect(view(r.scene)).toBeNull();
+    }
+  });
+
   it('leaves nothing behind: dead, in a new run and in a paused one', async () => {
-    for (const age of [1, 4, 9]) {
+    for (const age of [1, 4, 9, 19, 20, 33]) { // (the flight, the strike, the hold, the dissolve)
       const { r, st, tick } = await still(true);
       const scene = r.scene as unknown as { newRun(): void; driver: { pause(why: string): void } };
       st.hero.parryStart = st.tick;

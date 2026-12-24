@@ -13,7 +13,7 @@ import { parryActiveTicks, parryCooldownLeft } from '../sim/sim';
 import type { SimEvent, SimState } from '../sim/state';
 import { endTick, FloorInk, type FloorBox, type ParryPhase } from './heroPixels';
 import { zoneGeom, type ArcGeom } from './knightArc';
-import { PALM, palmAge, palmBox, PALM_COLORS, palmPixels, PALM_READY, PALM_SHADED, PalmStrike, PALM_WAIT } from './monkPalm';
+import { PALM, palmAge, palmBox, PALM_COLORS, palmLinger, palmPixels, PALM_READY, PALM_SHADED, PalmStrike, PALM_WAIT } from './monkPalm';
 import type { LabelAvoid } from './multFeedback';
 
 /** Places where shots died that are remembered at once (a pulse destroys at most eight; the knots and rings it cuts come on top). */
@@ -34,7 +34,7 @@ export class PalmView {
   private deathNext = 0;
   /** What was drawn last: nothing is drawn again while none of it changes (a pause, a faster display). */
   private drawn = -1;
-  private look = -1;
+  private look = -1; // (settings: above 0 = steady)
   private readonly box: FloorBox = [0, 0, 0, 0, -1];
 
   constructor(scene: Phaser.Scene) {
@@ -62,7 +62,7 @@ export class PalmView {
   tick(st: SimState, p: SimParams): void {
     this.strike.follow(st, p);
     this.turn(Math.atan2(st.hero.aimY, st.hero.aimX));
-    this.phase = !st.alive ? 'idle' : this.phaseOf(st, p, PALM.dissolve);
+    this.phase = !st.alive ? 'idle' : this.phaseOf(st, p, this.look > 0);
   }
 
   onEvent(e: SimEvent, st: SimState): void {
@@ -74,10 +74,10 @@ export class PalmView {
     this.deathNext = (this.deathNext + 1) % DEATHS;
   }
 
-  /** `pulse` exactly while the sim parries; then the hand dissolves, also if the parry is ready again at once (a cracked shell). */
-  private phaseOf(st: SimState, p: SimParams, ticks: number): ParryPhase {
+  /** `pulse` exactly while the sim parries; then `collapse` as long as the hand lies there and dissolves, also if the parry is ready again at once (a cracked shell). */
+  private phaseOf(st: SimState, p: SimParams, steady: boolean): ParryPhase {
     const over = palmAge(st) - parryActiveTicks(st, p);
-    return over < 0 ? 'pulse' : over < ticks ? 'collapse' : 'idle';
+    return over < 0 ? 'pulse' : over < palmLinger(steady) ? 'collapse' : 'idle';
   }
 
   /** The place of a parry's hand, for the props in front of it; null = there is none. */
@@ -85,7 +85,7 @@ export class PalmView {
     return this.geom && this.phase !== 'idle' ? palmBox(this.strike, this.box) : null;
   }
 
-  /** Bone and amber labels cannot be read on a white hand: they keep clear of it (but first of the shots and of each other: the hand is soon gone). */
+  /** Bone and amber labels cannot be read on a white hand: they keep clear of it (but first of the shots and of each other). */
   labelsClear(avoid: LabelAvoid[]): void {
     if (this.phase === 'idle') return;
     const [x0, y0, x1, y1] = palmBox(this.strike, this.box);
@@ -110,8 +110,8 @@ export class PalmView {
     const steady = soft || low;
     const age = palmAge(st);
     if (Number.isNaN(this.angle)) this.tick(st, p); // (the first picture of a run comes before its first tick)
-    this.phase = this.phaseOf(st, p, steady ? PALM.quick : PALM.dissolve);
-    // (the ticks are where he is, a dissolving hand where he struck)
+    this.phase = this.phaseOf(st, p, steady);
+    // (the ticks are where he is, a spent hand where he struck: threats that move over it are looked up on every tick)
     const hand = this.phase === 'idle' ? st.hero : this.strike;
     this.ink.stamp(st, p, st.hero.x, st.hero.y, hand.x, hand.y);
     for (let i = 0; i < DEATHS * 3 && !low; i += 3) {
