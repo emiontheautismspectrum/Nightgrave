@@ -357,9 +357,11 @@ border with bone ticks); grasp hands red, soulfire orbs violet.
 
 Known limit of the parry-break chain: the rings of a bound hero are 1.0 s apart, the Mage's parry needs 1.4 s (3 s after
 a whiff), the Monk's 1.85 (2 s). A pulse fired on the very tick the chain lands leaves the Knight and the Wisp a way out
-in every bind; a beam search over inputs found none for the Mage in 17 of 938 binds (whiff only) and for the Monk in 5 of
-939 (3 of them also after a parry that hit). The spot is marked for a second before, and every hero can leave it. Wider
-rings do not help (measured: the same binds stay lost, the first shot comes too soon), so the rule was left as it is.
+in every bind; for the Mage there is none in 17 of 938 binds (whiff only) and for the Monk in 5 of 939 (3 of them also
+after a parry that hit): every pulse timing was searched, and in each of them the first shot arrives before the parry is
+back. The spot is marked for a second before, and every hero can leave it. Wider rings do not help (measured: the same
+binds stay lost), so the rule was left as it is. With the parry ready there was always a way out, and in 293 fights of the
+skilled bot on Hard, 207 such binds, none was lost.
 
 **Entity caps:** rings <= 1, chains <= 1, soulfire <= 12 orbs per attack, grasp <= 3 hands x 6 blades; the existing
 ones unchanged (toll <= 30 orbs, knell rings <= 1, blooms <= 3, walls <= 1).
