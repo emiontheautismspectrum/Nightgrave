@@ -129,19 +129,18 @@ async function boot(): Promise<void> {
   const q = new URLSearchParams(location.search);
   // dev-only start wave (screenshots of boss fights); never available in a production build, never saved
   const devWave = DEV_PARAMS && q.get('wave') ? Math.max(0, Math.min(99, Number(q.get('wave')) | 0)) : 0;
-  // dev-only preview of dark feature blocks (`npm run dev`, ?flags=bosses,knot,briar,patternPack,newHeroes and
-  // ?boss=thorn|toller, src/web/devPreview.ts): the run is simulated under the variant flags; never saved, never submitted,
-  // tagged PREVIEW
+  // dev-only preview (`npm run dev`: ?flags=knot,briar, ?boss=thorn|toller|eye|lich, ?fx=0, ?light=0 and more,
+  // src/web/devPreview.ts): the run is simulated under the variant flags; never saved, never submitted, tagged PREVIEW
   let devPreview: DevPreview | null = null;
   if (import.meta.env.DEV) {
     devPreview = parseDevPreview(q);
     if (devPreview) console.info('[dev preview]', devPreview.flags.join(','), devPreview.firstBoss ?? '', devPreview.forceAttack?.pattern ?? '', devPreview.forceAttack?.chain ?? '');
   }
-  // smoke builds take ?fx=2, ?light=1 and ?flags= too: tests-e2e/perf.cjs measures the dark layers on the bundled game,
-  // tests-e2e/layout.cjs and phone_menus.cjs check the hero page of four heroes (never in production)
-  if (import.meta.env.VITE_SMOKE === '1' && (q.get('fx') === '2' || q.get('light') === '1' || q.has('flags'))) devPreview = parseDevPreview(q);
-  // the hero of a preview's runs (?hero=knight|wisp, with ?flags=newHeroes also mage|monk, or a pick on the title's hero
-  // page) goes before the saved one and is never saved. Dead code in a production build (tests/prodbundle.test.ts)
+  // smoke builds take ?fx=, ?light=, ?flags= and ?boss= too: tests-e2e/perf.cjs measures the bundled game with and without
+  // its layers, in a boss fight too (never in production)
+  if (import.meta.env.VITE_SMOKE === '1' && ['fx', 'light', 'flags', 'boss'].some((k) => q.has(k))) devPreview = parseDevPreview(q);
+  // the hero of a preview's runs (?hero=, or a pick on the title's hero page) goes before the saved one and is never
+  // saved. Dead code in a production build (tests/prodbundle.test.ts)
   const devHero = DEV_PARAMS && (devPreview || q.has('hero')) ? previewHero(q, devPreview?.features, () => save().hero) : null;
 
   const runConfig = (): RunConfig => {
@@ -161,7 +160,7 @@ async function boot(): Promise<void> {
             }
           : () => ({ seed: crypto.getRandomValues(new Uint32Array(1))[0] ?? 1, label: '' }),
       ...(devWave ? { startWave: devWave } : {}),
-      ...(devPreview ? { preview: { features: devPreview.features, ...(devPreview.firstBoss ? { firstBoss: devPreview.firstBoss } : {}), ...(devPreview.forceAttack ? { forceAttack: devPreview.forceAttack } : {}), ...(devPreview.fx ? { fx: true } : {}), ...(devPreview.light ? { light: true } : {}), ...(devPreview.relief ? { relief: true } : {}),
+      ...(devPreview ? { preview: { features: devPreview.features, ...(devPreview.firstBoss ? { firstBoss: devPreview.firstBoss } : {}), ...(devPreview.forceAttack ? { forceAttack: devPreview.forceAttack } : {}), ...(devPreview.fx === undefined ? {} : { fx: devPreview.fx }), ...(devPreview.light === undefined ? {} : { light: devPreview.light }), ...(devPreview.relief ? { relief: true } : {}),
         // (?skin= and ?hitbox=1: `npm run dev` only, not even in a smoke build)
         ...(import.meta.env.DEV && devPreview.skin ? { skin: devPreview.skin } : {}), ...(import.meta.env.DEV && devPreview.hitbox ? { hitbox: true } : {}) } } : {}),
       isTouch,

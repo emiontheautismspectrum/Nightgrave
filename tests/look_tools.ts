@@ -2,6 +2,9 @@
  * Runs the real GameScene on tests/fake_phaser.ts with a skilled bot at the controls and reads back what it draws.
  * (The caller mocks Phaser and calls fakeBrowser() first.) Not part of the game.
  */
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { expect } from 'vitest';
 import type { FakeObject, FakeScene } from './fake_phaser';
 import type { Features } from '../src/data/features';
 import type { HeroId } from '../src/data/heroes';
@@ -69,4 +72,63 @@ export function describeObject(o: FakeObject): string {
 export function fnv(s: string, h = 0x811c9dc5): number {
   for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 0x01000193);
   return h >>> 0;
+}
+
+/**
+ * The look fixtures: every tick of a run its display list (sprite keys and frames, positions, depths, order, alphas,
+ * tints, text, Graphics commands) and its object count are hashed. Two pairs of them: tests/fixtures/look_production.json
+ * and look_production_phone.json are the live game (tests/fx_v2_look.test.ts, tests/marker_look.test.ts),
+ * look_dark.json and look_dark_phone.json the game of 0.10.0, before every switch of 0.11.0 (tests/dark_look.test.ts).
+ */
+export type LookCase = LookRun & { ticks: number };
+
+export async function lookOf(c: LookCase): Promise<object> {
+  const { scene, tick } = await startScene(c);
+  let h = 0x811c9dc5;
+  let max = 0;
+  let sum = 0;
+  const at: string[] = [];
+  let dead = 0;
+  let i = 0;
+  // (the frames after a death are part of the look too)
+  for (; i < c.ticks && dead < 90; i++) {
+    if (!tick().alive) dead++;
+    const n = scene.children.list.length;
+    max = Math.max(max, n);
+    sum += n;
+    h = fnv(`${n}|${scene.drawList().map(describeObject).join('\n')}`, h);
+    if (i % 300 === 299) at.push(h.toString(16));
+  }
+  return { frames: i, tick: scene.sim.state.tick, score: scene.sim.score, at, end: h.toString(16), maxObjects: max, sumObjects: sum, shakes: scene.shakes.length };
+}
+
+/** The same on a phone (the caller sets the screen). `marks`: how many edge markers an object draws. */
+export async function phoneLookOf(c: LookCase, marks: (o: FakeObject) => number): Promise<{ frames: number; tick: number; end: string; marks: number }> {
+  const { scene, tick } = await startScene(c);
+  let h = 0x811c9dc5;
+  let sum = 0;
+  let dead = 0;
+  let i = 0;
+  for (; i < c.ticks && dead < 60; i++) {
+    if (!tick().alive) dead++;
+    const list = scene.drawList();
+    h = fnv(`${scene.children.list.length}|${list.map(describeObject).join('\n')}`, h);
+    for (const o of list) sum += marks(o);
+  }
+  return { frames: i, tick: scene.sim.state.tick, end: h.toString(16), marks: sum };
+}
+
+/** The fixture `name`: `check` compares a look with it, or records it (RECORD_LOOK=1, only where `rewrite` allows it). */
+export function lookFixture(name: string, rewrite: boolean): { check(key: string, got: object): void } {
+  const file = join(__dirname, 'fixtures', name);
+  const golden = existsSync(file) ? (JSON.parse(readFileSync(file, 'utf8')) as Record<string, object>) : {};
+  return {
+    check(key, got) {
+      if (rewrite && process.env.RECORD_LOOK === '1') {
+        golden[key] = got;
+        writeFileSync(file, `${JSON.stringify(golden, null, 1)}\n`);
+      }
+      expect(got).toEqual(golden[key]);
+    },
+  };
 }

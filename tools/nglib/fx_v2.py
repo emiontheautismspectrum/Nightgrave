@@ -1,5 +1,5 @@
 """FX_V2 sprites (update stage U5, src/render/fxV2.ts): soft glows, light pools, ground fog banks, ground details, dash
-ghosts, root tips, the grasp's fissures and the boss scene of stage U5d. DARK until the render constant FX_V2 is on.
+ghosts, root tips, the grasp's fissures and the boss scene of stage U5d. Drawn while the render constant FX_V2 is on (since 0.11.0).
 
 Rules (tools/validate_palette.py `fx_` table, docs/ASSETS_SPEC.md "Effects v2"): 1-bit alpha, softness = ordered dither;
 violet only in the glow of violet projectiles, red only in the glow of blades, teal only in the

@@ -1110,42 +1110,6 @@
    "h": 64,
    "w": 40
   },
-  "lich_mage_cast": {
-   "frames": 4,
-   "group": "gameplay",
-   "h": 40,
-   "w": 32
-  },
-  "lich_mage_death": {
-   "frames": 6,
-   "group": "gameplay",
-   "h": 40,
-   "w": 32
-  },
-  "lich_mage_hit": {
-   "frames": 2,
-   "group": "gameplay",
-   "h": 40,
-   "w": 32
-  },
-  "lich_mage_idle": {
-   "frames": 4,
-   "group": "gameplay",
-   "h": 40,
-   "w": 32
-  },
-  "lich_mage_teleport_in": {
-   "frames": 4,
-   "group": "gameplay",
-   "h": 40,
-   "w": 32
-  },
-  "lich_mage_teleport_out": {
-   "frames": 4,
-   "group": "gameplay",
-   "h": 40,
-   "w": 32
-  },
   "mage_blink": {
    "frames": 3,
    "group": "gameplay",

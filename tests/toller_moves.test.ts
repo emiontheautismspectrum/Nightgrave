@@ -1,9 +1,10 @@
 /**
  * The Toller's new moves (FEATURES.bossMoves.toller, docs/FEATURES.md): the ring (peal, echo), its cuts and the launch
- * deferral, and the chains (iron, parry-break). Enabled VARIANTS only; production stays dark.
+ * deferral, and the chains (iron, parry-break). Every test names its blocks (withFeatures = exactly those); live since 0.11.0.
  */
 import { describe, expect, it } from 'vitest';
 import { FEATURES, withFeatures, type Features } from '../src/data/features';
+import { heroIds, type HeroId } from '../src/data/heroes';
 import { TUNING } from '../src/data/tuning';
 import { BTN_DASH, BTN_PARRY, type InputFrame } from '../src/sim/input';
 import { newPatternTable } from '../src/sim/newBosses';
@@ -21,9 +22,11 @@ const MOVES = withFeatures('toller', 'bossMoves');
 const M = MOVES.bossMoves.toller;
 const BEAT = MOVES.bosses.toller.beatTicks;
 const IDLE: InputFrame = { cursor: false, mx: 0, my: 0, buttons: 0 };
+/** The answers are the parry and the dash, and every hero has his own: what must have an answer is played with all of them. */
+const HEROES = heroIds();
 
 /** A Toller fight (first boss, wave 3) with the hero put at (hx, hy) before the intro ends. */
-function tollerFight(f: Features, seed: number, hx: number, hy: number, d: 'easy' | 'medium' | 'hard' = 'hard', hero: 'knight' | 'wisp' = 'wisp'): Sim {
+function tollerFight(f: Features, seed: number, hx: number, hy: number, d: 'easy' | 'medium' | 'hard' = 'hard', hero: HeroId = 'wisp'): Sim {
   const sim = new Sim(seed, d, { hero, features: f, startWave: 3, firstBoss: 'toller' });
   sim.state.streamTimer = 1e9;
   while (!sim.state.boss) sim.step(IDLE);
@@ -118,7 +121,7 @@ describe('the pick follows the field (stage U3c)', () => {
     let rings = 0;
     for (const late of [32, 60])
       for (let seed = 1; seed <= 16; seed++) {
-        const sim = new Sim(seed * 7919, 'hard', { hero: seed % 2 ? 'knight' : 'wisp', features: withFeatures('bosses', 'bossOrder', 'bossMotion', 'bossMoves'), startWave: 3, firstBoss: 'toller' });
+        const sim = new Sim(seed * 7919, 'hard', { hero: HEROES[seed % HEROES.length]!, features: withFeatures('bosses', 'bossOrder', 'bossMotion', 'bossMoves', 'newHeroes'), startWave: 3, firstBoss: 'toller' });
         const bot = new SkilledBot(seed);
         const s = sim.state;
         let bound = 0;
@@ -179,12 +182,12 @@ describe('bossMoves: dark and gated', () => {
   });
 
   it('rings and the chain exist in the state only with the block AND the Toller', () => {
-    expect('rings' in new Sim(1, 'hard').state).toBe(false);
+    expect('rings' in new Sim(1, 'hard', { features: withFeatures() }).state).toBe(false);
+    expect('rings' in new Sim(1, 'hard').state).toBe(true); // production has both
     expect('rings' in new Sim(1, 'hard', { features: withFeatures('toller') }).state).toBe(false);
     const s = new Sim(1, 'hard', { features: MOVES }).state;
     expect(s.rings).toEqual([]);
     expect(s.chain).toBeNull();
-    expect(FEATURES.bossMoves.enabled).toBe(false);
   });
 });
 
@@ -332,12 +335,13 @@ describe('the peal', () => {
 });
 
 describe('the ring: parry, dash, walking', () => {
-  for (const hero of ['knight', 'wisp'] as const)
+  const F = onlyTollerMove('peal', withFeatures('toller', 'bossMoves', 'newHeroes'));
+  for (const hero of HEROES)
     it(`${hero}: a parry on time cuts a gap and the hero survives; the first cut pays one parry; a dash survives; standing still dies`, () => {
       let paid = 0;
       for (let seed = 1; seed <= 10; seed++) {
         // parry
-        const a = tollerFight(onlyTollerMove('peal'), seed, 240, 225, 'hard', hero);
+        const a = tollerFight(F, seed, 240, 225, 'hard', hero);
         const before = { score: a.state.parryScoreHundredths, mult: a.state.multiplier, guard: a.state.hero.guardCharges };
         run(a, parryRing, (x) => x.state.events.some((e) => e.type === 'ring_end') || (x.state.rings?.[0]?.r ?? 0) > 260, true);
         expect(a.state.alive, `${hero} seed ${seed} parry`).toBe(true);
@@ -347,7 +351,7 @@ describe('the ring: parry, dash, walking', () => {
         expect(a.state.hero.guardCharges).toBe(before.guard); // never a guard charge from a cut
         paid++;
         // dash just before the band arrives
-        const b = tollerFight(onlyTollerMove('peal'), seed, 240, 225, 'hard', hero);
+        const b = tollerFight(F, seed, 240, 225, 'hard', hero);
         run(b, (x) => {
           const r = x.state.rings?.[0];
           const d = r ? Math.hypot(x.state.hero.x - r.x, x.state.hero.y - r.y) - r.r : 99;
@@ -355,7 +359,7 @@ describe('the ring: parry, dash, walking', () => {
         }, (x) => (x.state.rings?.[0]?.r ?? 0) > 260 || x.state.events.some((e) => e.type === 'ring_end'), true);
         expect(b.state.alive, `${hero} seed ${seed} dash`).toBe(true);
         // standing (or walking: the ring is full) dies
-        const c = tollerFight(onlyTollerMove('peal'), seed, 240, 225, 'hard', hero);
+        const c = tollerFight(F, seed, 240, 225, 'hard', hero);
         run(c, () => IDLE, (x) => (x.state.rings?.[0]?.r ?? 0) > 260, true);
         expect(c.state.alive).toBe(false);
         expect(c.state.events.find((e) => e.type === 'death')).toMatchObject({ by: -4 });
@@ -409,11 +413,11 @@ describe('the ring: parry, dash, walking', () => {
 });
 
 describe('the toller with the new moves: the rules of the whole fight', () => {
-  const ALL = withFeatures('bosses', 'bossMoves');
+  const ALL = withFeatures('bosses', 'bossMoves', 'newHeroes');
   it('never two rings; a new move never starts while an earlier hazard lives, never takes the last segment; no launch while a ring is about to reach the hero', { timeout: 60_000 }, () => {
     const seen: Record<string, number> = {};
     for (let seed = 1; seed <= 24; seed++) {
-      const sim = new Sim(seed * 3, seed % 3 === 0 ? 'medium' : 'hard', { hero: seed % 2 ? 'knight' : 'wisp', features: ALL, startWave: 3, firstBoss: 'toller' });
+      const sim = new Sim(seed * 3, seed % 3 === 0 ? 'medium' : 'hard', { hero: HEROES[seed % HEROES.length]!, features: ALL, startWave: 3, firstBoss: 'toller' });
       const frames = mulberryInputs(seed, 60 * 100);
       for (let i = 0; sim.state.bossesDefeated === 0 && i < 60 * 100; i++) {
         const pre = structuredClone(sim.state);
@@ -568,10 +572,41 @@ describe('the chains', () => {
   });
 });
 
-// ------------------------------------------------------------------ block 5: the proofs (200 seeds)
+// ------------------------------------------------------------------ block 5: the proofs (432 seeds)
 
-const SEEDS = Number(process.env.NG_SEEDS ?? 200);
+const SEEDS = Number(process.env.NG_SEEDS ?? 432);
 const SPOTS: [string, number, number][] = [['centre', 240, 135], ['bottom-left', 52, 239], ['bottom-right', 428, 239], ['bottom', 240, 239], ['left', 52, 135], ['right', 428, 135], ['top-left', 52, 31], ['top-right', 428, 31], ['low-centre', 240, 200]];
+
+/** Case `seed` of the proofs: spot, difficulty and hero are independent (432 seeds: every combination four times). */
+function caseOf(seed: number): { spot: string; hx: number; hy: number; d: 'easy' | 'medium' | 'hard'; hero: HeroId; name: string } {
+  const [spot, hx, hy] = SPOTS[seed % SPOTS.length]!;
+  const d = (['easy', 'medium', 'hard'] as const)[Math.floor(seed / SPOTS.length) % 3]!;
+  const hero = HEROES[Math.floor(seed / (SPOTS.length * 3)) % HEROES.length]!;
+  return { spot, hx, hy, d, hero, name: `seed ${seed} ${spot} ${d} ${hero}` };
+}
+
+/**
+ * What a player does with the violet shots when he cannot walk: turn (slowly) to the one that would hit him first and
+ * press once it is within `reach` x the parry radius. Shots that miss him are left alone (a pulse costs the recovery).
+ */
+function parryWhatHits(sim: Sim, reach = 1): InputFrame {
+  const h = sim.state.hero;
+  const p = sim.params;
+  let first: { x: number; y: number; r: number } | null = null;
+  let soonest = Infinity;
+  for (const q of sim.state.projectiles) {
+    const rx = q.x - h.x;
+    const ry = q.y - h.y;
+    const v2 = q.vx * q.vx + q.vy * q.vy;
+    const t = v2 > 0 ? -(rx * q.vx + ry * q.vy) / v2 : -1; // ticks to its closest approach
+    if (t < 0 || t >= soonest || Math.hypot(rx + q.vx * t, ry + q.vy * t) > p.heroRadius + q.radius + 1) continue;
+    soonest = t;
+    first = { x: rx, y: ry, r: q.radius };
+  }
+  if (!first) return IDLE;
+  const d = Math.hypot(first.x, first.y) || 1;
+  return { cursor: false, mx: Math.round((first.x / d) * 30), my: Math.round((first.y / d) * 30), buttons: d <= p.parryRadius * reach + first.r ? BTN_PARRY : 0 };
+}
 
 /** The dash answer: dash across the band just before it touches; between the passes of an echo, walk in to the bell. */
 function dashRing(sim: Sim): InputFrame {
@@ -598,19 +633,17 @@ function dashRing(sim: Sim): InputFrame {
   }
   // an echo out beyond the hero: walk in to the bell (its return then comes later than the dash's cooldown)
   if (ring.echo && ring.r > d && d > 24) return { cursor: true, mx: Math.round(ring.x + ((h.x - ring.x) / d) * 20), my: Math.round(ring.y + ((h.y - ring.y) / d) * 20), buttons: 0 };
-  return IDLE;
+  return parryWhatHits(sim); // the ring has passed him: the violet toll that follows is parried
 }
 
-describe('the ring proof: a hero who parries on time, or dashes, survives; one who only walks dies (200 seeds)', () => {
+describe('the ring proof: a hero who parries on time, or dashes, survives; one who only walks dies (432 seeds)', () => {
   for (const kind of ['peal', 'echo'] as const)
-    it(`${kind}: every hero spot, both heroes, every difficulty`, { timeout: 600_000 }, () => {
-      const F = onlyTollerMove(kind, withFeatures('toller', 'bossMoves', 'bossMotion', 'bossOrder'));
+    it(`${kind}: every hero spot, all four heroes, every difficulty`, { timeout: 600_000 }, () => {
+      const F = onlyTollerMove(kind, withFeatures('toller', 'bossMoves', 'bossMotion', 'bossOrder', 'newHeroes'));
       const fails: string[] = [];
       let rings = 0;
       for (let seed = 1; seed <= SEEDS; seed++) {
-        const [spot, hx, hy] = SPOTS[seed % SPOTS.length]!;
-        const d = (['easy', 'medium', 'hard'] as const)[seed % 3]!;
-        const hero = seed % 2 ? 'knight' : 'wisp';
+        const { hx, hy, d, hero, name } = caseOf(seed);
         const live = (input: (sim: Sim) => InputFrame): { ring: boolean; alive: boolean; by: number } => {
           const sim = tollerFight(F, seed, hx, hy, d, hero);
           let ring = false;
@@ -631,12 +664,12 @@ describe('the ring proof: a hero who parries on time, or dashes, survives; one w
         const parry = live(parryRing);
         if (!parry.ring) continue; // the hero stood within minHeroDist of the bell: the attack was a toll
         rings++;
-        if (!parry.alive) fails.push(`seed ${seed} ${spot} ${d} ${hero}: the parry did not answer it`);
-        if (!live(dashRing).alive) fails.push(`seed ${seed} ${spot} ${d} ${hero}: the dash did not answer it`);
+        if (!parry.alive) fails.push(`${name}: the parry did not answer it`);
+        if (!live(dashRing).alive) fails.push(`${name}: the dash did not answer it`);
         for (const [i, w] of walks.entries()) {
           const r = live(w);
           // (walking under the bell before the launch turns the ring into a toll: the rule of minHeroDist, not a pass)
-          if (r.ring && (r.alive || r.by !== -4)) fails.push(`seed ${seed} ${spot} ${d} ${hero}: walk ${i} was not killed by the ring (${r.alive ? 'alive' : r.by})`);
+          if (r.ring && (r.alive || r.by !== -4)) fails.push(`${name}: walk ${i} was not killed by the ring (${r.alive ? 'alive' : r.by})`);
         }
       }
       expect(fails).toEqual([]);
@@ -644,34 +677,33 @@ describe('the ring proof: a hero who parries on time, or dashes, survives; one w
     });
 });
 
-describe('the chains proof (200 seeds)', () => {
-  const base = withFeatures('toller', 'bossMoves', 'bossMotion', 'bossOrder');
+describe('the chains proof (432 seeds)', () => {
+  const base = withFeatures('toller', 'bossMoves', 'bossMotion', 'bossOrder', 'newHeroes');
   // the chains first (weight 100), then the Toller's whole table at its usual weights
   const F = { ...base, bossMoves: { ...base.bossMoves, toller: { ...base.bossMoves.toller, chains: { ...base.bossMoves.toller.chains, weight: 100 } } } } as Features;
-  /** Stay on the spot; when bound: IRON dashes out after a human reaction, BREAK parries every violet shot in reach. */
-  function boundAnswer(sim: Sim): InputFrame {
+  /** When the shot that would hit is parried (each must get through): at the edge of the reach, at three quarters, at half of it. */
+  const TIMINGS = [1, 0.75, 0.5];
+  /** Stay on the spot; bound: IRON dashes out after a human reaction, BREAK parries the shots that would hit (`freed`: and goes on). */
+  const boundAnswer = (reach: number) => (sim: Sim, freed: boolean): InputFrame => {
     const s = sim.state;
     const c = s.chain;
     if (c?.bound && c.kind === 'iron' && s.tick - c.land >= 12) return { cursor: true, mx: 240, my: 200, buttons: BTN_DASH };
-    if (c?.bound && c.kind === 'break') return { ...botInput(sim, { parry: true }), buttons: botInput(sim, { parry: true }).buttons & BTN_PARRY };
-    return IDLE;
-  }
+    return freed || (c?.bound && c.kind === 'break') ? parryWhatHits(sim, reach) : IDLE;
+  };
   it('walking out of the spot is never bound; bound, the dash (iron) or the parry (break) always gets the hero through the bind; bound and idle, it can kill', { timeout: 600_000 }, () => {
     const fails: string[] = [];
     let iron = 0;
     let brk = 0;
     let idleDeaths = 0;
     for (let seed = 1; seed <= SEEDS; seed++) {
-      const [spot, hx, hy] = SPOTS[seed % SPOTS.length]!;
-      const d = (['easy', 'medium', 'hard'] as const)[seed % 3]!;
-      const hero = seed % 2 ? 'knight' : 'wisp';
-      const play = (input: (sim: Sim) => InputFrame): { kind: string; bound: boolean; alive: boolean } => {
+      const { hx, hy, d, hero, name } = caseOf(seed);
+      const play = (input: (sim: Sim, freed: boolean) => InputFrame): { kind: string; bound: boolean; alive: boolean } => {
         const sim = tollerFight(F, seed, hx, hy, d, hero);
         let kind = '';
         let bound = false;
         let free = -1;
         while (sim.state.alive && sim.state.tick < 60 * 40 && (free < 0 || sim.state.tick < free + 30)) {
-          sim.step(input(sim));
+          sim.step(input(sim, free >= 0));
           for (const e of sim.state.events) {
             if (e.type === 'boss_chain' && !kind) kind = e.kind;
             if (e.type === 'chain_bind') bound = true;
@@ -682,18 +714,19 @@ describe('the chains proof (200 seeds)', () => {
       };
       // walking out of the spot during the telegraph: never bound
       const out = play((sim) => (sim.state.chain && !sim.state.chain.bound ? { cursor: true, mx: Math.round(sim.state.chain.x + (sim.state.chain.x < 240 ? 40 : -40)), my: Math.round(sim.state.chain.y), buttons: 0 } : IDLE));
-      if (out.bound) fails.push(`seed ${seed} ${spot}: bound after walking out`);
-      const ans = play(boundAnswer);
-      if (!ans.bound) continue;
-      if (ans.kind === 'iron') iron++;
+      if (out.bound) fails.push(`${name}: bound after walking out`);
+      const ans = TIMINGS.map((reach) => play(boundAnswer(reach)));
+      const { bound, kind } = ans[0]!;
+      if (!bound) continue;
+      if (kind === 'iron') iron++;
       else brk++;
-      if (!ans.alive) fails.push(`seed ${seed} ${spot} ${d} ${hero} ${ans.kind}: the answer did not get through the bind`);
-      if (ans.kind === 'break' && !play(() => IDLE).alive) idleDeaths++;
+      for (const [i, a] of ans.entries()) if (!a.alive) fails.push(`${name} ${kind}: the answer (parry at ${TIMINGS[i]} x the reach) did not get through the bind`);
+      if (kind === 'break' && !play(() => IDLE).alive) idleDeaths++;
     }
     expect(fails).toEqual([]);
     expect(iron).toBeGreaterThan(SEEDS * 0.2);
     expect(brk).toBeGreaterThan(SEEDS * 0.2);
-    console.log(`chains proof: ${iron} iron and ${brk} parry-break binds answered; ${idleDeaths} of ${brk} idle parry-break binds died`);
+    console.log(`chains proof: ${iron} iron and ${brk} parry-break binds answered at every timing; ${idleDeaths} of ${brk} idle parry-break binds died`);
     // bound, walking is no answer (the hero cannot move: the IRON / PARRY-BREAK tests above) and standing is not one
     // either: a parry-break bind left alone is lethal in a share of the casts (the toll rings are not closed walls)
     expect(idleDeaths).toBeGreaterThan(0);
@@ -701,7 +734,7 @@ describe('the chains proof (200 seeds)', () => {
 
   it('no hazard can reach a bound hero without an answer: under BREAK only parryable shots, rings one at a time; under IRON the dash is ready', () => {
     for (let seed = 1; seed <= 60; seed++) {
-      const sim = new Sim(seed, (['easy', 'medium', 'hard'] as const)[seed % 3]!, { hero: seed % 2 ? 'knight' : 'wisp', features: withFeatures('bosses', 'bossOrder', 'bossMotion', 'bossMoves'), startWave: 3, firstBoss: 'toller' });
+      const sim = new Sim(seed, (['easy', 'medium', 'hard'] as const)[seed % 3]!, { hero: HEROES[Math.floor(seed / 3) % HEROES.length]!, features: withFeatures('bosses', 'bossOrder', 'bossMotion', 'bossMoves', 'newHeroes'), startWave: 3, firstBoss: 'toller' });
       const frames = mulberryInputs(seed, 60 * 100);
       let lastToll = -1;
       for (let i = 0; sim.state.bossesDefeated === 0 && i < 60 * 100; i++) {
@@ -725,11 +758,11 @@ describe('the chains proof (200 seeds)', () => {
 
 describe('entity caps with every block on (U3b)', () => {
   it('rings <= 1, chains <= 1, soulfire <= 12 orbs, grasp <= 3 hands x 6 blades', () => {
-    const f = withFeatures('bosses', 'bossOrder', 'bossMotion', 'bossMoves');
+    const f = withFeatures('bosses', 'bossOrder', 'bossMotion', 'bossMoves', 'newHeroes');
     const caps = { rings: 0, chains: 0, soul: 0, hands: 0, blades: 0 };
     for (const kind of ['toller', 'lich'] as const)
       for (let seed = 1; seed <= 20; seed++) {
-        const sim = new Sim(seed, 'hard', { hero: seed % 2 ? 'knight' : 'wisp', features: f, startWave: 3, firstBoss: kind });
+        const sim = new Sim(seed, 'hard', { hero: HEROES[seed % HEROES.length]!, features: f, startWave: 3, firstBoss: kind });
         const pat = new Map<number, BossPattern>();
         const frames = mulberryInputs(seed, 60 * 100);
         for (let i = 0; sim.state.bossesDefeated === 0 && i < 60 * 100; i++) {
@@ -760,9 +793,9 @@ describe('entity caps with every block on (U3b)', () => {
 
 describe('review fixes (adversarial review of U3b)', () => {
   it('a held dash key never stalls a Toller fight (an iron chain without the dash ready becomes a toll, no wait)', { timeout: 120_000 }, () => {
-    const f = withFeatures('toller', 'bossMoves');
+    const f = withFeatures('toller', 'bossMoves', 'newHeroes');
     for (let seed = 1; seed <= 20; seed++) {
-      const sim = new Sim(seed, 'hard', { hero: 'wisp', features: f, startWave: 3, firstBoss: 'toller' });
+      const sim = new Sim(seed, 'hard', { hero: seed % 2 ? 'wisp' : 'mage', features: f, startWave: 3, firstBoss: 'toller' });
       while (sim.state.bossesDefeated === 0 && sim.state.tick < 60 * 120) {
         sim.state.alive = true;
         sim.step({ cursor: false, mx: 0, my: 0, buttons: BTN_DASH });

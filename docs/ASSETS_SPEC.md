@@ -31,9 +31,9 @@ Heroes (Knight 24x24, Wisp 16x18; any even size, three facings, new skins: the c
 [HERO_ART_SPEC.md](HERO_ART_SPEC.md); review sheets `docs/screenshots/hero_<skin>/` by `tools/hero_sheet.py`)
 - knight_* 24x24 (`tools/nglib/knight.py`): idle 6f, run 8f, parry 4f, dash 3f, each also `_dn` / `_up`; death 8f
 - wisp_idle 8f, wisp_pulse 4f, wisp_dash 3f, wisp_death 8f (16x18, omni, `tools/nglib/wisp.py`)
-- mage_* 16x24 (dark with FEATURES.newHeroes, `tools/nglib/mage.py`): idle 6f, run 8f, cast 4f, blink 3f, each also `_dn` / `_up`; death 8f;
+- mage_* 16x24 (`tools/nglib/mage.py`): idle 6f, run 8f, cast 4f, blink 3f, each also `_dn` / `_up`; death 8f;
   mage_ward 24x24 4f, mage_blink_flash 16x16 3f
-- monk_* 20x20 (dark with FEATURES.newHeroes, `tools/nglib/monk.py`): idle 6f, run 8f, parry 4f, dash 3f, each also `_dn` / `_up`; death 8f
+- monk_* 20x20 (`tools/nglib/monk.py`): idle 6f, run 8f, parry 4f, dash 3f, each also `_dn` / `_up`; death 8f
 - hero_shadow 12x6, hero_shadow_knight 18x8 (soft dither ellipses)
 - Board icons (HTML, not in the atlas): `public/icons/hero-<id>.png` 8x8, one per hero of `HERO_IDS`, told apart by the shape alone:
   a helmet, a flame, a pointed hat, an open golden hand (`tools/gen_assets.py`; style `.bp-<id>` in `src/style.css`)
@@ -43,7 +43,8 @@ Threats
 - rune_shard 8x8 2f (violet)
 - blade 16x16 4f spin (blood red, unparryable)
 - wraith 16x16 4f, wraith_fade 4f (violet, translucent via dithering)
-- The hunts (dark until FEATURES.knot / FEATURES.briar are enabled; docs/FEATURES.md):
+- The hunts (FEATURES.knot / FEATURES.briar, still DARK; docs/FEATURES.md). Live since 0.11.0 are only the roots and the edge
+  mark, as the Thorn Mother's hedge:
   - hex_knot 12x12 4f: a stationary HOLLOW violet ring (never a filled orb) with four 2x2 bone fuse pips at N/E/S/W;
     frame i has 4 - i pips lit (the burnt ones violet_dark). The pips ARE the fuse: no number is shown.
   - briar_tile 8x8 2f (blood): ROOTS, not flat vines (U3 restyle; the keys stay briar_*): a sinuous root 6 px thick in
@@ -61,9 +62,8 @@ Effects
 
 Bosses
 - eye_sentinel 48x48: idle 4f, charge 3f, hit 2f, death 6f; eye_beam segment 16x4 2f
-- lich_mage 32x40: idle 4f, cast 4f, teleport_out 4f, teleport_in 4f, hit 2f, death 6f
 - boss_bar 384x10 frame (9-slice style; segments drawn in code, max 15)
-- The new bosses (dark until their rows of FEATURES.bosses are enabled; tools/nglib/bosses2.py; body rule as above:
+- The new bosses (live since 0.11.0, FEATURES.bosses; tools/nglib/bosses2.py; body rule as above:
   dark stone, forest, moss, bone, violet_dark; bright violet only in the cast frames' glow):
   - thorn_mother 48x64 (redrawn in the boss art stage, below): idle 6f, cast 4f, lash 4f, hedge 4f, hit 2f, death 6f,
     sink 6f, emerge 6f. Her chest core (row 22) is at the sim position; she rises out of the ground at the intro (the emerge row).
@@ -75,12 +75,15 @@ Bosses
   - bell_ring 32x32 4f (bone): a thin ring widening from the bell on every toll beat (the rhythm, readable muted).
   - Telegraphs drawn in code: the pendulum's and the lash's thin start lines (blood_dark -> blood), the knell's
     shrinking red ring, the hedge's stirring red roots at her feet.
-- Boss art (stage ART-B; tools/nglib/{layers,thorn_queen,lich_king,toller_fx}.py; DARK: only flagged runs draw it,
-  `useNewBossArt` in src/render/bossArt.ts; a production run draws the Eye and the old `lich_mage_*` exactly as
-  before until the 0.11.0 cut-over). The concepts in docs/art_refs/ are REFERENCE ONLY (proportions, silhouette,
+- Boss art (stage ART-B, live since 0.11.0; tools/nglib/{layers,thorn_queen,lich_king,toller_fx}.py; `src/render/bossArt.ts`
+  picks the look and the frame from the sim state alone, the same whatever rules a run has). The Eye is the old one. The first
+  Lich, `lich_mage_*`, left the generators and the atlas with 0.11.0. The concepts in docs/art_refs/ are REFERENCE ONLY (proportions, silhouette,
   costume, mood): no sprite pixel is a resampled or quantized copy; every frame is built from drawn parts in code
   (`tools/nglib/layers.py`: named layers, per-layer offsets, per-row shifts), and `tools/boss_sheet.py` writes the
   review sheets (frames at 4x beside the reference, a 1x squint band, GIF strips) to docs/screenshots/boss_art/.
+  - Depth: a body sorts among the props by its hem (the Lich by the hem of his cloak, the Eye hovers over everything), but it never hides
+    a threat or the hero: shots, blooms, hedges, sigils, casters and he are lifted just above any body they come near, in their own order
+    (`src/render/overBoss.ts`; before / after: docs/screenshots/over_boss/). So a body may be as tall and as solid as it likes.
   - Thorn Mother (keys `thorn_mother_*`, replaced in place), a forest queen. KEPT from the concept: the crown of
     thorns as a clear silhouette, a pale delicate face (hand-drawn: lashes over gold eyes, dry lips, a tapering chin),
     long hair, bare slim shoulders and waist, thin arms wound with thorn vines, a glowing chest core, a root-and-leaf
@@ -99,8 +102,8 @@ Bosses
     stone_dark / stone / fog with a few mist pixels in one fold; ribbons, hair and rim light = moon; skeleton, crown
     and staff = bone (shadow: stone); flames and smoke = teal, dithered (a solid core, a checkered middle, a Bayer
     edge; no partial alpha). NO violet and NO red on the body: violet sparks only on the cast row, red ground cracks
-    only on the grasp row (he plants the staff). Anchored as the old lich is: the sim position is row 36, so the
-    crown tip is 36 px above it and the cloak's hem 4 px below it (the old robe's top and hem); the smoke tail trails
+    only on the grasp row (he plants the staff). Anchor: the sim position is row 36, so the
+    crown tip is 36 px above it and the cloak's hem 4 px below it; the smoke tail trails
     below the hem. Teal vs the Slow Time pickup: the flames sit on his own silhouette
     (in the staff's fork, in his claws) and the tail is 3-4x the pickup's size; the pickup is a small bone-framed
     hourglass with a glow ring.
@@ -130,8 +133,8 @@ Bosses
     weakest body before this stage) and sweeps the violet / blood effect sprites like projectiles;
     `check_repro.py` builds everything twice in fresh processes and compares the hashes with the files on disk.
   - Atlas: 512 x 2048 (512 x 1024 until stage H0 made room for the hero sets, `ATLAS_HEIGHT` in tools/gen_assets.py:
-    no frame moved, +2 MB of texture memory). The frames of the dark boss art are stored trimmed to their opaque box (`ATLAS_TRIM` in
-    tools/gen_assets.py; Phaser restores the full frame); every production sprite, tile and shell part is stored whole.
+    no frame moved, +2 MB of texture memory). The frames of the boss art are stored trimmed to their opaque box (`ATLAS_TRIM` in
+    tools/gen_assets.py; Phaser restores the full frame); every other sprite, tile and shell part is stored whole.
 
 Pickups
 - pickup_slow_time 12x12 4f (teal hourglass), pickup_double_score 12x12 4f (gold "x2" rune)
@@ -239,20 +242,21 @@ Shell (the phone-portrait console around the run screen; `tools/nglib/shell.py`,
 - Knight (redrawn at 24x24, side, front and back: HERO_ART_SPEC.md): great pauldrons, a closed helm with a glowing amber
   slit and a glint in it, a streaming plume, a torn cloak, the sword in the right hand, the kite shield on the left arm; the
   parry pose has a 60 ms render-only hit-stop when it hits. Effects: `knight_bash` 32x32x4 (shield arc flash in the facing direction: bone -> gold with an amber
-  edge, then bone/amber metallic chips), `knight_cloak_trail` 24x24x3 (stone_dark/fog cloak streaks + one bone glint; not drawn with `FEATURES.newHeroes`: "The dashes"),
+  edge, then bone/amber metallic chips), `knight_cloak_trail` 24x24x3 (stone_dark/fog cloak streaks + one bone glint; since 0.11.0 drawn only by the preview `?flags=dark`: "The dashes"),
   `dust_puff` 8x8x4 (stone/fog, render-only on sharp turns). The Wisp keeps `parry_pulse` (flare) and `dash_trail`
   (flame streak).
-- Parry reach ring (both heroes): a 1 px amber circle at 45% alpha, radius = TUNING parry radius (read at runtime, so it
-  follows any tuning change), shown only while the parry is active. The hitbox is the same circle for both heroes.
-- Dash chevron: a 6 px amber triangle with a dark notch, ~10 px from the hero centre, pointing where a dash would go
+- Parry reach ring (the heroes with a full ring: the Wisp and the Mage): a 1 px amber circle at 45% alpha at the hero's own parry
+  radius (read at runtime, so it follows any tuning change), shown only while the parry is active.
+- Dash chevron (the same two): a 6 px amber triangle with a dark notch, ~10 px from the hero centre, pointing where a dash would go
   (the sim's own dashDirection); 100% when the dash is ready, 35% on cooldown, hidden during the dash.
 - Text: Phaser BitmapText from `public/fonts/px8.png` (tools/gen_font.py: Press Start 2P at 8 px, no anti-aliasing,
   Latin + Greek + Cyrillic; 16 px = 2x nearest); white glyphs tinted to palette colours.
 
 ## The dashes of the Knight and of the Monk
 
-DARK: drawn only while `FEATURES.newHeroes` is on (preview `?flags=newHeroes&hero=knight|monk`). While it is off every dash is the old one:
-`knight_cloak_trail`, with effects v2 also `fx_ghost_knight` and the pale streak, and the shield or arc of the Knight's zone all the while.
+Live since 0.11.0: they came with the new heroes and share their switch, `FEATURES.newHeroes`. Without it (now only the dev preview
+`?flags=dark`) every dash is the old one: `knight_cloak_trail`, with effects v2 also `fx_ghost_knight` and the pale streak, and the shield
+or arc of the Knight's zone all the while.
 
 `src/render/dashFx.ts` (all rules and numbers, `DASH_FX`), `dashArt.ts` (the clouds), `shieldArt.ts` (the golden shield, shared with the
 magic shield) and `dashFxView.ts` (draws them). Drawn in code, whole pixels, the same with and without effects v2, for a hero in his OWN
@@ -281,7 +285,7 @@ refresh rate. A parry, a death, a restart or another hero ends it at once. Pictu
 - Low effects, reduced flashes or reduced motion: the Knight has the shield only; the Monk a smaller cloud, shut at once, no puffs, no balls.
 - Checks: `tests/dash_fx.test.ts`.
 
-## The palm and the ward (stage H3, DARK with `FEATURES.newHeroes`; preview `?flags=newHeroes&hero=monk` or `mage`)
+## The palm and the ward (stage H3, live since 0.11.0; preview one hero with `?hero=monk` or `?hero=mage`)
 
 They are the only way to read these two parries, so they do not belong to effects v2: they look the same with and without it and are
 never hidden by a setting (steadier with reduced flashes or motion). Drawn in code on the floor, whole pixels, a pure half with
@@ -342,7 +346,7 @@ or the pickup, so nothing bright lies on violet or red. A prop over them turns t
   `tests/edge_markers.test.ts` (phones), `node tests-e2e/fx_audit.cjs mage monk` (threats with the effects layer round the
   two). Pictures: `tests-e2e/new_hero_shots.cjs` writes `docs/screenshots/h3_heroes/` (`palm.png`, `palm.gif`, `ward.png`, `hero_page.png`).
 
-## Effects v2 (update stage U5, DARK behind `FX_V2` in `src/render/fxV2.ts`; preview `?fx=2`)
+## Effects v2 (update stage U5, live since 0.11.0: `FX_V2` in `src/render/fxV2.ts`; the dev preview turns it off with `?fx=0`)
 
 Generated by `tools/nglib/fx_v2.py` (1-bit alpha, softness = ordered dither, no randomness), packed into free places of the
 atlas so that no older frame moves (`ATLAS_FILL`), at most 6% of 512 x 1024 (the atlas of that stage):
@@ -356,7 +360,7 @@ atlas so that no older frame moves (`ATLAS_FILL`), at most 6% of 512 x 1024 (the
 | `fx_light` | 56x26, 2 (flicker) | earth, dry | pools of light at the lamps |
 | `fx_fog` | 96x16, 2 | fog | ground fog banks |
 | `fx_crack`, `fx_dust` | 14x8x4, 10x6x3 | ground tones | ground details |
-| `fx_ghost_knight` | 24x24, 2 | moon, bone | the Knight's dash afterimages (the Wisp's dash is the game's own: no layer effect); not drawn with `FEATURES.newHeroes`, see "The dashes" |
+| `fx_ghost_knight` | 24x24, 2 | moon, bone | the Knight's dash afterimages before 0.11.0: only the preview `?flags=dark` draws them, see "The dashes" |
 | `fx_root_tip` | 10x14, 4 | root tones | the Thorn Mother's sink and emerge |
 | `fx_vine_side`, `fx_vine_low` | 68x38x4, 48x40x4 | ground greens and browns | the Thorn Mother's vines, 4 stages of growth (boss scene) |
 | `fx_mist` | 100x18, 3 | mist (3: stone) | edge mist; the third is the Lich's cold mist (boss scene) |
@@ -375,6 +379,11 @@ atlas so that no older frame moves (`ATLAS_FILL`), at most 6% of 512 x 1024 (the
   (stage U5c: half the area, under half the dots, two thirds of the densest cell at most; the first ones overloaded a full screen). It leaves the first pixels round the
   silhouette free, shares no pixel with another glow (`FX.glowGap`: 18 px on one axis, two reaches), never lies over a lamp's
   pool, and the pickup's glow yields to a threat beside it: overlapping glows cost contrast (found by the pixel audit).
+- The dark rim (release 0.11.0, `src/render/threatRim.ts`): every projectile, sigil and hedge has a dark halo on the floor, 4 px beyond its
+  sprite, 40% of `bg0`, at depth 2.65: over every glow and light on the floor, under every prop, telegraph and threat, so it
+  changes no pixel of what has to be read. The layer and the light lift the floor here and there; the rim takes that back where the
+  contrast of a threat is decided. It fades in with the sprite (7 ticks), goes with a fading wraith, is a band while a sigil only warns
+  and a disc once it can kill. It is information and no effect: no setting and no automatic drop takes it away. `tests/threat_rim.test.ts`.
 - Order: everything lies below the ground telegraphs (depth < 3). Only the pickup, its cues, the peal frame and the cut
   posts lie higher (997); a threat or the hero near a raised pickup is raised above it. Bright pixels drawn in code skip a
   keep-out grid round every threat and telegraph (`KeepOut`).
@@ -399,7 +408,7 @@ atlas so that no older frame moves (`ATLAS_FILL`), at most 6% of 512 x 1024 (the
   mist goes, the crows come home. Then `none`: every pixel is back.
 - One signature per boss, at the start of the dread and a small echo at each change of phase: the end of the intro and the fall (never on a wind-up): the
   Thorn Mother's vines grow in from the edges and the forest leans to her; the Toller's strokes send straight ripples (never a ring)
-  through the fog and push it; the Lich brings cold mist and at most four pale wisps, the Lich King two wisps and two teal flame motes; the
+  through the fog and push it; the Lich King brings cold mist, at most two pale wisps and two teal flame motes; the
   Eye opens pairs of pale eyes in the tree line, which close in the relief. No red, no violet; teal for the King only.
 - Light carries mood, never information: nothing of the scene knows of a wind-up. A picture above the floor (crows, eyes, flames)
   is left out where a threat, a telegraph or the hero is; eyes and ripples fade as a threat comes near and return slowly (they never blink).
@@ -407,7 +416,7 @@ atlas so that no older frame moves (`ATLAS_FILL`), at most 6% of 512 x 1024 (the
 - `lamps`, `clearing`, `signature` in `FX_RULES`: EFFECTS LOW = off; reduced flashes or motion = slow fades and a still picture (no
   crows, flares, wisps, sway). Checks: `tools/check_readability.py` ("boss scene": the worst moment of each effect),
   `tests/boss_scene.test.ts` (phases, places), `tests/boss_scene_view.test.ts` (whole fights, colours, all settings). Sheets:
-  `tests-e2e/boss_scene_shots.cjs` writes `docs/screenshots/fx_v2/boss_scene/`; frame time: `tests-e2e/perf.cjs <label> phone fx toller`.
+  `tests-e2e/boss_scene_shots.cjs` writes `docs/screenshots/fx_v2/boss_scene/`; frame time: `tests-e2e/perf.cjs <label> phone toller` (options in its header).
 - The magic shield (stage H2; `src/render/knightShield.ts` = the pure half with all numbers in `SHIELD`, `knightShieldView.ts` = the
   picture): an arc hero (`arcDegrees` < 360, never by name) carries a golden copy of his hand shield in front of him instead of
   the violet arc. Drawn in code, no atlas frame: three views (front, quarter, side) mirrored into eight
@@ -421,10 +430,14 @@ atlas so that no older frame moves (`ATLAS_FILL`), at most 6% of 512 x 1024 (the
   a turned one smears): four frames in 11 ticks, dithered after the first one once the band is gone. A whiff or a crack has none.
 - The shield lies at depth 2.95: over the layer's own marks on the floor, under every telegraph, threat, pickup, prop and the hero. Within 4.5 px of a threat or the pickup, and
   over a ground hazard, it goes dark (`SHADED`), so violet and red never lie on gold; a prop over it (over its band only in a parry) turns translucent.
+  A label ("X1.25", "+25") takes a place in front of him only if no other is free (`popup` in `fxView.ts`): he walks into it, and amber cannot be read on gold.
 - The shield, ticks and band are information and stay under every setting. Reduced flashes: no bright first ticks, a softer band
   (60%), no bash; EFFECTS LOW: no bash; reduced motion: no bob, no flying chips. Checks: `tests/knight_shield.test.ts`,
   `npm run e2e:knight-arc` (both looks); sheets: `tests-e2e/shield_shots.cjs` writes `docs/screenshots/h2_shield/`.
 - Settings: `FX_RULES` says what EFFECTS LOW, REDUCED FLASHES and prefers-reduced-motion do to each effect (quiet or off).
-- Checks: `tools/check_readability.py` (section "effects v2"), `tests/fx_v2*.test.ts`, `tests/marker_*.test.ts`, `tests-e2e/fx_audit.cjs` (pixels and
-  contrast round the threats, on against off), `tests-e2e/fx_compare.cjs` (off = `main`), `tests-e2e/fx_shots.cjs` (review
-  sheets in `docs/screenshots/fx_v2/`).
+- The automatic drop to low effects is `src/render/perfWatch.ts` (docs/LIGHT_V2.md "Weak devices").
+- Checks: `tools/check_readability.py` (sections "effects v2", "boss scene", "light v2" and "the live look": everything of a normal frame
+  together, at every place of the arena), `tests/fx_v2*.test.ts`, `tests/marker_*.test.ts`, `tests-e2e/fx_audit.cjs` (real runs: pixels and
+  contrast round the threats, the live look against neither layer; `LOOK=light=0` or `LOOK=fx=0` for one layer, `BELOW=1` names every
+  threat below its target), `tests-e2e/fx_compare.cjs` (this checkout with `?flags=dark&fx=0&light=0` against a checkout of 0.10.0),
+  `tests-e2e/fx_shots.cjs` (review sheets in `docs/screenshots/fx_v2/`).

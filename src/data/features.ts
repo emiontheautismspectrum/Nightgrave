@@ -1,14 +1,15 @@
 /**
- * FEATURE BLOCKS (docs/FEATURES.md, docs/ROADMAP_V2.md sections 4 and 6). A block is a set of rules that ships DARK:
- * all of its data lives here from the first merge, behind `enabled: false`.
+ * FEATURE BLOCKS (docs/FEATURES.md, docs/ROADMAP_V2.md sections 4 and 6). A block is a set of rules that ships DARK: all
+ * of its data lives here from the first merge, behind `enabled: false`, until a release turns it on. 0.11.0 turned on
+ * every block but the hunts (`knot`, `briar`), which stay dark.
  *
  * - A disabled block is never read by the sim (only its `enabled` flag is) and is NOT part of the fingerprint:
  *   `tuningHash()` appends the ENABLED blocks only, and nothing at all when none is enabled.
  * - The flags reach the sim through `SimParams` (`makeParams(difficulty, hero, features)`), which defaults to these
- *   production `FEATURES`: bots and tests run an enabled variant without editing this file (`withFeatures`).
+ *   production `FEATURES`: bots and tests run a variant without editing this file (`withFeatures`, `productionWith`).
  * - A replay recorded by a variant carries `tuningHash(variant)`, which no production build accepts.
- * - Enabling a block in production changes the rules: it changes the fingerprint and needs a `CLIENT_VERSION` bump
- *   and the cut-over of docs/DEPLOY.md.
+ * - Changing an ENABLED block, or enabling one, changes the rules: it changes the fingerprint and needs a
+ *   `CLIENT_VERSION` bump and the cut-over of docs/DEPLOY.md.
  */
 
 import type { HeroDef } from './heroes'; // a type only: heroes.ts reads this file, never the other way round
@@ -300,7 +301,8 @@ export interface TollerMoves {
    * beats); a hero still within `spotRadius` at the landing is BOUND. IRON (weight `ironWeight`): bound `ironSeconds`,
    * the dash breaks it (cast only while the dash is ready). BREAK (weight `breakWeight`): bound until `breakParries`
    * pulses were fired or `maxSeconds` passed; no dash meanwhile; the boss launches only the `allow` patterns (a toll's
-   * rings then come `boundRingBeats` beats apart, longer than the parry cooldown).
+   * rings then come `boundRingBeats` beats apart: longer than the recovery of the Knight's and the Wisp's parry, not of
+   * the Mage's and the Monk's; that each of the four gets through is proved in tests/toller_moves.test.ts).
    */
   readonly chains: AttackRow & {
     readonly windupBeats: number;
@@ -346,17 +348,19 @@ export interface LichMoves {
 }
 
 /**
- * NEW HEROES (stage H3): the Mage and the Monk. Their HeroDefs live here while they are dark: with the flag off the hero
- * lookups of src/data/heroes.ts do not know them (menus, saves, board, Worker, replay codec, score bound), and the hashed
- * hero table stays the one of the two shipped heroes. Their place in the replay byte order is reserved in HERO_IDS.
+ * NEW HEROES (stage H3, live since 0.11.0): the Mage and the Monk. Their HeroDefs live here, not in the table of
+ * src/data/heroes.ts: that table is hashed as it was before them, and with the flag off the hero lookups do not know them
+ * (menus, saves, board, Worker, replay codec, score bound). Their place in the replay byte order is reserved in HERO_IDS.
  *
- * FROZEN after the balance pass (Hard; NG_FLAGS=newHeroes npx vite-node tools/bot/balance.ts 50 | 150 | 2000 hard;
- * tests/new_heroes_balance): the weakest of the four is 9.6% below the strongest in median survival and 11.9% / 11.0% in
- * median score on seeds 1-50 / 1-150, and on seeds 1-2000 11.4% / 11.9% in the medians and 10.1% / 11.6% in the means. The
- * start values were far off: Mage (recovery 0.9 / 1.4 s, ward radius 12) survival x1.5, because the ward covers exactly the
- * gap in which the others die; Monk (reach 30, 0.9 / 1.4 s) x0.6. Hence her slow recovery, and his long reach with a slow
- * palm. His PERFECT has a distance of its own (14 px) as a brake on his score: with the common share of the reach (31.5 px)
- * the Knight's median score is 23% below his. The price: he gets PERFECT on 21% of his pulses, the others on 83-89%.
+ * FROZEN after the balance pass (Hard, the live rules, seeds 1-2000: NG_DODGE=0 npx vite-node tools/bot/balance.ts 2000 hard;
+ * tests/new_heroes_balance; every table in docs/FEATURES.md `newHeroes`): the weakest of the four is 11.6% below the strongest
+ * in median survival and 10.5% in median score, 5.6% and 10.1% in the means. The start values were far off: Mage (recovery
+ * 0.9 / 1.4 s, ward radius 12) survival x1.5, because the ward covers exactly the gap in which the others die; Monk (reach
+ * 30, 0.9 / 1.4 s) x0.6. Hence her slow recovery, and his long reach with a slow palm. Release 0.11.0 tuned her once more,
+ * since with every block on the weakest hero was 14% below her: two shots a pulse, a longer recovery, a ward of 1.5 s;
+ * and 20 points for a ward kill, or her mean score is 17% behind. His PERFECT has a distance of its own (14 px) as a brake on
+ * his score: with the common share of the reach (31.5 px) the Knight's median score was 23% below his. The price: he gets
+ * PERFECT on 21% of his pulses, the others on 83-89%.
  */
 export interface NewHeroes {
   readonly enabled: boolean;
@@ -394,10 +398,10 @@ function deepFreeze<T>(o: T): T {
   return o;
 }
 
-/** The production flags. Every block is dark until its own enabling change (version bump + cut-over). */
+/** The production flags (0.11.0: all but `knot` and `briar`). A dark block waits for its own enabling change (version bump + cut-over). */
 export const FEATURES: Features = deepFreeze({
   patternPack: {
-    enabled: false,
+    enabled: true,
     bossLeadSeconds: 5,
     spiral: { weight: 1.5, unlockWave: 1, telegraphSeconds: 0.6, seconds: 1.2, turns: 1.5, aimRad: 0.05, count: 10, countPerWave: 0.5, maxCount: 16 },
     gapRing: { weight: 1.5, unlockWave: 2, telegraphSeconds: 0.6, gapRad: 0.7, gapAimRad: 0.8, count: 14, countPerWave: 0.5, maxCount: 20 },
@@ -414,7 +418,7 @@ export const FEATURES: Features = deepFreeze({
   briar: { enabled: false, weight: 1, unlockWave: 4, maxActive: 1, telegraphSeconds: 0.75, speed: 55, halfWidth: 3, gapPx: 44, reachFraction: 0.8, bossLeadSeconds: 1 },
   bosses: {
     thorn: {
-      enabled: false,
+      enabled: true,
       segments: 12,
       cadenceSeconds: 2.0,
       windupSeconds: 0.5,
@@ -426,7 +430,7 @@ export const FEATURES: Features = deepFreeze({
       spores: { weight: 3, count: 5, arc: 1.2 },
     },
     toller: {
-      enabled: false,
+      enabled: true,
       segments: 14,
       cadenceSeconds: 1.5,
       windupSeconds: 0.5,
@@ -439,9 +443,9 @@ export const FEATURES: Features = deepFreeze({
       knell: { weight: 3.5, count: 15, maxCount: 18, gapRad: 0.6, gapAimRad: 0.6, speedFactor: 1.35 },
     },
   },
-  bossOrder: { enabled: false },
+  bossOrder: { enabled: true },
   bossMotion: {
-    enabled: false,
+    enabled: true,
     inset: 30,
     yMax: 120,
     minHeroDist: 80,
@@ -451,13 +455,13 @@ export const FEATURES: Features = deepFreeze({
     toller: { speed: 0 },
   },
   bossMoves: {
-    enabled: false,
+    enabled: true,
     toller: {
       ring: { cutHalfRad: 0.45, maxGaps: 4, holdSeconds: 1.5, passedSeconds: 0.5 },
-      pick: { busy: 0.01, quiet: 5 },
+      pick: { busy: 0.003, quiet: 40 },
       peal: { weight: 14, windupBeats: 2, speed: 90, halfWidth: 2, startRadius: 8, minHeroDist: 70, maxLeaveSeconds: 4.5, teleportInset: 30, teleportYMax: 120, teleportMinHeroDist: 90, hastenCount: 1, hastenBeats: 1 },
-      echo: { weight: 6, windupBeats: 2, speed: 100, halfWidth: 2, startRadius: 8, minHeroDist: 70, edgeMarginPx: 20, holdSeconds: 0.5, returnFactor: 0.7, maxLifeSeconds: 8, ownsReturn: true },
-      chains: { weight: 5, windupBeats: 2, telegraphSeconds: 0.75, spotRadius: 16, ironWeight: 1.45, breakWeight: 1, ironSeconds: 2.0, breakParries: 3, maxSeconds: 5.0, allow: ['toll'], boundRingBeats: 2 },
+      echo: { weight: 9, windupBeats: 2, speed: 100, halfWidth: 2, startRadius: 8, minHeroDist: 70, edgeMarginPx: 20, holdSeconds: 0.5, returnFactor: 0.7, maxLifeSeconds: 8, ownsReturn: true },
+      chains: { weight: 4, windupBeats: 2, telegraphSeconds: 0.75, spotRadius: 16, ironWeight: 1.45, breakWeight: 1, ironSeconds: 2.0, breakParries: 3, maxSeconds: 5.0, allow: ['toll'], boundRingBeats: 2 },
     },
     lich: {
       soulfire: { weight: 3.2, count: 10, maxCount: 12, durationSeconds: 1.0, turns: 1, gapRad: 0.5, speedFactor: 0.95 },
@@ -465,16 +469,16 @@ export const FEATURES: Features = deepFreeze({
     },
   },
   newHeroes: {
-    enabled: false,
+    enabled: true,
     mage: {
       id: 'mage',
       name: 'MAGE',
       lines: ['PARRY LEAVES A WARD', 'DASH = SHORT BLINK'],
-      parry: { radius: 20, arcDegrees: 360, maxKillsPerPulse: 3, cooldownSeconds: 1.3, whiffCooldownSeconds: 2.2 },
-      dashDistance: 60,
+      parry: { radius: 20, arcDegrees: 360, maxKillsPerPulse: 2, cooldownSeconds: 1.4, whiffCooldownSeconds: 3 },
+      dashDistance: 70,
       blink: true,
-      dashCooldownSeconds: 2.2,
-      ability: { kind: 'ward', seconds: 2, radius: 9, killPoints: 10 },
+      dashCooldownSeconds: 2.5,
+      ability: { kind: 'ward', seconds: 1.5, radius: 9, killPoints: 20 },
     },
     monk: {
       id: 'monk',
@@ -487,20 +491,32 @@ export const FEATURES: Features = deepFreeze({
   },
 });
 
+/** The names a variant is asked for by: every switch, and 'bosses' for every new boss at once. */
+export type FeatureName = FeatureFlag | 'bosses';
+
+/** A frozen copy of the table whose switches are on exactly where `on` says. */
+function variant(on: (k: FeatureFlag) => boolean): Features {
+  const out: Record<string, unknown> = {};
+  for (const k of Object.keys(FEATURES) as FeatureKey[])
+    out[k] = k === 'bosses' ? Object.fromEntries(NEW_BOSS_KINDS.map((b) => [b, { ...FEATURES.bosses[b], enabled: on(b) }])) : { ...FEATURES[k], enabled: on(k) };
+  return deepFreeze(out) as unknown as Features; // frozen: the flags a run was built from can never drift from the rules it simulates
+}
+const named = (names: readonly FeatureName[]): Set<FeatureFlag> => new Set(names.flatMap((k): readonly FeatureFlag[] => (k === 'bosses' ? NEW_BOSS_KINDS : [k])));
+
 /**
- * A copy of the production flags with the named switches enabled (bots, tests and the dev preview; never a real run).
- * 'bosses' enables every new boss; 'thorn' / 'toller' one of them.
+ * The rules with EXACTLY the named switches on and every other one off, whatever production has on (bots and tests; never a
+ * real run): a test of one block measures the same rules before and after a release. 'bosses' = every new boss, 'thorn' /
+ * 'toller' one of them. Without a name every block is dark: the rules of 0.10.0 (fingerprint f0214eba).
  */
-export function withFeatures(...enable: (FeatureFlag | 'bosses')[]): Features {
-  const out = { ...FEATURES } as { -readonly [K in FeatureKey]: Features[K] };
-  const bosses = { ...FEATURES.bosses } as { -readonly [K in NewBossKind]: NewBosses[K] };
-  for (const k of enable) {
-    if (k === 'bosses') for (const b of NEW_BOSS_KINDS) (bosses as Record<NewBossKind, unknown>)[b] = { ...FEATURES.bosses[b], enabled: true };
-    else if (k === 'thorn' || k === 'toller') (bosses as Record<NewBossKind, unknown>)[k] = { ...FEATURES.bosses[k], enabled: true };
-    else (out as Record<FeatureKey, unknown>)[k] = { ...FEATURES[k], enabled: true };
-  }
-  if (NEW_BOSS_KINDS.some((b) => bosses[b] !== FEATURES.bosses[b])) out.bosses = bosses;
-  return deepFreeze(out); // frozen: the flags a run was built from can never drift from the rules it simulates
+export function withFeatures(...enable: FeatureName[]): Features {
+  const on = named(enable);
+  return variant((k) => on.has(k));
+}
+
+/** The production rules plus the named switches (the dev preview and the bot reports; never a real run). */
+export function productionWith(...enable: FeatureName[]): Features {
+  const on = named(enable);
+  return variant((k) => on.has(k) || flagOn(FEATURES, k));
 }
 
 /** JSON with sorted keys: the same rules always give the same text, whatever order an object was built in. */

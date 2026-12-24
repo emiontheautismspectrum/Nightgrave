@@ -1,5 +1,5 @@
 /**
- * The Monk's palm (src/render/monkPalm.ts, palmArt.ts, palmView.ts; FEATURES.newHeroes, dark): one open hand in black, white
+ * The Monk's palm (src/render/monkPalm.ts, palmArt.ts, palmView.ts; FEATURES.newHeroes): one open hand in black, white
  * and grey that flies out along the aim, strikes at the far edge of the zone, lies there spent for a moment and dissolves. It shows the strike and is no
  * outline of the zone (what the sim destroys: tests/new_heroes_sim.test.ts). First the drawings and the pure half, then the
  * real GameScene on tests/fake_phaser.ts.
@@ -350,7 +350,7 @@ describe('the picture', () => {
 });
 
 describe('in the game', () => {
-  const run = (fx: boolean, extra: Partial<LookRun> = {}): LookRun => ({ seed: 20261102, hero: 'monk', preview: { features: NEW, ...(fx ? { fx } : {}) }, ...extra });
+  const run = (fx: boolean, extra: Partial<LookRun> = {}): LookRun => ({ seed: 20261102, hero: 'monk', preview: { features: NEW, fx, light: false }, ...extra });
   const layer = (s: Scene): FakeObject | undefined => s.drawList().find((o) => o.type === 'Graphics' && o.depth === PALM.depth && o.cmds.length > 0);
   type View = { info(): { geom: ArcGeom; phase: string; sector: number } | null; propBox(): number[] | null };
   const view = (s: Scene): View => (s as unknown as { palm: View }).palm;
@@ -430,8 +430,10 @@ describe('in the game', () => {
       }
       return out;
     };
-    // (slow: with a short frame now and then, or the game turns its effects down by itself)
+    // (slow: 20 frames per second and a stutter; the automatic drop to low effects, which is another picture, is held back)
+    Object.assign(globalThis.window, { __ngNoDrop: true });
     const [slow, usual, fast] = [await film(50, 65, 50, 5), await film(1000 / 60 + 1e-6), await film(1000 / 144)];
+    Object.assign(globalThis.window, { __ngNoDrop: false });
     expect(slow.size).toBeLessThan(usual.size / 2);
     expect(slow.size).toBeGreaterThan(150);
     for (const other of [slow, fast]) for (const [t, cmds] of other) expect(cmds, `tick ${t}`).toBe(usual.get(t));
@@ -690,8 +692,8 @@ describe('in the game', () => {
 
   it('goes dark round a boss with an attack on its way, and is white behind him again after it', async () => {
     const sheet = decode('assets/atlas/nightgrave.png');
-    for (const [firstBoss, name] of [['eye', /^eye_sentinel_charge/], ['lich', /^lich_mage_(cast|teleport)/]] as const) {
-      const { r, st, tick } = await still(false, { startWave: 3, preview: { features: NEW, firstBoss } });
+    for (const [firstBoss, name] of [['eye', /^eye_sentinel_charge/], ['lich', /^lich_king_(cast|teleport)/]] as const) {
+      const { r, st, tick } = await still(false, { startWave: 3, preview: { features: NEW, firstBoss, fx: false, light: false } });
       const h = st.hero;
       const sim = r.scene.sim as unknown as { step(i: unknown): void };
       const step = sim.step.bind(sim);
@@ -718,6 +720,41 @@ describe('in the game', () => {
       expect(glowing, firstBoss).toBeGreaterThan(40);
       expect(dark, firstBoss).toBeGreaterThan(100);
       expect(calm, firstBoss).toBeGreaterThan(10);
+    }
+  });
+
+  it('goes dark round the post of a hedge that stands outside the arena, where the hand hangs over the edge', async () => {
+    const hedge = { id: 77, dir: 1 as const, startPos: 0, endPos: 1000, start: 0, move: 0, speed: 0, gapHalf: 22, halfWidth: 3 };
+    for (const [axis, high, deg] of [['x', false, -90], ['x', true, 90], ['y', false, 180], ['y', true, 0]] as const) {
+      const { r, st, tick } = await still(false, { preview: { features: withFeatures('newHeroes', 'thorn'), fx: false, light: false } });
+      const p = r.scene.sim.params;
+      const h = st.hero;
+      const [lo, hi] = axis === 'x' ? [p.y0, p.y1] : [p.x0, p.x1];
+      const gap = high ? hi - 22 : lo + 22;
+      const post = high ? hi + 4 : lo - 4; // its middle
+      const [along, across] = [axis === 'x' ? 240 : 135, high ? hi - 26 : lo + 26];
+      [h.x, h.y] = axis === 'x' ? [along, across] : [across, along];
+      [h.aimX, h.aimY] = [Math.cos(deg * DEG), Math.sin(deg * DEG)];
+      st.walls = [{ ...hedge, axis, pos: along, gap }];
+      h.parryStart = st.tick;
+      let dark = 0;
+      let white = 0;
+      for (let i = 0; i < 6 + LINGER; i++) {
+        tick();
+        expect([st.alive, st.walls.length]).toEqual([true, 1]);
+        for (const [k, q] of pixels(layer(r.scene))) {
+          const [x, y] = k.split(',').map(Number) as [number, number];
+          const [a, b] = axis === 'x' ? [x, y] : [y, x];
+          if (Math.abs(b + 0.5 - post) >= 5 || Math.abs(a + 0.5 - along) >= 7) {
+            if (PALM_COLORS.slice(1).includes(q.c)) white++;
+            continue;
+          }
+          expect(PALM_SHADED, `${axis}, ${high ? 'high' : 'low'}, tick ${i + 1}, ${k}`).toContain(q.c); // on the post (12 x 8 px) and next to it
+          dark++;
+        }
+      }
+      expect(dark, `${axis}, ${high ? 'high' : 'low'}`).toBeGreaterThan(200);
+      expect(white, `${axis}, ${high ? 'high' : 'low'}`).toBeGreaterThan(200);
     }
   });
 
@@ -805,8 +842,8 @@ describe('in the game', () => {
   }, 30_000);
 
   it('is chosen by the sim hero, not by a borrowed skin', async () => {
-    const knight = await startScene(run(false, { hero: 'knight', preview: { features: NEW, skin: 'monk' } }));
-    const monk = await startScene(run(false, { preview: { features: NEW, skin: 'knight' } }));
+    const knight = await startScene(run(false, { hero: 'knight', preview: { features: NEW, skin: 'monk', fx: false, light: false } }));
+    const monk = await startScene(run(false, { preview: { features: NEW, skin: 'knight', fx: false, light: false } }));
     for (const r of [knight, monk]) r.tick();
     expect((knight.scene as unknown as { palm: unknown }).palm).toBeNull();
     expect(view(monk.scene).info()).not.toBeNull();

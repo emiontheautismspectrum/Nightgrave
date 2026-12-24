@@ -272,7 +272,7 @@ describe('the legs of the run', () => {
 describe('the wiring', () => {
   it('he is drawn in his own views, with his own shadow and trail; he is still the same hero with the same hurtbox', () => {
     expect(HERO_VIEWS.knight).toMatchObject({ available: true, size: [24, 24], facings: 'dir3', shadow: 'hero_shadow_knight', dashTrail: 'knight_cloak_trail' });
-    expect(heroIds()).toEqual(['knight', 'wisp']);
+    expect(heroIds()[0]).toBe('knight');
     expect(TUNING.hero.radius).toBe(3);
     expect(poseKeys('knight', (k) => k in SPRITES).parry).toEqual({ side: 'knight_parry', down: 'knight_parry_dn', up: 'knight_parry_up' });
   });

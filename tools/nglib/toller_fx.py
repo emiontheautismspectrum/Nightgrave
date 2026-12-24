@@ -1,4 +1,4 @@
-"""The Toller's new rows and the U3b effect art (stage ART-B; dark: FEATURES.bossMotion / bossMoves).
+"""The Toller's new rows and the U3b effect art (stage ART-B; FEATURES.bossMotion / bossMoves, live since 0.11.0).
 
 - toller_tp_out / toller_tp_in (40x56, 4f each): the bell tolls and the figure fades to bone motes, and back (the
   peal's teleport).

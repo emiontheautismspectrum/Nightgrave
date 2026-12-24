@@ -2,8 +2,8 @@
  * Heroes as DATA. Every gameplay number of a hero lives in a HeroDef; the sim reads it through makeParams
  * (src/sim/params.ts) and dispatches on `ability.kind`, never on a hero name. Adding a hero = one HeroDef entry + art (+ a
  * new `ability` branch in the sim only if it brings a new mechanic). TUNING's fingerprint covers this file
- * (src/sim/replay.ts). A hero that ships DARK keeps his HeroDef in a feature block instead (FEATURES.newHeroes,
- * src/data/features.ts): with the flag off nothing here knows him.
+ * (src/sim/replay.ts). A hero that ships DARK keeps his HeroDef in a feature block instead (src/data/features.ts): with the
+ * flag off nothing here knows him. The Mage and the Monk still live in theirs, FEATURES.newHeroes (on since 0.11.0).
  */
 import { FEATURES, type Features } from './features';
 
@@ -13,10 +13,10 @@ import { FEATURES, type Features } from './features';
  */
 export const HERO_IDS = ['knight', 'wisp', 'mage', 'monk'] as const;
 export type HeroId = (typeof HERO_IDS)[number];
-/** The heroes of FEATURES.newHeroes: known only while that flag is on, their HeroDefs live in the block. */
+/** The heroes of FEATURES.newHeroes (on since 0.11.0): known only while that flag is on, their HeroDefs live in the block. */
 export const NEW_HERO_IDS = ['mage', 'monk'] as const satisfies readonly HeroId[];
 export type NewHeroId = (typeof NEW_HERO_IDS)[number];
-/** The heroes of the live game (the table `HEROES`). */
+/** The heroes of the table `HEROES`, whatever the flags. */
 export type ShippedHeroId = Exclude<HeroId, NewHeroId>;
 /** Test-only hero: the pre-heroes rules (full circle, radius 22, no ability). Never in HERO_IDS, never in a replay. */
 export type TestHeroId = 'classic';

@@ -1,7 +1,7 @@
 /**
  * The Mage's ward as drawn (pure: no Phaser, unit-tested by tests/mage_look.test.ts; WardView in src/render/wardView.ts puts
- * it on the screen). FEATURES.newHeroes, dark. It is the only way to read her rules, so it looks the same with and without
- * the effects v2 layer: her glyph (assets: `mage_ward`) on a faint floor that is exactly the reach of the sim, and round it
+ * it on the screen). It is the only way to read her rules, so it looks the same with and without the effects v2 layer and
+ * under every setting: her glyph (assets: `mage_ward`) on a faint floor that is exactly the reach of the sim, and round it
  * a clock of eight strokes that go out clockwise with the time the ward has left.
  *
  * It must not be taken for anything else on the ground: a rune telegraph is violet and sits on a rune stone, a blood sigil

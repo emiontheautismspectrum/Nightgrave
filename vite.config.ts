@@ -87,6 +87,7 @@ export default defineConfig(({ mode }) => {
       rollupOptions: { input: Object.fromEntries(['index', 'privacy', 'rules', 'credits', 'license'].map((n) => [n, resolve(__dirname, `${n}.html`)])) },
     },
     plugins: [headers(env.VITE_API_BASE ?? process.env.VITE_API_BASE ?? ''), pageMeta(env.VITE_SITE_URL ?? process.env.VITE_SITE_URL)],
-    test: { include: ['tests/**/*.test.ts', 'server/test/**/*.test.ts'], environment: 'node' },
+    // 30 s: some tests play whole runs with the effects and the light on and need 2.5 to 5 s on a busy machine (the default limit is 5 s)
+    test: { include: ['tests/**/*.test.ts', 'server/test/**/*.test.ts'], environment: 'node', testTimeout: 30_000 },
   };
 });

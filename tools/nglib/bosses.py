@@ -1,7 +1,7 @@
-"""Boss and pickup sprites (Stage 4). Original designs.
+"""The Eye Sentinel, its beam and the pickups (Stage 4). Original designs.
 
-Boss bodies use dark stone, bone and violet_dark only; bright violet and blood red appear only where a frame is a
-telegraph (the eye's charge, the lich's cast) and in the beam. Bodies are never lethal (projectiles and beams are).
+The body uses dark stone, bone and violet_dark only; bright violet and blood red appear only where a frame is a
+telegraph (the eye's charge) and in the beam. Bodies are never lethal (projectiles and beams are).
 Pickups: teal = Slow Time, gold = Double Score.
 """
 import math
@@ -95,100 +95,6 @@ def eye_beam():
     return frames
 
 
-# ---------------------------------------------------------------- lich mage 32x40
-
-def _lich(i=0, arms=0, glow=None, flash=False, show=1.0, tilt=0):
-    """A tall robed lich: violet_dark robe, bone skull under a peaked hood, a bone crown of three spikes,
-    a stone staff topped with a bone ring."""
-    W_, H_ = 32, 40
-    a = C.new(W_, H_)
-    xx, yy = C.grid(W_, H_)
-    sway = (0, 1, 0, -1)[i % 4]
-    cx = 16
-    # robe: widening trapezoid with a ragged hem
-    robe = (yy >= 12) & (yy <= 37) & (np.abs(xx - cx - sway * (yy - 12) / 26) <= 3 + (yy - 12) * 0.36)
-    hem = (yy > 34) & (((xx.astype(int) + i) % 4) == 0)
-    a[robe & ~hem] = C.ci("violet_dark")
-    a[robe & ~hem & ((xx - cx) > 2)] = C.ci("bg1")  # shade side
-    # hood
-    hood = ((xx - cx) / 5.5) ** 2 + ((yy - 10) / 6) ** 2 <= 1
-    a[hood] = C.ci("violet_dark")
-    a[hood & ((xx - cx) > 2.5)] = C.ci("bg1")
-    C.line(a, cx, 2, cx - 1, 5, "violet_dark")  # peak
-    # skull face
-    face = ((xx - cx) / 3) ** 2 + ((yy - 11) / 3.4) ** 2 <= 1
-    a[face] = C.ci("bone")
-    C.put(a, cx - 2, 10, "bg0")
-    C.put(a, cx + 1, 10, "bg0")
-    a[13, cx - 1:cx + 1] = C.ci("stone")
-    # crown: three bone spikes over the hood
-    for dx, h in ((-3, 3), (0, 4), (3, 3)):
-        C.line(a, cx + dx, 5, cx + dx, 5 - h, "bone")
-    # staff on the left, held by a bony hand
-    lift = arms * 2
-    C.line(a, 7, 14 - lift, 7 + tilt, 38, "stone")
-    C.disc(a, 7, 11 - lift, 2.4, "bone")
-    C.disc(a, 7, 11 - lift, 1.1, glow or "bg0")
-    C.put(a, 8, 20 - lift, "bone")
-    # right hand: raised when casting
-    if arms:
-        C.line(a, cx + 4, 18, cx + 7, 16 - arms * 2, "violet_dark")
-        C.put(a, cx + 7, 15 - arms * 2, "bone")
-        if glow:
-            C.disc(a, cx + 8, 13 - arms * 2, 1.5, glow)
-    else:
-        C.put(a, cx + 5, 24, "bone")
-    a = C.outline(a, color="bg0")
-    if glow and arms >= 2:
-        a = C.halo(a, glow, phase=i)
-    if flash:
-        a[(a != C.T) & (a != C.ci("bg0"))] = C.ci("bone")
-    if show < 1.0:
-        a = C.dither_out(a, show, ox=i, oy=i * 2)
-    return a
-
-
-def lich_mage_idle():
-    return [_lich(i) for i in range(4)]
-
-
-def lich_mage_cast():
-    return [_lich(k, arms=k + 1 if k < 3 else 3, glow="violet" if k >= 1 else None) for k in range(4)]
-
-
-def _ash(a, k, rising=True):
-    """Violet_dark ash motes around a (dis)appearing lich."""
-    for j in range(6):
-        x = 6 + (j * 5 + k * 3) % 20
-        y = 36 - ((j * 7 + k * 6) % 30) if rising else 8 + ((j * 7 + k * 6) % 30)
-        C.put(a, x, y, "violet_dark")
-    return a
-
-
-def lich_mage_teleport_out():
-    return [_ash(_lich(k, show=1 - (k + 1) / 5), k) for k in range(4)]
-
-
-def lich_mage_teleport_in():
-    return [_ash(_lich(k, show=(k + 1) / 4), k, rising=False) for k in range(4)]
-
-
-def lich_mage_hit():
-    return [_lich(0, flash=True), _lich(1, tilt=1)]
-
-
-def lich_mage_death():
-    frames = []
-    for k in range(6):
-        a = _lich(k % 4, tilt=min(4, k), show=1 - k / 6.5)
-        # the robe collapses: shift the body down as it fades
-        sh = min(8, k * 2)
-        b = C.new(32, 40)
-        b[sh:, :] = a[:40 - sh, :]
-        frames.append(_ash(b, k))
-    return frames
-
-
 # ---------------------------------------------------------------- pickups 12x12
 
 def _pickup(kind, i):
@@ -238,12 +144,6 @@ SPRITES = {
     "eye_sentinel_hit": eye_sentinel_hit,
     "eye_sentinel_death": eye_sentinel_death,
     "eye_beam": eye_beam,
-    "lich_mage_idle": lich_mage_idle,
-    "lich_mage_cast": lich_mage_cast,
-    "lich_mage_teleport_out": lich_mage_teleport_out,
-    "lich_mage_teleport_in": lich_mage_teleport_in,
-    "lich_mage_hit": lich_mage_hit,
-    "lich_mage_death": lich_mage_death,
     "pickup_slow_time": pickup_slow_time,
     "pickup_double_score": pickup_double_score,
     "pickup_glow": pickup_glow,

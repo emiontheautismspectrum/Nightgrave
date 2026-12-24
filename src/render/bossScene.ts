@@ -1,5 +1,5 @@
 /**
- * THE ARENA REACTS TO A BOSS (stage U5d, part of the FX_V2 layer: dark, render-only; docs/ASSETS_SPEC.md "Boss scene").
+ * THE ARENA REACTS TO A BOSS (stage U5d, part of the FX_V2 layer; render-only; docs/ASSETS_SPEC.md "Boss scene").
  * One scene in four moments, `none -> dread -> fight -> relief -> none`:
  *   A. the lamps die, a dusk falls on the floor; when the boss is dead they return one after another;
  *   B. the clearing comes alive (birds leave, the far trees sway, mist gathers at the edges), then calms;
@@ -362,8 +362,8 @@ export const coldX = (x0: number, dx: number): number => Math.round(Math.max(130
 export const coldY = (y0: number, dy: number): number => Math.round(y0 > 135 ? y0 - 8 - dy : y0 + dy);
 export const WISP_TICKS = 46;
 export const WISP_RISE = 34;
-/** The Lich King has two of the wisps; the other two are motes of his own flame (teal). */
-export const wispCount = (king: boolean): number => (king ? 2 : 4);
+/** The first two of WISPS are pale wisps; the other two are motes of the Lich King's own flame (teal). */
+export const WISP_PALE = 2;
 /** Progress of wisp `i` (-1 = none); the echo is a single one. */
 export function wispTrip(s: BossScene, i: number): number {
   if (s.phase === 'dread' && s.echo < 0) {

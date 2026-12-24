@@ -2,10 +2,9 @@
  * Boss art and animation as pure data (no Phaser; render-only: it READS sim state and params, never writes them).
  * BossView turns the results into sprites.
  *
- * DARK ART (stage ART-B): the redrawn bosses are drawn only in a flagged run (`useNewBossArt`). A production run
- * (no flags) goes through `legacyPose`, which is the frame choice of the code before this stage, line for line
- * (tests/boss_art.test.ts compares it tick by tick with a frozen copy), so it draws exactly the old sprites: the Eye
- * and the old `lich_mage_*`. The Thorn Mother and the Toller exist only in flagged runs.
+ * One look per boss, whatever rules a run has (stage ART-B, live since 0.11.0): the Eye as he always was, the Lich King, the
+ * Thorn Mother, the Toller. (The first Lich, `lich_mage_*`, left the atlas with 0.11.0: nothing but a run without the new
+ * boss rules drew it any more.)
  *
  * Every animation state comes from the sim: the tick, the attack and its phases (tpOut / tpIn / windStart / fire), the
  * hit and death ticks, and two things the view remembers in a `BossMemo`: the last two sim positions (the Eye's
@@ -17,12 +16,7 @@ import { ticks } from '../sim/params';
 import type { SimParams } from '../sim/params';
 import type { Boss, BossKind, BossPattern, Ring, SimEvent, SimState } from '../sim/state';
 
-/** Is the new boss art drawn? Any new boss row, the boss motion or the boss moves (all dark until 0.11.0). */
-export function useNewBossArt(p: Pick<SimParams, 'thorn' | 'toller' | 'motion' | 'moves'>): boolean {
-  return p.thorn !== null || p.toller !== null || p.motion !== null || p.moves !== null;
-}
-
-export type BossFamily = 'eye_sentinel' | 'lich_mage' | 'lich_king' | 'thorn_mother' | 'toller';
+export type BossFamily = 'eye_sentinel' | 'lich_king' | 'thorn_mother' | 'toller';
 
 /** Per boss kind: the sprite family, the banner key, the anchor of the body (origin) and its translucency box. */
 export interface BossLook {
@@ -40,16 +34,14 @@ export interface BossLook {
 }
 
 /** EXHAUSTIVE: a new kind must get its own look here (never another boss's art, banner or box). */
-export function bossLook(kind: BossKind, newArt = false): BossLook {
+export function bossLook(kind: BossKind): BossLook {
   switch (kind) {
     case 'eye':
       return { name: 'eye_sentinel', banner: 'boss.eye', originX: 0.5, originY: 0.5, dy: 0, box: [-22, -20, 22, 22], hovers: true };
     case 'lich':
-      // the new Lich King (40 x 64) is anchored as the old lich is: its crown tip 36 px above the sim position and
-      // the cloak's hem (row 40) 4 px below it, exactly where the old robe's top and hem are; the smoke tail trails
-      // below the hem, so the body still sorts by the hem (a hero in front of the tail is drawn over it)
-      if (newArt) return { name: 'lich_king', banner: 'boss.lich', originX: 0.5, originY: 36 / 64, dy: 0, box: [-17, -36, 18, 28], base: 4, hovers: false };
-      return { name: 'lich_mage', banner: 'boss.lich', originX: 0.5, originY: 1, dy: 4, box: [-12, -36, 12, 4], hovers: false };
+      // 40 x 64: the crown's tip is 36 px above the sim position and the cloak's hem (row 40) 4 px below it; the smoke tail
+      // trails below the hem, so the body sorts by the hem (a hero in front of the tail is drawn over it)
+      return { name: 'lich_king', banner: 'boss.lich', originX: 0.5, originY: 36 / 64, dy: 0, box: [-17, -36, 18, 28], base: 4, hovers: false };
     case 'thorn':
       // her chest core (row 22 of 64, where the shots leave) at the sim position; the gown widens to the ground below
       return { name: 'thorn_mother', banner: 'boss.thorn', originX: 0.5, originY: 22 / 64, dy: 0, box: [-24, -22, 24, 42], hovers: false };
@@ -162,62 +154,11 @@ export interface BossPose {
 
 const clampProg = (t: number, s0: number, s1: number, n: number): number => Math.max(0, Math.min(n - 1, Math.floor(((t - s0) / Math.max(1, s1 - s0)) * n)));
 
-/**
- * The frame choice of the code BEFORE the boss art stage (the production path), kept line for line: the old families,
- * the old rows, the old `rise` and alpha.
- */
-function legacyPose(st: SimState, p: SimParams, b: Boss): BossPose {
-  const t = st.tick;
-  const L = bossLook(b.kind, false);
-  const name = L.name;
-  const eye = b.kind === 'eye';
-  const lich = b.kind === 'lich';
-  const a = b.attack;
-  const prog = (s0: number, s1: number, n: number) => Math.max(0, Math.min(n - 1, Math.floor(((t - s0) / Math.max(1, s1 - s0)) * n)));
-  let f: [string, number];
-  let alpha = 1;
-  let rise = 0;
-  // the idle frame: the Toller's bell swings on its beat (centre, right, centre, left over two beats), the others loop
-  const beat = b.kind === 'toller' && p.toller ? Math.max(1, Math.round(p.toller.beatTicks)) : 0;
-  const phase = beat ? ((((t - b.introEnd + beat / 4) % (2 * beat)) + 2 * beat) % (2 * beat)) : 0; // an extreme on every beat
-  const idle = (): [string, number] => [`${name}_idle`, beat ? (Math.floor(phase / (beat / 2)) + 1) & 3 : (t >> 3) & 3];
-  if (b.deathTick >= 0) f = [`${name}_death`, prog(b.deathTick, b.deathTick + ticks(p.bosses.deathSeconds), 6)];
-  else if (t < b.introEnd) {
-    // intro: the eye rises from behind the tree line, the lich materialises at the portal, the new bosses rise out
-    // of the ground (dithered in)
-    if (eye) {
-      f = [`${name}_idle`, (t >> 3) & 3];
-      rise = Math.round((1 - (t - b.start) / Math.max(1, b.introEnd - b.start)) * 40);
-      alpha = Math.min(1, (t - b.start) / 40);
-    } else if (lich) f = [`${name}_teleport_in`, prog(b.start, b.introEnd, 4)];
-    else {
-      f = [`${name}_death`, 5 - prog(b.start, b.introEnd, 6)];
-      rise = -Math.round((1 - (t - b.start) / Math.max(1, b.introEnd - b.start)) * 8);
-    }
-  } else if (b.hitTick >= 0 && t - b.hitTick < HIT_TICKS) f = [`${name}_hit`, (t - b.hitTick) < HIT_TICKS / 2 ? 0 : 1];
-  else if (a && b.kind === 'thorn' && a.tpIn > a.tpOut && t < a.windStart) {
-    // FEATURES.bossMotion: roots pull her down [tpOut, tpIn) (gone at tpIn), she rises at the new spot [tpIn, windStart)
-    const sinking = t < a.tpIn;
-    const k = sinking ? (t - a.tpOut) / Math.max(1, a.tpIn - a.tpOut) : 1 - (t - a.tpIn) / Math.max(1, a.windStart - a.tpIn);
-    f = [`${name}_death`, Math.min(5, Math.floor(k * 6))];
-    rise = -Math.round(k * 8);
-    alpha = 1 - k;
-  } else if (a && lich && t < a.tpIn) f = [`${name}_teleport_out`, prog(a.tpOut, a.tpIn, 4)];
-  else if (a && lich && t < a.windStart) f = [`${name}_teleport_in`, prog(a.tpIn, a.windStart, 4)];
-  else if (a && t >= a.windStart) f = [eye ? `${name}_charge` : `${name}_cast`, prog(a.windStart, a.fire, eye ? 3 : 4)];
-  else f = idle();
-  // FEATURES.bossMotion: the drifting bodies bob (RENDER ONLY: the sim position carries no bob)
-  const drift = p.motion && (eye || lich) ? (eye ? p.motion.eye : p.motion.lich) : null;
-  if (drift && b.deathTick < 0 && t >= b.introEnd) rise += Math.round(Math.sin((2 * Math.PI * (t - b.introEnd)) / Math.max(1, drift.bobSeconds * TICK_RATE)) * drift.bobPx);
-  return { key: f[0], frame: f[1], alpha, rise, dx: 0, dy: 0, visible: true };
-}
-
 /** Sink slots: six frames, then one slot under the ground (not drawn). */
 const SINK_SLOTS = 7;
 
 /**
- * The body's sprite for this state. `motion`: the render motion is on (EFFECTS HIGH). With the flags off this is the
- * old frame choice exactly; with any boss flag on, the new families and rows:
+ * The body's sprite for this state. `motion`: the render motion is on (EFFECTS HIGH). In this order:
  * death; intro (the Lich re-forms, the Thorn Mother emerges, the Toller fades in); the Toller's teleport; hit; the
  * Thorn Mother's sink / under ground / emerge; the Lich's teleport out / in; the cast row of the attack's pattern
  * (hedge, grasp and chains have their own rows); idle.
@@ -225,10 +166,8 @@ const SINK_SLOTS = 7;
 export function bossPose(st: SimState, p: SimParams, memo: BossMemo, motion = true): BossPose | null {
   const b = st.boss;
   if (!b) return null;
-  if (!useNewBossArt(p)) return legacyPose(st, p, b);
   const t = st.tick;
-  const L = bossLook(b.kind, true);
-  const name = L.name;
+  const name = bossLook(b.kind).name;
   const a = b.attack;
   const out: BossPose = { key: `${name}_idle`, frame: 0, alpha: 1, rise: 0, dx: 0, dy: 0, visible: true };
   const set = (row: string, frame: number): void => {
@@ -288,19 +227,19 @@ export const LINK_STEP = 5;
 const MAX_LINKS = 96;
 
 /**
- * The effect sprites of the boss moves (new art; all of these exist only in flagged runs): the Toller's fading figure
+ * The effect sprites of the boss moves: the Toller's fading figure
  * at the spot it left, the Lich's soulfire embers, bone hands in their red crack rings (winding up, then lit until
  * they burst), and the chain: links flying from the Toller's hand to the spot over the telegraph, then from the hand
  * to the bound hero with two coils round him.
  */
-export function bossFx(st: SimState, p: SimParams, memo: BossMemo): BossSprite[] {
+export function bossFx(st: SimState, memo: BossMemo): BossSprite[] {
   const out: BossSprite[] = [];
   const b = st.boss;
-  if (!b || !useNewBossArt(p)) return out;
+  if (!b) return out;
   const t = st.tick;
   const a = b.attack;
   if (b.kind === 'toller' && b.deathTick < 0 && t >= memo.tpTick && t - memo.tpTick < TOLLER_TP_TICKS) {
-    const L = bossLook('toller', true);
+    const L = bossLook('toller');
     out.push({ key: 'toller_tp_out', frame: clampProg(t, memo.tpTick, memo.tpTick + TOLLER_TP_TICKS, 4), x: memo.tpX, y: memo.tpY, alpha: 1, base: memo.tpY + L.box[3], ox: L.originX, oy: L.originY });
   }
   const hand = (x: number, y: number, k: number): void => {

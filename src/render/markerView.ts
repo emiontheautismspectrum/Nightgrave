@@ -1,5 +1,5 @@
 /**
- * The edge markers of the effects look (FX_V2 / `?fx=2` only; pure, no Phaser; render-only): the raw list of
+ * The edge markers of the effects look (they come with FX_V2; pure, no Phaser; render-only): the raw list of
  * src/render/edgeMarkers.ts with neighbours merged, and the shapes to draw. The old look draws the raw list itself.
  *
  * THE PROMISE (tests/marker_view.test.ts asserts it on every tick of whole bot runs): every raw marker is drawn, or a

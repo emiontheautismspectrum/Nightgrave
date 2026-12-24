@@ -1,11 +1,11 @@
 /**
  * The dash of the Knight (the shield ram) and of the Monk (the ink cloud): src/render/dashFx.ts, dashArt.ts, dashFxView.ts.
- * They are drawn only while FEATURES.newHeroes is on; the describe block at the end holds both states of the flag.
+ * They are drawn while FEATURES.newHeroes is on (production); the describe block at the end holds both states of the flag.
  * First the pure half, then the real GameScene on tests/fake_phaser.ts. (What a dash DOES is the sim's and is not here.)
  */
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import atlas from '../assets/atlas/nightgrave.json';
-import { FEATURES, withFeatures } from '../src/data/features';
+import { withFeatures } from '../src/data/features';
 import type { HeroId } from '../src/data/heroes';
 import { CLOUDS, INK, SMALL_CLOUD } from '../src/render/dashArt';
 import { cloudAt, cloudBody, cloudFloor, DASH_FX, DASH_COLORS, DashTrack, ghostAt, ramFloor, ramShield, ramShown } from '../src/render/dashFx';
@@ -319,7 +319,7 @@ const pixels = (o: FakeObject | undefined): Map<string, { c: number; a: number }
 };
 async function hands(hero: HeroId, o: Partial<LookRun> & { fx?: boolean; skin?: HeroId; dark?: boolean } = {}): Promise<Hands> {
   const { fx, skin, dark, ...r } = o;
-  const run = await startScene({ seed: 5, hero, ...r, preview: { features: dark ? withFeatures() : NEW, ...(fx ? { fx } : {}), ...(skin ? { skin } : {}) } });
+  const run = await startScene({ seed: 5, hero, ...r, preview: { features: dark ? withFeatures() : NEW, fx: !!fx, light: false, ...(skin ? { skin } : {}) } });
   const { InputCollector } = await import('../src/render/input');
   const go = { cursor: false, mx: 0, my: 0, buttons: 0 };
   InputCollector.prototype.sample = () => {
@@ -555,11 +555,10 @@ describe('the flag (FEATURES.newHeroes)', () => {
     return { ...n, view: !!h.scene.dashFx };
   };
 
-  it('is off in production, and a run without a preview has the old dash', async () => {
-    expect(FEATURES.newHeroes.enabled).toBe(false);
+  it('is on in production: a run without a preview has the new dash', async () => {
     const run = await startScene({ seed: 5, hero: 'knight', idle: true });
     run.tick();
-    expect((run.scene as unknown as Inner).dashFx).toBeNull();
+    expect((run.scene as unknown as Inner).dashFx).not.toBeNull();
   });
 
   for (const fx of [false, true]) {

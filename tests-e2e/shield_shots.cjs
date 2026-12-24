@@ -1,6 +1,6 @@
 /**
  * Review pictures of the golden magic shield (src/render/knightShield.ts, FX_V2): docs/screenshots/h2_shield/. Staged on
- * the lab of tests-e2e/fx_lab.cjs (?fx=2, a fixed seed, clock and dice): the Knight stands on a chosen spot, the
+ * the lab of tests-e2e/fx_lab.cjs (the live look, a fixed seed, clock and dice): the Knight stands on a chosen spot, the
  * director is silenced and the threats are put where they are wanted. tools/shield_sheet.py puts the frames together.
  * Run: node tests-e2e/shield_shots.cjs
  */
@@ -42,7 +42,7 @@ async function stage() {
   let fails = 0;
   try {
     const open = async (o = {}) => {
-      const p = await L.open(browser, { url: srv.url, date: '2026-11-02T12:00:00Z', query: 'play=1&fx=2', ...o });
+      const p = await L.open(browser, { url: srv.url, date: '2026-11-02T12:00:00Z', query: 'play=1', ...o });
       await p.page.evaluate(stage);
       const t = {
         ...p,

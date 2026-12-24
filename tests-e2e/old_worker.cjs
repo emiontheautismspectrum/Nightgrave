@@ -5,7 +5,9 @@
  * - the POST /api/submit body the client really sends is handed to the OLD Worker's own code (by default the commit before the last CLIENT_VERSION change, checked out
  *   in a temporary git worktree, run against an in-memory D1), and its real response goes back to the page;
  * - expected: the old Worker refuses it as outdated (409) with zero rows written, and the client shows the graceful
- *   "GAME UPDATED: RELOAD THE PAGE" message. Zero CSP violations (the production CSP is applied to every document).
+ *   "GAME UPDATED: RELOAD THE PAGE" message. Zero CSP violations (the production CSP is applied to every document);
+ * - the same body as a run of every other hero: refused, nothing written; and with submissions paused in the old Worker (the
+ *   cut-over of docs/RELEASE_0_11_0.md) every one of them gets `paused` (503) before any other check.
  * Run: node tests-e2e/old_worker.cjs [git ref of the old Worker, default: the commit before the last CLIENT_VERSION change]
  */
 const { chromium } = require('playwright');
@@ -35,8 +37,17 @@ import { readFileSync } from 'node:fs';
 import { handle, type Env } from './server/src/index';
 import { makeD1 } from './server/test/d1shim';
 const d = makeD1();
-const env = { DB: d.DB, ADMIN_TOKEN: 'a'.repeat(40), IP_SALT: 'salt-0123456789abcdef', VERIFIER_TOKEN: 'v'.repeat(40), ALLOWED_ORIGINS: 'http://localhost:5173' } as unknown as Env;
-const req = new Request('https://api.test/api/submit', { method: 'POST', headers: { 'Content-Type': 'application/json', Origin: 'http://localhost:5173', 'CF-Connecting-IP': '10.0.0.1' }, body: readFileSync(process.argv[2], 'utf8') });
+const sent = JSON.parse(readFileSync(process.argv[2], 'utf8'));
+const env = { DB: d.DB, SUBMISSIONS_ENABLED: process.argv[4] ?? 'true', ADMIN_TOKEN: 'a'.repeat(40), IP_SALT: 'salt-0123456789abcdef', VERIFIER_TOKEN: 'v'.repeat(40), ALLOWED_ORIGINS: 'http://localhost:5173' } as unknown as Env;
+// (the hero byte of the log is the third one: the same inputs as a run of another hero)
+const hero = Number(process.argv[3] ?? 0);
+if (hero) {
+  const b = Uint8Array.from(atob(sent.replay), (c) => c.charCodeAt(0));
+  b[2] = hero;
+  sent.hero = ['knight', 'wisp', 'mage', 'monk'][hero];
+  sent.replay = btoa(String.fromCharCode(...b));
+}
+const req = new Request('https://api.test/api/submit', { method: 'POST', headers: { 'Content-Type': 'application/json', Origin: 'http://localhost:5173', 'CF-Connecting-IP': '10.0.0.1' }, body: JSON.stringify(sent) });
 const r = await handle(req, env);
 const rows = (d.raw.prepare('SELECT COUNT(*) AS n FROM entries').get() as { n: number }).n;
 console.log('RESULT ' + JSON.stringify({ status: r.status, ct: r.headers.get('Content-Type'), body: await r.text(), rows }));
@@ -57,6 +68,13 @@ console.log('RESULT ' + JSON.stringify({ status: r.status, ct: r.headers.get('Co
   const foreign = [];
   let old = null;
   let sent = null;
+  /** The answer of the OLD Worker's real code to the client's body, as a run of hero `n`, with submissions on or paused. */
+  const askOld = (n = 0, enabled = 'true') => {
+    const f = path.join(wt, 'body.json');
+    fs.writeFileSync(f, sent);
+    const out = execFileSync(process.execPath, [VITE_NODE_BIN, 'old_submit.ts', f, String(n), enabled], { cwd: wt }).toString();
+    return JSON.parse(/RESULT (.*)/.exec(out)[1]);
+  };
   try {
     await sleep(2500);
     const browser = await chromium.launch();
@@ -72,10 +90,7 @@ console.log('RESULT ' + JSON.stringify({ status: r.status, ct: r.headers.get('Co
       if (url.startsWith(`${API}/api/submit`)) {
         // the client's real submission, answered by the OLD Worker's real code
         sent = route.request().postData();
-        const f = path.join(wt, 'body.json');
-        fs.writeFileSync(f, sent);
-        const out = execFileSync(process.execPath, [VITE_NODE_BIN, 'old_submit.ts', f], { cwd: wt }).toString();
-        old = JSON.parse(/RESULT (.*)/.exec(out)[1]);
+        old = askOld();
         return route.fulfill({ status: old.status, contentType: old.ct ?? 'application/json', body: old.body });
       }
       if (url.startsWith(`${API}/api/daily/me`)) return route.fulfill(json({ verifiedScore: null, verifiedRank: null, pending: false, serverNow: now.toISOString() }));
@@ -115,6 +130,12 @@ console.log('RESULT ' + JSON.stringify({ status: r.status, ct: r.headers.get('Co
     ok(body.clientVersion === require('node:fs').readFileSync(path.join(ROOT, 'src', 'shared', 'version.ts'), 'utf8').match(/CLIENT_VERSION = '([^']+)'/)[1] && body.hero === 'knight', `the new client sent its submission (client ${body.clientVersion}, hero ${body.hero})`);
     ok(old && old.status === 409 && JSON.parse(old.body).reason === 'outdated', `the old Worker refused it as outdated (${old && old.status} ${old && old.body})`);
     ok(old && old.rows === 0, 'the old Worker wrote nothing (0 rows)');
+    for (const [n, hero] of ['knight', 'wisp', 'mage', 'monk'].entries()) {
+      const [open, paused] = [askOld(n), askOld(n, 'false')];
+      const why = (r) => JSON.parse(r.body).reason;
+      ok(open.status >= 400 && open.rows === 0 && ['outdated', 'invalid'].includes(why(open)), `a ${hero} run, submissions on: refused (${open.status} ${why(open)}), 0 rows`);
+      ok(paused.status === 503 && paused.rows === 0 && why(paused) === 'paused', `a ${hero} run, submissions paused: ${paused.status} ${why(paused)}, 0 rows`);
+    }
     await page.screenshot({ path: path.join(os.tmpdir(), 'old_worker_submit.png') });
     const shown = await page.evaluate(() => window.__ngDebug?.submitStatus ?? null);
     ok(shown === 'GAME UPDATED: RELOAD THE PAGE', `the client shows the graceful message ("${shown}")`);

@@ -243,9 +243,9 @@ describe('the frames of the Monk', () => {
 });
 
 describe('the wiring', () => {
-  it('the skin is available with views of his own; the hero stays dark (FEATURES.newHeroes)', () => {
+  it('he is a hero of the live game (FEATURES.newHeroes), drawn in views of his own', () => {
     expect(HERO_VIEWS.monk).toMatchObject({ available: true, size: [20, 20], facings: 'dir3', dashTrail: 'knight_cloak_trail' }); // (gray: the plain trail is a flame)
-    expect(heroIds()).toEqual(['knight', 'wisp']);
+    expect(heroIds()[3]).toBe('monk');
     const has = (k: string): boolean => k in SPRITES;
     expect(poseKeys('monk', has).parry).toEqual({ side: 'monk_parry', down: 'monk_parry_dn', up: 'monk_parry_up' });
     expect(resolveKey('monk', 'death', 'up', has)).toBe('monk_death');

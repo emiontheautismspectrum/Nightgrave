@@ -8,7 +8,7 @@ import { dcos, dsin, rotate } from './dmath';
 import { ticks, tollerMoves, type SimParams } from './params';
 import { nextFloat, range } from './rng';
 import type { Beam, Boss, BossAttack, BossKind, BossPattern, Chain, SimState } from './state';
-import { beatTicks, beginNewAttack, launchNew, newBossClear, newPatternTable, onBeat, runPending } from './newBosses';
+import { aimAt, beatTicks, beginNewAttack, launchNew, newBossClear, newPatternTable, onBeat, runPending } from './newBosses';
 import { breakBound, earlierHazardsAlive, isTollerMove, mustWait, ringBlocks, startableMove } from './tollerMoves';
 import { lichMoveTable, lichMoveWindup, prepareGrasp } from './lichMoves';
 import { emergeSpot, moveBoss, sinkDue } from './bossMotion';
@@ -309,14 +309,17 @@ function beginAttack(s: SimState, p: SimParams, b: Boss, force?: ForceAttack): v
  * A swinging beam's turn (sign) when its start line is offset by `q` x the distance from the hero's direction (unit
  * ux, uy from the body). Only while FEATURES.bossMotion (or bossMoves) is enabled, where a body can stand anywhere in
  * its band: if the point the hero must walk to (just behind the start line, the side the beam turns away from) lies
- * outside the hero's area, the beam turns the other way (the hero's other side), so walking always answers it.
- * Otherwise `sign` as drawn. No PRNG draw.
+ * outside the hero's area, the beam turns the other way (the hero's other side), so walking always answers it. If that
+ * holds for BOTH sides (the hero in a corner), it is the side with the shorter walk along an arena edge.
+ * Otherwise `sign` as drawn. No PRNG draw. (With both blocks off: the rules of 0.10.0, which old replays need.)
  */
 export function reachableBeamSign(s: SimState, p: SimParams, b: Boss, ux: number, uy: number, q: number, sign: number, halfWidth: number): number {
   if (!p.motion && !p.moves) return sign;
   const h = s.hero;
   const cs = Math.sqrt(1 - q * q);
-  const reachable = (sg: number): boolean => {
+  const i = p.heroInset;
+  /** [can he walk straight behind the line?, else the walk along one arena edge that gets him there (px; Infinity: none)] */
+  const way = (sg: number): [boolean, number] => {
     const dx = ux * cs + uy * sg * q;
     const dy = -ux * sg * q + uy * cs;
     const nx = dy * sg; // the side the beam turns away from
@@ -324,10 +327,18 @@ export function reachableBeamSign(s: SimState, p: SimParams, b: Boss, ux: number
     const need = Math.max(0, -((h.x - b.x) * nx + (h.y - b.y) * ny)) + p.heroRadius + halfWidth + 4;
     const ex = h.x + nx * need;
     const ey = h.y + ny * need;
-    const i = p.heroInset;
-    return ex >= p.x0 + i && ex <= p.x1 - i && ey >= p.y0 + i && ey <= p.y1 - i;
+    const along = (n: number, room: number): number => (Math.abs(n) * room >= need ? need / Math.abs(n) : Infinity);
+    return [
+      ex >= p.x0 + i && ex <= p.x1 - i && ey >= p.y0 + i && ey <= p.y1 - i,
+      Math.min(along(nx, nx > 0 ? p.x1 - i - h.x : h.x - p.x0 - i), along(ny, ny > 0 ? p.y1 - i - h.y : h.y - p.y0 - i)),
+    ];
   };
-  return reachable(sign) || !reachable(-sign) ? sign : -sign;
+  const [drawn, drawnEdge] = way(sign);
+  const [other, otherEdge] = way(-sign);
+  if (drawn || other) return drawn ? sign : -sign;
+  // in a corner the straight way ends a few px outside on BOTH sides (the line is almost parallel to the edge he stands
+  // at): the side with the shorter walk along an edge is the one that is really open
+  return drawnEdge <= otherEdge ? sign : -sign;
 }
 
 /** Fix what the wind-up shows: the beam's start line, or the spawn points. Called when the wind-up starts. */
@@ -341,7 +352,9 @@ function prepareTelegraph(s: SimState, p: SimParams, b: Boss, a: BossAttack): vo
     // start line offset from the hero by a reachable 18-34 px (perpendicular), sweeping towards and past him;
     // everything behind the start line is safe for the whole sweep (it only rotates away from it)
     const q = Math.min(0.93, range(s, c.offsetMinPx, c.offsetMaxPx) / r);
-    const [ux, uy] = [dx / r, dy / r];
+    // a hero exactly on the body's centre: straight down, like every other shot of a boss (a line without a direction is
+    // drawn nowhere and hits everywhere). With both blocks off: the rules of 0.10.0, which old replays need
+    const [ux, uy] = p.motion || p.moves ? aimAt(s, b.x, b.y) : [dx / r, dy / r];
     const sign = reachableBeamSign(s, p, b, ux, uy, q, nextFloat(s) < 0.5 ? -1 : 1, c.halfWidth);
     const cs = Math.sqrt(1 - q * q);
     // rotate the hero direction by -sign * asin(q)

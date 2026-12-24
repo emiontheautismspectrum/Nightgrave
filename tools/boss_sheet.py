@@ -184,7 +184,7 @@ def build():
 def silhouettes():
     """The squint test of the whole cast: every boss as a flat silhouette at 1x and 2x (can each be named from its
     outline alone?), then the idle sprites at 1x on the four floor tones."""
-    names = [n for n in ("eye_sentinel_idle", "lich_mage_idle", "lich_king_idle", "thorn_mother_idle", "toller_idle") if n in BUILD]
+    names = [n for n in ("eye_sentinel_idle", "lich_king_idle", "thorn_mother_idle", "toller_idle") if n in BUILD]
     frames = [BUILD[n]()[0] for n in names]
     h = max(f.shape[0] for f in frames)
     w = sum(f.shape[1] + 6 for f in frames) + 6

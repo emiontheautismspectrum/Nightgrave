@@ -4,6 +4,11 @@ Stage 1 of the roadmap: a design document, no gameplay code. Everything below is
 bot-balanced and reviewed. Related: [ASSETS_SPEC.md](ASSETS_SPEC.md), [AUDIO_LIST.md](AUDIO_LIST.md),
 [I18N.md](I18N.md), [DEPLOY.md](DEPLOY.md), [RUNBOOK.md](RUNBOOK.md).
 
+**Since then.** The 0.11.0 planned below (A3, scoring) is not the 0.11.0 that shipped. That release turned on what had been built
+dark meanwhile: the pattern pack, two bosses, the boss moves, two heroes, effects v2 and the light
+([RELEASE_0_11_0.md](RELEASE_0_11_0.md), a "paused" cut-over in the sense of section 6). So read "A3: 0.11.0, A4: 0.12.0" as "the next free
+versions", and `f0214eba` as the fingerprint of a build with every block OFF. All measurements below are of 0.10.0.
+
 ## 1. Diagnosis (code and bot, not guesses)
 
 **How it was measured.** `main` at `41c876a`, `CLIENT_VERSION` 0.10.0, tuning fingerprint `f0214eba`; local only.

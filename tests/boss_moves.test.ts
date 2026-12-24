@@ -1,15 +1,17 @@
 /**
  * Package U3b (docs/FEATURES.md): the random boss order (FEATURES.bossOrder), boss motion (FEATURES.bossMotion) and
- * the new boss attacks (FEATURES.bossMoves). Every test runs an enabled VARIANT (withFeatures); production stays dark.
+ * the new boss attacks (FEATURES.bossMoves). Every test names its blocks (withFeatures = exactly those; DARK = none, the rules of
+ * 0.10.0); production has all three on since 0.11.0.
  */
 import { describe, expect, it } from 'vitest';
-import { FEATURES, withFeatures, type Features } from '../src/data/features';
+import { withFeatures, type Features } from '../src/data/features';
 import { TUNING } from '../src/data/tuning';
 import { earliestBossDefeat, maxPossibleScore } from '../src/shared/maxScore';
 import { bossCycle, bossKindFor, randomBossKind } from '../src/sim/boss';
 import { makeParams } from '../src/sim/params';
 import { Sim } from '../src/sim/sim';
 import type { BossKind, SimState } from '../src/sim/state';
+import { DARK } from './pins';
 import { mulberryInputs } from './scripted';
 import { SkilledBot } from './skilled';
 
@@ -59,22 +61,22 @@ describe('bossOrder: every boss wave draws its kind, never the same twice in a r
     expect(seqs.size).toBeGreaterThan(150);
   });
 
-  it('block off: exactly the order of today (the alternation, the cycle permutation with new bosses)', () => {
-    for (const [on, off] of [[withFeatures('bossOrder'), FEATURES], [withFeatures('bossOrder', 'bosses'), withFeatures('bosses')]] as const) {
+  it('block off: exactly the order of 0.10.0 (the alternation, the cycle permutation with new bosses)', () => {
+    for (const [on, off] of [[withFeatures('bossOrder'), DARK], [withFeatures('bossOrder', 'bosses'), withFeatures('bosses')]] as const) {
       const pOff = makeParams('hard', 'knight', off);
       expect(pOff.order).toBeNull();
       expect(makeParams('hard', 'knight', on).order).toBe(on.bossOrder);
       for (let seed = 1; seed <= 30; seed++)
         for (let n = 0; n < 12; n++) {
           const kind = bossKindFor(pOff, bossWave(n), seed);
-          if (off === FEATURES) expect(kind).toBe(n % 2 ? 'lich' : 'eye');
+          if (off === DARK) expect(kind).toBe(n % 2 ? 'lich' : 'eye');
         }
     }
   });
 
-  it('NO PRNG draw: up to the first boss intro the variant run is identical to production', () => {
+  it('NO PRNG draw: up to the first boss intro the variant run is identical to the one without the block', () => {
     for (const seed of [31337, 4242, 7]) {
-      const a = new Sim(seed, 'hard', { hero: 'knight' });
+      const a = new Sim(seed, 'hard', { hero: 'knight', features: DARK });
       const b = new Sim(seed, 'hard', { hero: 'knight', features: withFeatures('bossOrder') });
       for (const fr of mulberryInputs(4, 60 * 60)) {
         a.state.alive = b.state.alive = true;
@@ -100,7 +102,7 @@ describe('bossOrder: every boss wave draws its kind, never the same twice in a r
 
   it('score bound: the fastest fight over the same kinds (unchanged by the order)', () => {
     for (const k of [1, 2, 5]) {
-      expect(earliestBossDefeat(k, withFeatures('bossOrder'))).toBe(earliestBossDefeat(k));
+      expect(earliestBossDefeat(k, withFeatures('bossOrder'))).toBe(earliestBossDefeat(k, DARK));
       expect(earliestBossDefeat(k, withFeatures('bossOrder', 'bosses'))).toBe(earliestBossDefeat(k, withFeatures('bosses')));
     }
   });
@@ -266,10 +268,10 @@ describe('bossMotion: the bodies move, and hold still whenever an attack is in p
     }
   });
 
-  it('block off: no drift key, the bodies stand (production and the new bosses alone)', () => {
-    for (const f of [FEATURES, withFeatures('bosses')])
+  it('block off: no drift key, the bodies stand (every block off, and the new bosses alone)', () => {
+    for (const f of [DARK, withFeatures('bosses')])
       for (const kind of ['eye', 'thorn'] as const) {
-        if (kind === 'thorn' && f === FEATURES) continue;
+        if (kind === 'thorn' && f === DARK) continue;
         fight(kind, 4, f, (sim, prev) => {
           const b = sim.state.boss;
           if (!b) return;
@@ -293,8 +295,12 @@ describe('maxPossibleScore stays above every bot run of every U3b variant', () =
     ['all + bosses', withFeatures('bosses', 'bossOrder', 'bossMotion', 'bossMoves')],
     ['bossMoves + toller', withFeatures('toller', 'bossMoves')],
   ];
-  it('a dark build keeps its bound; every variant bound is >= the dark one (ring cuts, the hastened cadence)', () => {
-    for (const [, f] of VARIANTS2) for (const n of [60 * 30, 60 * 120, 60 * 600]) expect(maxPossibleScore(n, f)).toBeGreaterThanOrEqual(maxPossibleScore(n));
+  it('every variant bound is >= the dark one (ring cuts, the hastened cadence), and production has the highest', () => {
+    for (const [, f] of VARIANTS2)
+      for (const n of [60 * 30, 60 * 120, 60 * 600]) {
+        expect(maxPossibleScore(n, f)).toBeGreaterThanOrEqual(maxPossibleScore(n, DARK));
+        expect(maxPossibleScore(n)).toBeGreaterThanOrEqual(maxPossibleScore(n, f));
+      }
     const tm = withFeatures('toller', 'bossMoves');
     for (const k of [1, 2, 4]) expect(earliestBossDefeat(k, tm)).toBeLessThan(earliestBossDefeat(k, withFeatures('toller'))); // hastened
   });

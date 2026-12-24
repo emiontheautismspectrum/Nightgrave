@@ -11,19 +11,25 @@
 3. CALM ZONE (gating): the central zone of arena_ground has no neighbouring-pixel contrast above CALM_MAX
    (props in the calm zone are checked by check_layout.py).
 
-4. EFFECTS V2 (gating; src/render/fxV2.ts, dark until FX_V2): the ground sweep again for every threat over its OWN glow
+4. EFFECTS V2 (gating; src/render/fxV2.ts, live since 0.11.0): the ground sweep again for every threat over its OWN glow
    sprite, on the ground with the lamps' light pools, without and with the fog banks at their full strength over the whole
    arena; the hero over his glow. The alphas and the lamps are read from the TypeScript
    source, so the check always measures what the game draws.
 
-5. BOSS SCENE (gating; src/render/bossScene.ts, dark with FX_V2): section 4 again at the worst moments of the scene round a
+5. BOSS SCENE (gating; src/render/bossScene.ts, part of FX_V2): section 4 again at the worst moments of the scene round a
    boss: darkest lamps and dusk with the thickest fog and mist, the vines, the Lich's cold mist, the flare of the lamps.
 
-6. LIGHT V2 (gating; src/render/lightV2.ts, dark until LIGHT_V2): the ground sweep once more with the smooth light on the
+6. LIGHT V2 (gating; src/render/lightV2.ts, live since 0.11.0): the ground sweep once more with the smooth light on the
    floor: the sheen, the beams (at rest and at both ends of their sway) and the lamps; without and with the strongest part of
    the hero's pool (at its parry peak), of a boss's pool and of both under EVERY position; the threats also over their glows of
    section 4. The hero and the boss bodies over their own pools. The numbers are read from
    the TypeScript source and the formula is compared with samples of the real one (tests/fixtures/light_v2_samples.json).
+
+7. THE LIVE LOOK (gating): what a player sees, everything at once: scenes of section 5 and the plain floor with a bank of fog,
+   the light of section 6 over them at the strength it has beside the effects (LIGHT.withFx) with both pools at their
+   strongest everywhere, the glow of each threat and the dark rim under it (src/render/threatRim.ts). The first number is the
+   lowest without the rim: the floor alone needs none. It is there for what else lies on the floor in a run, which only
+   tests-e2e/fx_audit.cjs sees.
 
 If a value is below target, fix the GROUND (darker/calmer), never recolor threats.
 Usage: python3 tools/check_readability.py
@@ -55,7 +61,7 @@ CALM_MAX = 1.6
 # Boss bodies (harmless, but they must read): the lit body (every opaque pixel except the dark outline tones) against
 # the floor round its silhouette, at every position in the arena, fog and vignette included. The limit is the weakest
 # body that existed before the boss art stage (the Toller, 2.02): no redrawn boss may read worse than that.
-BOSS_BODIES = ("eye_sentinel_idle", "lich_mage_idle", "lich_king_idle", "thorn_mother_idle", "toller_idle")
+BOSS_BODIES = ("eye_sentinel_idle", "lich_king_idle", "thorn_mother_idle", "toller_idle")
 BOSS_MIN = 2.0
 
 
@@ -96,9 +102,23 @@ def lum_rgb(rgb):
     return lin[..., 0] * 0.2126 + lin[..., 1] * 0.7152 + lin[..., 2] * 0.0722
 
 
-def ring_lum(lum, ring, ys, xs, glow=None, dy=0):
+def ring_lum(lum, ring, ys, xs, glow=None, dy=0, rim=None):
     """Mean luminance of the ring round a silhouette at every position; `glow` (palette indices) lies under it, centred
-    on the ring's box (`dy` px lower), and its pixels replace the ground's."""
+    on the ring's box (`dy` px lower), and its pixels replace the ground's. `rim` = (the scene with the rim's shade over
+    everything, the shape of the rim in the ring's box, its alpha): it lies over the glow."""
+    if rim is not None:
+        dark, disc, a = rim
+        out = shifted_sum(dark, ring & disc, ys, xs) + shifted_sum(lum, ring & ~disc, ys, xs)
+        if glow is not None:
+            gh, gw = glow.shape
+            oy, ox = ring.shape[0] // 2 - gh // 2 + dy, ring.shape[1] // 2 - gw // 2
+            shade = lum_rgb(np.array(RGB, dtype=np.float64) * (1 - a) + np.array(RGB[IDX["bg0"]]) * a)
+            for yy, xx in np.argwhere(ring):
+                q = glow[yy - oy, xx - ox] if 0 <= yy - oy < gh and 0 <= xx - ox < gw else -1
+                if q != -1:
+                    at = np.ix_(ys + yy, xs + xx)
+                    out += (shade[q] - dark[at]) if disc[yy, xx] else (LUM[q] - lum[at])
+        return out / ring.sum()
     if glow is None:
         return shifted_sum(lum, ring, ys, xs) / ring.sum()
     under = np.full(ring.shape, -1, dtype=np.int16)
@@ -112,16 +132,17 @@ def ring_lum(lum, ring, ys, xs, glow=None, dy=0):
     return (shifted_sum(lum, ring & ~on, ys, xs) + LUM[under[on]].sum()) / ring.sum()
 
 
-def sweep(lum, fog_mask, fog_rgb, alpha, frames, hue, glow=None):
+def sweep(lum, fog_mask, fog_rgb, alpha, frames, hue, glow=None, rim=None):
     """Contrast of a projectile at every position in the arena. `lum` = luminance of the scene under the projectile
     (fog already blended in); body pixels under fog are blended with the fog colour at the same alpha. `glow`: the
-    sprite drawn under it, centred on it (palette indices): its pixels replace the ground's."""
+    sprite drawn under it, centred on it (palette indices): its pixels replace the ground's. `rim`: (the darkened scene,
+    a function: the rim's shape round frame i in a box of h x w, its alpha)."""
     x0, y0, x1, y1 = L.ARENA
     hue_rgb = np.array(RGB[IDX[hue]], dtype=np.float64)
     l_hue = float(lum_rgb(hue_rgb))
     l_hue_fog = float(lum_rgb(hue_rgb * (1 - alpha) + fog_rgb * alpha))
     allr = []
-    for f in frames:
+    for i, f in enumerate(frames):
         fh, fw = f.shape
         sil = f != -1
         body = f == IDX[hue]
@@ -140,7 +161,7 @@ def sweep(lum, fog_mask, fog_rgb, alpha, frames, hue, glow=None):
         fogged = shifted_sum(fog_mask.astype(float), body, ys, xs)
         nb = body.sum()
         body_l = (fogged * l_hue_fog + (nb - fogged) * l_hue) / nb
-        ring_l = ring_lum(lum, ring, ys - pad, xs - pad, glow)
+        ring_l = ring_lum(lum, ring, ys - pad, xs - pad, glow, rim=rim and (rim[0], rim[1](i, *ring.shape), rim[2]))
         hi, lo = np.maximum(body_l, ring_l), np.minimum(body_l, ring_l)
         allr.append(((hi + 0.05) / (lo + 0.05)).ravel())
     return np.concatenate(allr)
@@ -239,7 +260,8 @@ def boss_scene(floor, props, put, rgb, al, fog_mask, fog_rgb):
     - flare 1-3: the relief, no dusk, every lamp at the middle, at two thirds and at 80% of its return, with its flare then.
     - dread .6: that moment of the intro as it is: fog and mist at their peak, the dusk only two thirds down;
     - relief .3 / .5 / .7: those moments of the relief as they are: each lamp, flare, the dusk, fog and mist at its own level.
-    Ripples, wisps, eyes, birds and flames are never drawn next to a threat, a telegraph or the hero (bossSceneView.ts)."""
+    Ripples, wisps, eyes, birds and flames are never drawn next to a threat, a telegraph or the hero (bossSceneView.ts).
+    Returns ok and the scenes without the sprites of the lamps (for section 7: the light has lamps of its own)."""
     src = open(os.path.join(ROOT, "src", "render", "bossScene.ts"), encoding="utf-8").read()
     body = ts(r"export const SCENE = \{(.*?)\n\} as const;", src, "SCENE", re.S)
     val = lambda k: float(ts(rf"\b{k}: ([\d.]+)", body, f"SCENE.{k}"))  # noqa: E731
@@ -259,7 +281,7 @@ def boss_scene(floor, props, put, rgb, al, fog_mask, fog_rgb):
 
     def scene(dusk=0.0, lamp=1.0, fog=0.0, mist=0.0, cold=0, vine=False, flare=0.0):
         img = floor * (1 - dusk)
-        for x, y in lamp_places(props):
+        for x, y in lamp_places(props) if lit else ():
             stamp(img, spr("fx_light", 1, 56), x, y, lamp)
         img = img * (1 - fog) + col("fog") * fog
         img = img * (1 - mist) + col("mist") * mist
@@ -283,7 +305,7 @@ def boss_scene(floor, props, put, rgb, al, fog_mask, fog_rgb):
         stir, gloom = val("hold") * (1 - smooth(k / 0.9)), 1 - smooth(k / 0.96)
         turns = [smooth((k - 0.06 - each * i) / each) for i in range(len(at))]
         img = floor * (1 - val("dusk") * gloom)
-        for (x, y), v in zip(at, turns):
+        for (x, y), v in zip(at, turns) if lit else ():
             stamp(img, spr("fx_light", 1, 56), x, y, val("lampLow") + (1 - val("lampLow")) * v)
         for name, a in (("fog", bank_a * (1 + (val("fogLift") - 1) * stir)), ("mist", val("mist") * stir)):
             img = img * (1 - a) + col(name) * a
@@ -292,7 +314,7 @@ def boss_scene(floor, props, put, rgb, al, fog_mask, fog_rgb):
         return img
 
     thick = min(1.0, bank_a * val("fogLift"))
-    cases = {
+    build = lambda: {  # noqa: E731
         "fight": scene(val("dusk"), val("lampLow"), thick, val("mist"), vine=True),
         "dread .6": scene(val("dusk") * smooth(0.6 / 0.95), val("lampLow"), thick, val("mist"), vine=True),
         "dusk": scene(val("dusk"), val("lampLow"), vine=True),
@@ -302,6 +324,10 @@ def boss_scene(floor, props, put, rgb, al, fog_mask, fog_rgb):
         **{f"flare {i + 1}": scene(lamp=val("lampLow") + (1 - val("lampLow")) * v, flare=val("flare") * math.sin(math.pi * v)) for i, v in enumerate((0.5, 0.67, 0.8))},
         **{f"relief {k}": relief(k) for k in (0.3, 0.5, 0.7)},
     }
+    lit = False
+    bare = build()
+    lit = True
+    cases = build()
     fa = al.get("fog_overlay", 1.0)
     man = json.load(open(os.path.join(ASSETS, "atlas", "manifest.json")))["sprites"]
     print("boss scene, worst moments (" + " | ".join(cases) + "), each with the glows:")
@@ -345,7 +371,7 @@ def boss_scene(floor, props, put, rgb, al, fog_mask, fog_rgb):
         good = min(mins) >= HERO_MIN
         ok &= good
         print(f"  hero {name:13s} min {' | '.join(f'{v:.2f}' for v in mins)} (>= {HERO_MIN}) {'OK' if good else 'FAIL'}")
-    return ok
+    return ok, bare
 
 
 def smooth_edge(u):
@@ -391,6 +417,17 @@ class Light:
             keep = keep * (1 - self.beam(b, xx, yy, shift))
         return 1 - keep
 
+    def over(self, img, lamps, shift=0.0, hero=0.0, boss=0.0, k=1.0):
+        """A scene with the light on it, the pools of the hero and of a boss at these strengths everywhere; all of it x k."""
+        yy, xx = np.mgrid[0:img.shape[0], 0:img.shape[1]] + 0.5
+        flat = lambda a: np.full(img.shape[:2], a)  # noqa: E731
+        layers = [(self.moon, self.sheen_at(xx, yy)), (self.shaft, self.shafts_at(xx, yy, shift))]
+        layers += [(self.warm, smooth_pool(np.hypot((xx - x) / self.lamp["rx"], (yy - y) / self.lamp["ry"])) * self.lamp["k"]) for x, y in lamps]
+        for col, a in [*layers, (self.moon, flat(boss)), (self.warm, flat(hero))]:
+            a = (a * k)[..., None]
+            img = img * (1 - a) + col * a
+        return img
+
     def check(self):
         """Is this the same light as the game's? (samples written by tests/light_v2.test.ts)"""
         q = json.load(open(os.path.join(ROOT, "tests", "fixtures", "light_v2_samples.json")))
@@ -400,20 +437,11 @@ class Light:
 
 
 def light_v2(floor, props, put, rgb, al, fog_mask, fog_rgb):
-    """Section 5. Returns ok."""
+    """Section 6. Returns ok."""
     G = Light()
     G.check()
     lamps = lamp_places(props)
-    moon, warm = G.moon, G.warm
-    yy, xx = np.mgrid[0:floor.shape[0], 0:floor.shape[1]] + 0.5
-    blend = lambda img, col, a: img * (1 - a[..., None]) + col * a[..., None]  # noqa: E731
-    flat = lambda a: np.full(floor.shape[:2], a)  # noqa: E731
-
-    def lit(shift, hero=0.0, boss=0.0):
-        img = blend(blend(floor, moon, G.sheen_at(xx, yy)), G.shaft, G.shafts_at(xx, yy, shift))
-        for x, y in lamps:
-            img = blend(img, warm, smooth_pool(np.hypot((xx - x) / G.lamp["rx"], (yy - y) / G.lamp["ry"])) * G.lamp["k"])
-        return blend(blend(img, moon, flat(boss)), warm, flat(hero))
+    lit = lambda shift, hero=0.0, boss=0.0: G.over(floor, lamps, shift, hero, boss)  # noqa: E731
 
     def seen(img):
         put(img, rgb("fog_overlay"), fa)
@@ -463,6 +491,57 @@ def light_v2(floor, props, put, rgb, al, fog_mask, fog_rgb):
         good = worst >= need
         ok &= good
         print(f"  {name:22s} over its pool: min {worst:.2f} (>= {need}) {'OK' if good else 'FAIL'}")
+    return ok
+
+
+def live_look(scenes, floor, props, put, rgb, al, fog_mask, fog_rgb):
+    """Section 7: `scenes` of section 5 and the plain floor, each under the light, a glow and a rim. Returns ok."""
+    rd = lambda n: open(os.path.join(ROOT, "src", "render", n), encoding="utf-8").read()  # noqa: E731
+    rim_px, rim_a = int(ts(r"\n  px: (\d+)", rd("threatRim.ts"), "RIM.px")), float(ts(r"\n  alpha: ([\d.]+)", rd("threatRim.ts"), "RIM.alpha"))
+    beside, bank_a = float(ts(r"withFx: ([\d.]+)", rd("lightV2.ts"), "LIGHT.withFx")), float(ts(r"fog: \{ alpha: ([\d.]+)", rd("fxV2.ts"), "FX.fog.alpha"))
+    G, lamps, fa, dark = Light(), lamp_places(props), al.get("fog_overlay", 1.0), np.array(RGB[IDX["bg0"]], dtype=np.float64)
+
+    def lums(img):
+        """Its luminance under the overlays, without and with the shade of the rim: at each pixel the brightest of three moments of the sway."""
+        out = []
+        for shade in (0.0, rim_a):
+            each = []
+            for s in (-G.sway, 0.0, G.sway):
+                q = G.over(img, lamps, s, G.hero["k"] + G.hero["parry"], G.boss["k"], beside) * (1 - shade) + dark * shade
+                put(q, rgb("fog_overlay"), fa)
+                put(q, rgb("vignette"), al.get("vignette", 1.0))
+                put(q, rgb("vignette_outer"), al.get("vignette_outer", 1.0))
+                put(q, rgb("forest_overhang"), OVERHANG_FADE)
+                each.append(lum_rgb(q))
+            out.append(np.maximum.reduce(each))
+        return out
+
+    def disc(r, h, w):
+        """discRects of threatRim.ts in a box of h x w round its centre."""
+        half = [math.floor(math.sqrt(max(0, r * r - (y + 0.5) ** 2)) + 0.5) if -r <= y < r else 0 for y in range(-(h // 2), h - h // 2)]
+        return np.array([[-m <= x < m for x in range(-(w // 2), w - w // 2)] for m in half])
+
+    views = {"plain": lums(floor), "in fog": lums(floor * (1 - bank_a) + np.array(RGB[IDX["fog"]]) * bank_a), **{k: lums(v) for k, v in scenes.items()}}
+    man = json.load(open(os.path.join(ASSETS, "atlas", "manifest.json")))["sprites"]
+    print("the live look, everything at once (" + " | ".join(views) + "): the lowest without the rim -> every scene with it:")
+    ok = True
+    for name, hue in PROJECTILES.items():
+        w = man[name]["w"]
+        sheet = load_idx(os.path.join(ASSETS, "sprites", f"{name}.png"))
+        frames = [sheet[:, i * w:(i + 1) * w] for i in range(sheet.shape[1] // w)]
+        gl = GLOWS.get(name)
+        glows = [None] if gl is None else [load_idx(os.path.join(ASSETS, "sprites", f"{gl[0]}.png"))[:, i * 28:(i + 1) * 28] for i in ((0, 1) if gl[0] == "fx_glow_blood" else (gl[1],))]
+        # a hedge has the rim along its whole band; a sigil that only warns is open in the middle (threatRims in threatRim.ts)
+        warns = [name == "blood_sigil" and f[w // 2, w // 2] == -1 for f in frames]
+        shape = lambda i, h, w_: (np.ones((h, w_), dtype=bool) if name.startswith("briar") else  # noqa: E731, B023
+                                  disc(w // 2 + rim_px, h, w_) & ~(disc(w // 2 - rim_px, h, w_) if warns[i] else np.zeros((h, w_), dtype=bool)))  # noqa: B023
+        has = name not in spec.READABILITY  # (chains, cracks and the soulfire's flame are no projectiles)
+        run = lambda q, rim: min(sweep(q[0], fog_mask, fog_rgb, fa, frames, hue, g, (q[1], shape, rim_a) if rim else None).min() for g in glows)  # noqa: E731, B023
+        without = min(run(q, False) for q in views.values())
+        mins = [run(q, has) for q in views.values()]
+        good = min(mins) >= TARGET[hue]
+        ok &= good
+        print(f"  {name:18s} ({hue:6s}) {without:.2f} -> {' | '.join(f'{v:.2f}' for v in mins)} (>= {TARGET[hue]}) {'OK' if good else 'FAIL'}")
     return ok
 
 
@@ -597,8 +676,10 @@ def main():
         print(f"  boss {name:18s} body vs ground: min {br.min():.2f} median {np.median(br):.2f} (>= {BOSS_MIN}) "
               f"{'OK' if ok else 'FAIL'}")
     failed |= not effects_v2(floor, props, put, rgb, al, fog_mask, fog_rgb)
-    failed |= not boss_scene(floor, props, put, rgb, al, fog_mask, fog_rgb)
+    ok, scenes = boss_scene(floor, props, put, rgb, al, fog_mask, fog_rgb)
+    failed |= not ok
     failed |= not light_v2(floor, props, put, rgb, al, fog_mask, fog_rgb)
+    failed |= not live_look(scenes, floor, props, put, rgb, al, fog_mask, fog_rgb)
     g = load_idx(os.path.join(bgd, "arena_ground.png"))
     cx0, cy0, cx1, cy1 = L.CALM_ZONE
     z = LUM[g[cy0:cy1, cx0:cx1]]

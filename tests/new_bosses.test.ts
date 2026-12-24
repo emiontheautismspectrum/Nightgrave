@@ -1,10 +1,11 @@
 /**
  * The new bosses (FEATURES.bosses, docs/FEATURES.md): the seeded boss order, bossMet per kind, the forced first boss of
- * the dev preview, and the score bound. Every test runs an enabled VARIANT (withFeatures); production stays dark.
+ * the dev preview, and the score bound. Every test names its blocks (withFeatures = exactly those; DARK = none, the rules of
+ * 0.10.0): both bosses are live since 0.11.0, with the random order of FEATURES.bossOrder (tests/boss_moves.test.ts).
  */
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { FEATURES, withFeatures, type Features } from '../src/data/features';
+import { productionWith, withFeatures, type Features } from '../src/data/features';
 import { TUNING } from '../src/data/tuning';
 import { earliestBossDefeat, maxPossibleScore } from '../src/shared/maxScore';
 import { bossCycle, bossKindFor, orderHash } from '../src/sim/boss';
@@ -14,6 +15,7 @@ import { makeParams } from '../src/sim/params';
 import { decodeReplay, encodeReplay } from '../src/sim/replay';
 import { Sim } from '../src/sim/sim';
 import type { BossKind, SimState } from '../src/sim/state';
+import { DARK } from './pins';
 import { mulberryInputs } from './scripted';
 import { botInput } from './bot';
 import { onlyAttack } from './boss_tools';
@@ -25,8 +27,9 @@ const idle = { cursor: false, mx: 0, my: 0, buttons: 0 };
 
 describe('boss order', () => {
   it('with no new boss enabled: exactly the old alternation eye, lich, eye, ... for every seed', () => {
-    const p = makeParams('hard', 'knight');
+    const p = makeParams('hard', 'knight', DARK);
     expect(bossCycle(p)).toEqual(['eye', 'lich']);
+    expect([...bossCycle(makeParams('hard', 'knight'))].sort()).toEqual(['eye', 'lich', 'thorn', 'toller']); // production
     for (const seed of [0, 1, 7, 123456, 0xffffffff])
       for (let n = 0; n < 40; n++) expect(bossKindFor(p, bossWave(n), seed)).toBe(n % 2 === 0 ? 'eye' : 'lich');
   });
@@ -78,8 +81,9 @@ describe('boss order', () => {
 });
 
 describe('bossMet and the encounter speed bonus per kind', () => {
-  it('production state has eye and lich only; a variant adds exactly its enabled kinds', () => {
-    expect(new Sim(1, 'hard').state.bossMet).toEqual({ eye: 0, lich: 0 });
+  it('without the blocks the state has eye and lich only; a variant adds exactly its enabled kinds; production has all four', () => {
+    expect(new Sim(1, 'hard', { features: DARK }).state.bossMet).toEqual({ eye: 0, lich: 0 });
+    expect(new Sim(1, 'hard').state.bossMet).toEqual({ eye: 0, lich: 0, thorn: 0, toller: 0 });
     expect(new Sim(1, 'hard', { features: withFeatures('thorn') }).state.bossMet).toEqual({ eye: 0, lich: 0, thorn: 0 });
     expect(new Sim(1, 'hard', { features: withFeatures('toller') }).state.bossMet).toEqual({ eye: 0, lich: 0, toller: 0 });
     expect(new Sim(1, 'hard', { features: withFeatures('bosses') }).state.bossMet).toEqual({ eye: 0, lich: 0, thorn: 0, toller: 0 });
@@ -117,11 +121,11 @@ describe('the forced first boss (dev preview; unrecorded)', () => {
       for (let i = 0; i < 80; i++) sim.step(idle);
       expect(sim.state.boss?.kind).toBe(k);
     }
-    // a disabled kind is ignored (production flags): the usual eye
-    const prod = new Sim(77, 'easy', { startWave: 3, firstBoss: 'thorn' });
-    for (let i = 0; i < 80; i++) prod.step(idle);
-    expect(prod.state.boss?.kind).toBe('eye');
-    expect(prod.state.bossMet).toEqual({ eye: 1, lich: 0 });
+    // a disabled kind is ignored: the usual eye
+    const old = new Sim(77, 'easy', { features: DARK, startWave: 3, firstBoss: 'thorn' });
+    for (let i = 0; i < 80; i++) old.step(idle);
+    expect(old.state.boss?.kind).toBe('eye');
+    expect(old.state.bossMet).toEqual({ eye: 1, lich: 0 });
   });
 
   it('a replay can never carry it: the replay has no such field and the verifier and the Worker never pass options', () => {
@@ -130,8 +134,12 @@ describe('the forced first boss (dev preview; unrecorded)', () => {
     for (const fr of mulberryInputs(2, 120)) sim.step(fr);
     const r = encodeReplay(77, 'easy', 'knight', sim.log, undefined, f) as unknown as Record<string, unknown>;
     expect(JSON.stringify(r)).not.toMatch(/firstBoss|startWave|toller/);
+    // the board's verifier plays the live rules and no others: its one call hands over FEATURES itself, and the tool that
+    // empties the queue asks nobody else (only tools/verify/replayFile.ts, a look at one file, plays older rules)
     const verifier = readFileSync('tools/verify/core.ts', 'utf8');
-    expect(verifier).not.toMatch(/firstBoss|startWave|features/);
+    expect(verifier).not.toMatch(/firstBoss|startWave/);
+    expect(verifier.match(/simulateItem\((?!it: )[^)]*\)/g)).toEqual(['simulateItem(it, FEATURES)']);
+    expect(readFileSync('tools/verify/pending.ts', 'utf8')).not.toMatch(/firstBoss|startWave|features|simulateItem|replayFile/i);
     for (const file of ['server/src/index.ts', 'server/src/verify.ts']) {
       let src = '';
       try {
@@ -145,11 +153,13 @@ describe('the forced first boss (dev preview; unrecorded)', () => {
 });
 
 describe('score bound with the new bosses', () => {
-  it('a dark build keeps the exact old bound; a variant bound is never smaller', () => {
-    for (const k of [1, 2, 3, 6]) expect(earliestBossDefeat(k)).toBe(earliestBossDefeat(k, FEATURES));
+  it('a variant bound is never smaller than the one without the bosses, and production has the highest', () => {
     for (const [, f] of VARIANTS) {
-      for (const k of [1, 2, 3, 6]) expect(earliestBossDefeat(k, f)).toBeLessThanOrEqual(earliestBossDefeat(k));
-      for (const n of [60 * 30, 60 * 120, 60 * 600]) expect(maxPossibleScore(n, f)).toBeGreaterThanOrEqual(maxPossibleScore(n));
+      for (const k of [1, 2, 3, 6]) expect(earliestBossDefeat(k, f)).toBeLessThanOrEqual(earliestBossDefeat(k, DARK));
+      for (const n of [60 * 30, 60 * 120, 60 * 600]) {
+        expect(maxPossibleScore(n, f)).toBeGreaterThanOrEqual(maxPossibleScore(n, DARK));
+        expect(maxPossibleScore(n)).toBeGreaterThanOrEqual(maxPossibleScore(n, f));
+      }
     }
   });
 });
@@ -475,18 +485,19 @@ describe('the toller: the attacks', () => {
 });
 
 describe('the dev preview parameters (src/web/devPreview.ts; dev builds only)', () => {
-  it('?flags= by block name, "bosses" for both new bosses, ?boss= forces the first boss; nothing else is accepted', async () => {
+  it('?flags= by block name on top of production, or of nothing with the word dark; ?boss= forces the first boss; nothing else is accepted', async () => {
     const { parseDevPreview } = await import('../src/web/devPreview');
     expect(parseDevPreview(new URLSearchParams(''))).toBeNull();
     expect(parseDevPreview(new URLSearchParams('flags=nonsense&boss=dragon'))).toBeNull();
     const a = parseDevPreview(new URLSearchParams('flags=bosses,knot&boss=toller'))!;
-    expect(a.features).toEqual(withFeatures('bosses', 'knot'));
+    expect(a.features).toEqual(productionWith('knot')); // (production has the bosses already)
     expect(a.firstBoss).toBe('toller');
-    expect(parseDevPreview(new URLSearchParams('flags=thorn'))!.features).toEqual(withFeatures('thorn'));
-    expect(parseDevPreview(new URLSearchParams('flags=thorn,toller,briar,patternPack'))!.features).toEqual(withFeatures('bosses', 'briar', 'patternPack'));
+    const dark = (q: string) => parseDevPreview(new URLSearchParams(q))!;
+    expect(dark('flags=dark')).toEqual({ features: DARK, flags: [], dark: true });
+    expect(dark('flags=dark,thorn').features).toEqual(withFeatures('thorn'));
+    expect(dark('flags=thorn,toller,dark,briar,patternPack').features).toEqual(withFeatures('bosses', 'briar', 'patternPack'));
     // a preview run's replay is a variant: production refuses it
-    const f = parseDevPreview(new URLSearchParams('flags=bosses'))!.features;
-    expect(() => decodeReplay(encodeReplay(1, 'hard', 'wisp', [], undefined, f))).toThrow(/different tuning/);
+    for (const q of ['flags=briar', 'flags=dark,bosses']) expect(() => decodeReplay(encodeReplay(1, 'hard', 'wisp', [], undefined, dark(q).features)), q).toThrow(/different tuning/);
   });
 });
 

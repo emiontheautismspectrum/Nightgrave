@@ -197,7 +197,7 @@ export function beginNewAttack(s: SimState, p: SimParams, b: Boss, pattern: Boss
     const dy = s.hero.y - b.y;
     const dist = Math.sqrt(dx * dx + dy * dy) || 1;
     const q = Math.min(0.93, range(s, r.offsetMinPx, r.offsetMaxPx) / dist);
-    const [ux, uy] = [dx / dist, dy / dist];
+    const [ux, uy] = aimAt(s, b.x, b.y); // never a zero direction, also with the hero exactly on the body's centre
     const sign = reachableBeamSign(s, p, b, ux, uy, q, nextFloat(s) < 0.5 ? -1 : 1, r.halfWidth);
     const cs = Math.sqrt(1 - q * q);
     a.dirX = ux * cs + uy * sign * q;
@@ -274,7 +274,7 @@ export function launchNew(s: SimState, p: SimParams, b: Boss, a: BossAttack, pat
       const pend = (b.pending ??= []);
       const rings = Math.max(1, Math.round(c.rings));
       const mid = rings > 1 ? 1 : 0;
-      // FEATURES.bossMoves: under a parry-break bind the rings come boundRingBeats apart (longer than the parry cooldown)
+      // FEATURES.bossMoves: under a parry-break bind the rings come boundRingBeats apart (docs/FEATURES.md, "Fairness")
       const tm = tollerMoves(p);
       const apart = tm && breakBound(s) ? Math.max(1, Math.round(tm.chains.boundRingBeats)) : 1;
       for (let k = 0; k < rings; k++) {

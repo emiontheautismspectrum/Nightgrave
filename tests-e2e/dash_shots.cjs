@@ -1,7 +1,7 @@
 /**
  * Review pictures of the two dashes (src/render/dashFx.ts): docs/screenshots/dash_fx/ knight.png / .gif (the shield ram) and
  * monk.png / .gif (the ink cloud). The rows: the eight directions, violet and red threats that cross the effect, a dash that
- * a wall cuts short, effects v2, low effects. The stage is the one of tests-e2e/new_hero_shots.cjs.
+ * a wall cuts short, the look without the two layers, low effects. The stage is the one of tests-e2e/new_hero_shots.cjs.
  * Run: node tests-e2e/dash_shots.cjs [knight|monk] (default: both)
  */
 const fs = require('node:fs');
@@ -74,7 +74,7 @@ const FILMED = [0, 1, 2, 4, 5, 6, 8, 10];
       const jobs = [
         ...EIGHT.map(([label, deg]) => row(label, deg)),
         row('threats cross it', 0, { threats: CROSS }),
-        row('threats, effects v2', 0, { threats: CROSS, query: '&fx=2' }),
+        row('threats, no effects or light', 0, { threats: CROSS, query: `&${L.LOOKS.old}` }),
         row('against a wall', 0, { at: { x: 400, y: 150 } }),
         row('low effects', 0, { settings: { effects: 'low' } }),
       ];

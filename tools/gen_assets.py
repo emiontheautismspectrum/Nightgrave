@@ -39,8 +39,8 @@ def read_title():
     return "Nightgrave"
 
 
-# Atlas frames stored trimmed to their opaque box (tools/nglib/pack.py): the big, mostly empty frames of the DARK
-# boss art and the DARK effects v2 only (never a production sprite, a tile or a shell part).
+# Atlas frames stored trimmed to their opaque box (tools/nglib/pack.py): the big, mostly empty frames of the
+# boss art of 0.11.0 and the effects v2 only (never a hero, a threat, a tile or a shell part).
 ATLAS_TRIM = ("thorn_mother_", "lich_king_", "toller_tp_", "toller_throw", "toller_strike", "fx_")
 # Frames packed LAST, into the free space the others leave (the ends of rows, gaps under low frames): adding one of them
 # never moves another frame.
@@ -130,12 +130,11 @@ def digest():
 
 
 def boss_board(art, game):
-    """Both bosses (all frames), the beam, the boss bar with 12 drawn segments and the pickups, at 3x."""
+    """All four bosses (every frame), the art of their moves, the boss bar with 12 drawn segments and the pickups, at 3x."""
     from nglib.palette import RGB
     pal = np.array(RGB + [(11, 13, 18)], dtype=np.uint8)
     rows = [["eye_sentinel_idle", "eye_sentinel_charge", "eye_sentinel_hit"], ["eye_sentinel_death"],
-            ["lich_mage_idle", "lich_mage_cast", "lich_mage_hit"], ["lich_mage_teleport_out", "lich_mage_teleport_in"],
-            ["lich_mage_death"], ["eye_beam", "pickup_slow_time", "pickup_double_score", "pickup_glow"],
+            ["eye_beam", "pickup_slow_time", "pickup_double_score", "pickup_glow"],
             ["thorn_mother_idle", "thorn_mother_cast"], ["thorn_mother_hedge", "thorn_mother_lash", "thorn_mother_hit"], ["thorn_mother_death"],
             ["thorn_mother_sink", "thorn_mother_emerge"],
             ["lich_king_idle", "lich_king_cast", "lich_king_hit"], ["lich_king_grasp", "lich_king_teleport_out", "lich_king_teleport_in"],

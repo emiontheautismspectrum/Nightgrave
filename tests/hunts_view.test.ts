@@ -9,18 +9,21 @@ import { FEATURES, withFeatures } from '../src/data/features';
 import { SFX_FILE, SoundDiffer } from '../src/render/audioLogic';
 import { edgeMarkers } from '../src/render/edgeMarkers';
 import { huntSprites, TILE } from '../src/render/huntsView';
+import { KEEP_OUT, KeepOut, stampThreats } from '../src/render/keepOut';
 import { SYNTH } from '../src/render/sfx';
 import { Sim } from '../src/sim/sim';
 import { PACK } from './pack_tools';
+import { DARK } from './pins';
 import { SkilledBot } from './skilled';
 
 const FULL = { x0: 0, y0: 0, x1: 480, y1: 270 };
 
 describe('hunts render: dark', () => {
-  it('with the flags off the draw list, the edge markers and the sounds hold no hunt entity (whole runs, both heroes)', () => {
-    for (const features of [FEATURES, PACK])
+  it('with the hunts off the draw list, the edge markers and the sounds hold no hunt entity (whole runs, both heroes; production)', () => {
+    // (the Thorn Mother of production has walls of the same tiles: tests/new_bosses.test.ts; here another boss comes first)
+    for (const [features, firstBoss] of [[DARK, undefined], [PACK, undefined], [FEATURES, 'eye'], [FEATURES, 'lich']] as const)
       for (const hero of ['knight', 'wisp'] as const) {
-        const sim = new Sim(hero === 'knight' ? 12 : 13, 'hard', { hero, features, startWave: 4 });
+        const sim = new Sim(hero === 'knight' ? 12 : 13, 'hard', { hero, features, startWave: 4, ...(firstBoss ? { firstBoss } : {}) });
         const bot = new SkilledBot(3);
         const sd = new SoundDiffer();
         while (sim.state.tick < 60 * 60) {
@@ -28,7 +31,7 @@ describe('hunts render: dark', () => {
           sim.step(bot.input(sim));
           expect(huntSprites(sim.state, sim.params)).toEqual([]);
           const half = { x0: sim.state.hero.x - 70, y0: 0, x1: sim.state.hero.x + 70, y1: 270 };
-          for (const m of edgeMarkers(sim.state, sim.params, half, 90)) expect(m.key).toMatch(/^(p|t|c|s|b|bp|m)\d*$/);
+          for (const m of edgeMarkers(sim.state, sim.params, half, 90)) expect(m.key).toMatch(/^((p|t|c|s|b|bp|m)\d*|bq\d+:.*)$/); // (bq: a hand of the Lich's grasp)
           for (const e of sd.tick(sim.state, sim.state.events, sim.state.tick * 16)) expect(['knot_fuse', 'knot_burst', 'briar_creep']).not.toContain(e);
         }
         expect('knots' in sim.state || 'walls' in sim.state).toBe(false);
@@ -83,6 +86,30 @@ describe('hunts render: the enabled variants', () => {
       sim.state.walls[0]!.move = 1e9;
       expect(huntSprites(sim.state, p).filter((e) => e.name === 'briar_tile').every((e) => e.alpha < 1 && e.frame === 0)).toBe(true);
     }
+  });
+
+  it('the map of threats holds every piece of a line, also a post of its gap and the gap marks that stand outside the arena', () => {
+    const S = manifest.sprites as Record<string, { w: number; h: number }>;
+    const sim = new Sim(1, 'hard', { features: withFeatures('briar'), spawner: false });
+    const p = sim.params;
+    const keep = new KeepOut();
+    let outside = 0;
+    for (const axis of ['x', 'y'] as const)
+      for (const at of ['low', 'middle', 'high'] as const) {
+        const [lo, hi] = axis === 'x' ? [p.y0, p.y1] : [p.x0, p.x1];
+        const gap = { low: lo + 22, middle: (lo + hi) / 2, high: hi - 22 }[at]; // (a gap is clamped into the arena)
+        sim.state.walls = [{ id: 9, axis, dir: 1, pos: 150, startPos: 38, endPos: 442, start: 0, move: 0, speed: 1, gap, gapHalf: 22, halfWidth: 3 }];
+        stampThreats(keep, sim.state, p, null);
+        for (const e of huntSprites(sim.state, p)) {
+          const [w, h] = e.angle ? [S[e.name]!.h, S[e.name]!.w] : [S[e.name]!.w, S[e.name]!.h];
+          for (let y = Math.floor(e.y - h / 2 - KEEP_OUT) + 1; y < e.y + h / 2 + KEEP_OUT; y++)
+            for (let x = Math.floor(e.x - w / 2 - KEEP_OUT) + 1; x < e.x + w / 2 + KEEP_OUT; x++) if (!keep.hit(x, y)) expect.fail(`${axis}, ${at}: ${e.name} at ${e.x},${e.y}, free pixel ${x},${y}`);
+          if (e.name === 'briar_post' && (axis === 'x' ? e.y < lo || e.y > hi : e.x < lo || e.x > hi)) outside++;
+        }
+        expect(keep.hit(axis === 'x' ? 150 : gap, axis === 'x' ? gap : 150)).toBe(true); // (the band is dark over its gap as well, as before)
+        expect(axis === 'x' ? keep.touches(176, lo - 16, 304, lo - 12) : keep.touches(lo - 20, 60, lo - 14, 130)).toBe(false); // and nothing more
+      }
+    expect(outside).toBe(4);
   });
 
   it('off-view markers: a knot (violet), a line (red) and its gap (bone); none for what is in view', () => {

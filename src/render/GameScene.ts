@@ -23,6 +23,7 @@ import { bestScore, mergeFromDisk, persist, recordRun, save, shouldSaveRun } fro
 import { ARENA_PROPS, ATLAS, MANIFEST, bgKey, createAnimations, frame, hasSprite, preloadAssets, type SpriteName } from './assets';
 import { audio } from './audio';
 import { pickMusic, SoundDiffer } from './audioLogic';
+import { bodyNear, liftOver, OVER_BOSS, REACH } from './overBoss';
 import { BossView } from './BossView';
 import { online } from '../net/api';
 import { SubmitPanel } from './SubmitPanel';
@@ -48,6 +49,7 @@ import { decayAlpha, doubleActive, LABEL, LABEL_MS, labelSpot, multColor, type L
 import { emitAudioEvent } from './events';
 import { InputCollector } from './input';
 import { settingsPage, type MenuCtx } from './menus';
+import { PerfWatch } from './perfWatch';
 import { canRestart, isPortraitView, RunDriver, STEP_MS, type PauseReason } from './runDriver';
 import { cardLines, ContextHints, getDevice, hintText } from './hints';
 import { t as tr } from '../i18n';
@@ -55,9 +57,6 @@ import { fmtDayMonth, fmtDec, fmtInt } from '../i18n/format';
 import { TouchModel, touchStick, type TouchButton, type TouchStick } from './touch';
 import { C, hitPad, MenuView, onTap, type MenuPage } from './ui';
 
-/** Frame time above this for PERF_WINDOW_MS lowers effects for the rest of the session (render only). */
-const PERF_SLOW_MS = 20;
-const PERF_WINDOW_MS = 3000;
 /** Top HUD band inside the arena width (x 48..432): score, multiplier, wave, ember, pickup timers, daily label, pause. */
 const PAUSE_BTN = { x: 410, y: 5, w: 20, h: 16 };
 const HUD_X = { score: 52, mult: 124, wave: 172, daily: 304 };
@@ -103,8 +102,9 @@ export interface RunConfig {
   /**
    * Dev preview only (`npm run dev` with ?flags= / ?boss=, src/web/devPreview.ts): the run is simulated under these
    * variant flags and may force its first boss and that boss's attack. Never set in production builds; such a run has
-   * no replay, is never saved, never submitted, never a best, and shows a PREVIEW tag. `skin`: the look of another
-   * skin over the same sim hero; `hitbox`: the true hurtbox is drawn (both render-only).
+   * no replay, is never saved, never submitted, never a best, and shows a PREVIEW tag. `fx`, `light`: the layer on or off
+   * whatever FX_V2 / LIGHT_V2 say; `skin`: the look of another skin over the same sim hero; `hitbox`: the true hurtbox is
+   * drawn (all render-only).
    */
   preview?: { features: Features; firstBoss?: BossKind; forceAttack?: ForceAttack; fx?: boolean; light?: boolean; relief?: boolean; skin?: SkinId; hitbox?: boolean };
   isTouch: () => boolean;
@@ -138,7 +138,7 @@ export class GameScene extends Phaser.Scene {
   private arcKey = { x: NaN, y: NaN, ax: NaN, ay: NaN, pulse: false, reduced: false, on: false };
   /** The Monk's palm (src/render/palmView.ts) and the Mage's ward (wardView.ts); null for every other hero. */
   private palm: PalmView | null = null;
-  /** The new dash of the Knight and of the Monk (src/render/dashFxView.ts); null while it is dark, for every other hero and in a borrowed skin. */
+  /** The new dash of the Knight and of the Monk (src/render/dashFxView.ts); null for every other hero, in a borrowed skin and with FEATURES.newHeroes off. */
   private dashFx: DashFxView | null = null;
   /** The hero's own objects in the y-sorted world: effects v2 lifts them above a pickup close by. */
   private heroParts: (Phaser.GameObjects.GameObject & { depth: number; setDepth(d: number): unknown })[] = [];
@@ -147,8 +147,8 @@ export class GameScene extends Phaser.Scene {
   /** The phone-portrait console shell (src/render/shellView.ts); visible only while the zoomed view has a shell. */
   private shellView!: ShellView;
   private pausePill!: Phaser.GameObjects.Image;
-  private fxLow = false;
-  private slowFor = 0;
+  /** The automatic drop to low effects: one per session (the scene is reused by every run). */
+  private readonly perf = new PerfWatch();
   private mist: Phaser.GameObjects.Image | null = null;
   lastReplay: Replay | null = null;
 
@@ -209,9 +209,9 @@ export class GameScene extends Phaser.Scene {
   private pauseRect: { x: number; y: number; w: number; h: number } = PAUSE_BTN;
   private boardBtn: UIText | null = null;
   private markerCount = 0;
-  /** The effects v2 layer (src/render/fxV2.ts): never created in production while FX_V2 is off. */
+  /** The effects v2 layer (src/render/fxV2.ts); null while FX_V2 is off or the dev preview turned it off (`?fx=0`). */
   private declare fx2: FxView | null;
-  /** The light layer (src/render/lightV2.ts): never created in production while LIGHT_V2 is off. */
+  /** The light layer (src/render/lightV2.ts); null while LIGHT_V2 is off or the dev preview turned it off (`?light=0`). */
   private declare light2: LightView | null;
   private reducedMq = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : null;
 
@@ -351,9 +351,9 @@ export class GameScene extends Phaser.Scene {
     audio.setAmbience(true);
     this.heroParts = [this.hero, this.pulse, this.heroFx, this.chevron];
     const controls = () => ({ low: this.lowFx(), flashes: save().settings.reducedFlashes, motion: !!this.reducedMq?.matches });
-    if (LIGHT_BUILD) this.light2 = LIGHT_V2 || this.cfg.preview?.light ? new LightView(this, { controls, boss: this.bossView['body'], fx: () => this.fx2 }) : null;
+    if (LIGHT_BUILD) this.light2 = this.cfg.preview?.light ?? LIGHT_V2 ? new LightView(this, { controls, boss: this.bossView['body'], fx: () => this.fx2 }) : null;
     if (FX_BUILD)
-      this.fx2 = FX_V2 || this.cfg.preview?.fx ? new FxView(this, {
+      this.fx2 = this.cfg.preview?.fx ?? FX_V2 ? new FxView(this, {
         controls,
         // (the layer moves these between depths; bracket access: BossView keeps them private)
         pickup: this.bossView['pickup'],
@@ -679,7 +679,7 @@ export class GameScene extends Phaser.Scene {
     if (mirrored && this.zoomed) this.setView(true); // the portrait buttons and the stick move to the other corner
     this.syncStick();
     if (modeChanged && this.shellView) this.syncShell(); // Drag mode: the well is drawn empty
-    const low = st.effects === 'low' || this.fxLow;
+    const low = this.lowFx();
     this.fog.setVisible(!low);
     this.mist?.setVisible(!low);
   }
@@ -929,7 +929,7 @@ export class GameScene extends Phaser.Scene {
     this.dashFx?.reset();
   }
 
-  /** The dash looks of 0.11.0 (`HeroView.dashLook`) are DARK: they come with the new heroes. Off: every dash is the old one. */
+  /** The dash looks of 0.11.0 (`HeroView.dashLook`) came with the new heroes and share their switch. Off: every dash is the old one. */
   private newDash(): boolean {
     return this.sim.features.newHeroes.enabled === true;
   }
@@ -1074,18 +1074,16 @@ export class GameScene extends Phaser.Scene {
     for (const ev of this.sounds.tick(this.sim.state, this.sim.state.events, this.time.now)) emitAudioEvent(ev);
   };
 
-  /** Frame time over 20 ms for 3 s: lower particles and fog for the rest of the session (render only, never back). */
+  /** A slow device: low effects for the rest of the session (render only, never back; src/render/perfWatch.ts). */
   private watchPerf(delta: number): void {
-    if (this.fxLow || this.driver.paused) return;
-    this.slowFor = delta > PERF_SLOW_MS ? this.slowFor + delta : 0;
-    if (this.slowFor >= PERF_WINDOW_MS) {
-      this.fxLow = true;
-      this.applySettings();
-    }
+    if (this.driver.paused) return;
+    // (tests-e2e/perf.cjs holds the full look to measure it; dev and smoke builds only)
+    if ((import.meta.env.DEV || import.meta.env.VITE_SMOKE === '1') && (window as unknown as { __ngNoDrop?: boolean }).__ngNoDrop) return;
+    if (this.perf.frame(delta)) this.applySettings();
   }
 
   private lowFx(): boolean {
-    return this.fxLow || save().settings.effects === 'low';
+    return this.perf.dropped || save().settings.effects === 'low';
   }
 
   private vibrate(ms: number): void {
@@ -1374,6 +1372,7 @@ export class GameScene extends Phaser.Scene {
         publishArc(s && s.geom, s?.phase === 'pulse', s?.pixels, 1, s ? { shield: s.phase, sector: s.sector } : undefined);
       }
     }
+    if (OVER_BOSS) this.liftOverBoss();
     if (LIGHT_BUILD) this.light2?.draw(st, p);
     this.updateTranslucency();
 
@@ -1395,12 +1394,13 @@ export class GameScene extends Phaser.Scene {
     // read-only snapshot for the smoke tests (copies of plain numbers; nothing can be written back into the sim)
     // dev / smoke-test builds only (VITE_SMOKE=1): never in a production bundle, it would make bots trivial
     if (import.meta.env.DEV || import.meta.env.VITE_SMOKE === '1') (window as unknown as { __ngDebug?: object }).__ngDebug = {
-      hero: st.heroId, x: st.hero.x, y: st.hero.y, tick: st.tick, alive: st.alive, parryStart: st.hero.parryStart, paused: this.driver.paused,
+      hero: st.heroId, x: st.hero.x, y: st.hero.y, tick: st.tick, alive: st.alive, parryStart: st.hero.parryStart, paused: this.driver.paused, low: this.lowFx(),
       menu: this.menu.active, hint: !!this.hint, dashStart: st.hero.dashStart, zoomed: this.zoomed, runZoomed: this.runZoomed,
       uiCam: !!this.uiCam && this.cameras.cameras.includes(this.uiCam) && this.uiCam.visible,
       game: [this.scale.width, this.scale.height], cam: this.zoomed ? Object.values(this.follow.rect()) : null, markers: this.markerCount,
       ...(this.fx2 ? { fx: this.fx2.stats() } : {}),
       ...(this.light2 ? { light: this.light2.stats() } : {}),
+      looks: () => infoLooks({ arc: this.arcGfx, shield: this.fx2?.shield['g'], palm: this.palm?.['g'], ward: this.ward?.['g'], dash: this.dashFx?.body }, this.children.list),
       step: (n: number) => {
         for (let i = 0; i < n; i++) this.driver.advance(1000 / TICK_RATE, () => this.input2.sample(), this.onTick);
       },
@@ -1480,7 +1480,7 @@ export class GameScene extends Phaser.Scene {
 
   /**
    * The Knight's shield arc, visible while the hero is alive in a run (also during dashes; frozen while paused),
-   * but for the dark shield ram (dashFx.ts):
+   * but for the shield ram (dashFx.ts), and never with effects v2 (the golden shield stands there instead):
    * the nominal sim parry zone (src/render/knightArc.ts), 1 px crisp violet pixels, faint while idle with brighter end
    * pixels so the width reads; brighter and 2 px thick during the pulse (less bright with reduced flashes). It is drawn
    * above the props, below the fog, and redrawn only when the position, the aim or the pulse state changes.
@@ -1531,6 +1531,23 @@ export class GameScene extends Phaser.Scene {
     this.lastDir.y = h.dirY;
   }
 
+  /** No body of a boss hides a threat or the hero: what is near it comes just over it (src/render/overBoss.ts). */
+  private liftOverBoss(): void {
+    const bodies = this.bossView.bodies();
+    if (!bodies.length) return;
+    const lift = (o: Phaser.GameObjects.Sprite, reach: number): void => {
+      const top = bodyNear(bodies, o, reach);
+      if (top >= 0) o.setDepth(liftOver(o.depth, top));
+    };
+    const top = bodyNear(bodies, this.hero, REACH.hero);
+    if (top >= 0) for (const o of [this.shadow, ...this.heroParts]) o.setDepth(liftOver(o.depth, top));
+    for (const pr of this.sim.state.projectiles) lift(this.orbs.get(pr.id)!, REACH.shot);
+    for (const o of this.bossView.blooms()) lift(o, REACH.shot);
+    for (const o of this.huntViews.values()) lift(o, REACH.shot);
+    for (const o of this.sigilViews.values()) lift(o, REACH.floor);
+    for (const v of this.casterViews.values()) for (const o of [v.body, v.tele, v.fx]) lift(o, REACH.floor);
+  }
+
   private huntViews = new Map<string, Phaser.GameObjects.Sprite>();
   /**
    * The hunts (FEATURES.knot / briar; nothing while the blocks are off): hex knots with their fuse pips, briar lines
@@ -1567,11 +1584,11 @@ export class GameScene extends Phaser.Scene {
       seen.add(g.id);
       let sp = this.sigilViews.get(g.id);
       if (!sp) {
-        sp = this.add.sprite(Math.round(g.x), Math.round(g.y), ATLAS, frame('blood_sigil')).setDepth(D_GROUND_TELE + 1);
+        sp = this.add.sprite(Math.round(g.x), Math.round(g.y), ATLAS, frame('blood_sigil'));
         this.sigilViews.set(g.id, sp);
       }
       const f = t < g.fill ? (t >> 3) & 1 : 2 + ((t >> 3) & 1);
-      sp.setFrame(frame('blood_sigil', f)).setAlpha(t >= g.end ? Math.max(0, 1 - (t - g.end) / Math.max(1, g.gone - g.end)) : 1);
+      sp.setDepth(D_GROUND_TELE + 1).setFrame(frame('blood_sigil', f)).setAlpha(t >= g.end ? Math.max(0, 1 - (t - g.end) / Math.max(1, g.gone - g.end)) : 1);
     }
     for (const [id, sp] of this.sigilViews)
       if (!seen.has(id)) {
@@ -1712,7 +1729,7 @@ export class GameScene extends Phaser.Scene {
         const hollow = c.source >= 0 ? HOLLOWS[c.source] : undefined;
         // the portal ignite and the shade are drawn above the altar prop, so the first visual cue is never hidden
         const tele = shade
-          ? this.add.sprite(c.x, c.y, ATLAS, frame('portal_ignite')).setDepth(D_YSORT + ALTAR_BASE + 0.5)
+          ? this.add.sprite(c.x, c.y, ATLAS, frame('portal_ignite'))
           : this.add.sprite(hollow?.x ?? c.x, hollow?.y ?? c.y, ATLAS, frame('forest_eyes')).setDepth(D_FOG + 3);
         if (hollow) {
           const o = 7; // eyes glow in the dark just outside the gap (bottom: less, to stay above the boss bar)
@@ -1721,13 +1738,16 @@ export class GameScene extends Phaser.Scene {
         }
         const body = this.add.sprite(c.x, c.y + 4, ATLAS, frame(shade ? 'shade_rise' : 'stalker_emerge')).setOrigin(0.5, 1);
         body.setFlipX(!shade && (hollow?.side === 'right' || (hollow?.side !== 'left' && c.x > VIEW_WIDTH / 2)));
-        body.setDepth(shade ? D_YSORT + ALTAR_BASE + 1 : D_YSORT + c.y + 4);
         const fx = this.add.sprite(c.x, c.y, ATLAS, frame(shade ? 'portal_smoke' : 'forest_leaf_ash')).setOrigin(0.5, 1);
-        fx.setDepth(D_YSORT + c.y + 5).setVisible(false);
+        fx.setVisible(false);
         v = { body, tele, fx };
         this.casterViews.set(c.id, v);
       }
       const shade = c.kind === 'shade';
+      // (every draw: a boss near by lifts them, liftOverBoss)
+      if (shade) v.tele.setDepth(D_YSORT + ALTAR_BASE + 0.5);
+      v.body.setDepth(shade ? D_YSORT + ALTAR_BASE + 1 : D_YSORT + c.y + 4);
+      v.fx.setDepth(D_YSORT + c.y + 5);
       const prog = (a: number, b: number, n: number) => Math.min(n - 1, Math.floor(((t - a) / Math.max(1, b - a)) * n));
       v.tele.setVisible(t < c.appear0 || (shade && t < c.appear));
       if (t < c.appear0) v.tele.setFrame(frame(shade ? 'portal_ignite' : 'forest_eyes', shade ? prog(c.start, c.appear0, 4) : 1 + ((t >> 3) & 1)));
@@ -1771,7 +1791,7 @@ export class GameScene extends Phaser.Scene {
     for (const k of st.knots ?? []) boxes.push([k.x - 6, k.y - 6, k.x + 6, k.y + 6, k.y + 6]);
     for (const w of st.walls ?? [])
       if (st.tick >= w.move) boxes.push(w.axis === 'x' ? [w.pos - 6, ARENA_RECT[1], w.pos + 6, ARENA_RECT[3], ARENA_RECT[3]] : [ARENA_RECT[0], w.pos - 6, ARENA_RECT[2], w.pos + 6, w.pos + 6]);
-    const bb = this.bossView.box(st, this.sim.params);
+    const bb = this.bossView.box(st);
     if (bb) boxes.push(bb);
     if (st.pickup) boxes.push([st.pickup.x - 7, st.pickup.y - 7, st.pickup.x + 7, st.pickup.y + 7, st.pickup.y + 6]);
     // the magic shield and the band of its parry lie on the floor: every prop over them is in front of them; so do the palm
@@ -1821,6 +1841,16 @@ function drawHitbox(g: Phaser.GameObjects.Graphics, x: number, y: number): Phase
 function publishArc(g: ArcGeom | null, pulse = false, pixels = 0, alpha = 0, more?: { shield: string; sector: number }): void {
   if (import.meta.env.DEV || import.meta.env.VITE_SMOKE === '1')
     (window as unknown as { __nightgrave?: { arc: object | null } }).__nightgrave = { arc: g ? { ...g, pulse, pixels, alpha, ...more } : null };
+}
+
+/**
+ * Test hook (dev and smoke builds only, never in production; tests-e2e/weak_device.cjs): which of the looks that carry
+ * information hold any ink right now, and how many pictures of the light layer are seen.
+ */
+function infoLooks(looks: Record<string, Phaser.GameObjects.Graphics | undefined>, list: Phaser.GameObjects.GameObject[]): Record<string, boolean | number> {
+  const ink = (g?: Phaser.GameObjects.Graphics): number => (g?.visible ? (g as unknown as { commandBuffer: unknown[] }).commandBuffer.length : 0);
+  const light = (list as Phaser.GameObjects.Image[]).filter((o) => o.visible && o.alpha > 0 && o.texture?.key.startsWith('light_v2_')).length;
+  return { ...Object.fromEntries(Object.entries(looks).map(([k, g]) => [k, ink(g) > 7])), light }; // (7: the two styles of an empty one)
 }
 
 /** The touch model options from the saved settings (Stick is the default; Drag keeps its sensitivity / smoothing). */

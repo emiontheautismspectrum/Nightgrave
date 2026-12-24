@@ -1,7 +1,8 @@
 /**
- * FEATURES.newHeroes (stage H3, docs/FEATURES.md "New heroes"): the Mage and the Monk ship DARK. With the flag off no
- * part of the game knows them: the fingerprint, the replay codec, the verifier, the saved data, the board and the menus
- * behave as before; with it on all four heroes play, record and replay. (Their rules: tests/new_heroes_sim.test.ts.)
+ * FEATURES.newHeroes (stage H3, docs/FEATURES.md "New heroes"; live since 0.11.0): the Mage and the Monk. With the block
+ * off (the rules of 0.10.0) the sim, the fingerprint and the replay codec do not know them; with it on all four heroes
+ * play, record and replay; in the live game the verifier, the saved data, the board and the menus know all four. (Their
+ * rules: tests/new_heroes_sim.test.ts.)
  */
 import { describe, expect, it, vi } from 'vitest';
 import { FEATURES, flagOn, withFeatures, type Features } from '../src/data/features';
@@ -19,16 +20,17 @@ import { Sim } from '../src/sim/sim';
 import { defaultSave, HEROES as SAVED_HEROES, loadSave, recordRun, validateSave, validEntry, writeSave, type KV } from '../src/storage';
 import { verifyItem, type PendingItem } from '../tools/verify/core';
 import { parseDevHero, parseDevPreview } from '../src/web/devPreview';
+import { ALL_DARK, DARK, RELEASE } from './pins';
 import { SkilledBot } from './skilled';
 import { mulberryInputs } from './scripted';
 
 const NEW = withFeatures('newHeroes');
 const FRESH = ['mage', 'monk'] as const;
 const DATE = '2026-11-06';
-/** Production flags whose `newHeroes` block throws on any read but `enabled`. */
+/** The rules of 0.10.0, whose `newHeroes` block throws on any read but `enabled`. */
 const SEALED: Features = {
-  ...FEATURES,
-  newHeroes: new Proxy(FEATURES.newHeroes, {
+  ...DARK,
+  newHeroes: new Proxy(DARK.newHeroes, {
     get(_t, prop) {
       if (prop === 'enabled') return false;
       throw new Error(`the disabled newHeroes block was read (${String(prop)})`);
@@ -52,95 +54,121 @@ const item = (sim: Sim, over: Partial<PendingItem> = {}): PendingItem => ({
   tuningFingerprint: tuningFingerprint(), clientVersion: CLIENT_VERSION, replay: encodeInputLog(sim.log, sim.state.heroId as HeroId, sim.features), ...over,
 });
 
-describe('the new heroes are dark', () => {
-  it('HERO_IDS is append only (the index is the replay byte); production knows the Knight and the Wisp only', () => {
+describe('with the block off (the rules of 0.10.0) the new heroes do not exist', () => {
+  it('HERO_IDS is append only (the index is the replay byte); the old rules know the Knight and the Wisp only', () => {
     expect(HERO_IDS).toEqual(['knight', 'wisp', 'mage', 'monk']);
-    expect(FEATURES.newHeroes.enabled).toBe(false);
-    expect(heroIds()).toEqual(['knight', 'wisp']);
+    expect(DARK.newHeroes.enabled).toBe(false);
+    expect(heroIds(DARK)).toEqual(['knight', 'wisp']);
     expect(heroIds(SEALED)).toEqual(['knight', 'wisp']);
     expect(Object.keys(HEROES)).toEqual(['knight', 'wisp']);
     for (const id of FRESH) {
-      expect(isHeroId(id), id).toBe(false);
-      expect(() => heroDef(id), id).toThrow(/not enabled/);
-      expect(() => makeParams('hard', id), id).toThrow(/not enabled/);
-      expect(() => new Sim(1, 'hard', { hero: id }), id).toThrow(/not enabled/);
+      expect(isHeroId(id, DARK), id).toBe(false);
+      expect(() => heroDef(id, DARK), id).toThrow(/not enabled/);
+      expect(() => makeParams('hard', id, DARK), id).toThrow(/not enabled/);
+      expect(() => new Sim(1, 'hard', { hero: id, features: DARK }), id).toThrow(/not enabled/);
     }
   });
 
-  it('PINNED: the fingerprint stays f0214eba, and the numbers of the disabled block are not in it', () => {
-    expect(tuningHash()).toBe('f0214eba');
-    expect(tuningHash(SEALED)).toBe('f0214eba');
-    const edited: Features = { ...FEATURES, newHeroes: { ...FEATURES.newHeroes, mage: { ...FEATURES.newHeroes.mage, dashDistance: 1 } } };
-    expect(tuningHash(edited)).toBe('f0214eba');
+  it('PINNED: the fingerprint is that of 0.10.0, and the numbers of the disabled block are not in it', () => {
+    expect(tuningHash(DARK)).toBe(ALL_DARK.fingerprint);
+    expect(tuningHash(SEALED)).toBe(ALL_DARK.fingerprint);
+    const edited: Features = { ...DARK, newHeroes: { ...DARK.newHeroes, mage: { ...DARK.newHeroes.mage, dashDistance: 1 } } };
+    expect(tuningHash(edited)).toBe(ALL_DARK.fingerprint);
   });
 
-  it('the disabled block is never read: a run of each shipped hero, its replay and the score bound', () => {
-    for (const hero of heroIds()) {
+  it('the disabled block is never read: a run of each older hero, its replay and the score bound', () => {
+    for (const hero of heroIds(DARK)) {
       const frames = mulberryInputs(21, 60 * 30);
       const a = new Sim(4242, 'hard', { hero, features: SEALED, startWave: 3 });
-      const b = new Sim(4242, 'hard', { hero, startWave: 3 });
+      const b = new Sim(4242, 'hard', { hero, features: DARK, startWave: 3 });
       for (const f of frames) (a.step(f), b.step(f));
       expect(JSON.stringify(a.state)).toBe(JSON.stringify(b.state));
       expect('ward' in a.state).toBe(false);
       const r = encodeReplay(4242, 'hard', hero, frames.slice(0, 600), undefined, SEALED);
-      expect(playReplay(r, { features: SEALED }).score).toBe(playReplay(r).score);
+      expect(playReplay(r, { features: SEALED }).score).toBe(playReplay(r, { features: DARK }).score);
       expect(decodeInputLog(encodeInputLog(frames, hero, SEALED), undefined, false, SEALED)?.hero).toBe(hero);
     }
-    for (const t of [1, 600, 3600, 36000]) expect(maxPossibleScore(t, SEALED)).toBe(maxPossibleScore(t));
+    for (const t of [1, 600, 3600, 36000]) expect(maxPossibleScore(t, SEALED)).toBe(maxPossibleScore(t, DARK));
   });
 
-  it('a mage or monk log is not a replay here: every reader of the codec refuses it, and it cannot be written', () => {
+  it('a mage or monk log is not a replay there: every reader of the codec refuses it, and it cannot be written', () => {
     const frames: InputFrame[] = mulberryInputs(5, 300);
     FRESH.forEach((hero, i) => {
       const log = encodeInputLog(frames, hero, NEW);
       expect(atob(log).charCodeAt(2)).toBe(2 + i);
-      expect([logHero(log), decodeInputLog(log), countTicks(log)]).toEqual([null, null, null]);
-      expect(() => encodeInputLog(frames, hero)).toThrow(/unknown hero/);
-      expect(() => encodeReplay(1, 'hard', hero, frames)).toThrow(/unknown hero/);
-      // a JSON replay that claims the production fingerprint
-      expect(() => decodeReplay({ ...encodeReplay(1, 'hard', 'knight', frames), hero })).toThrow(/unknown hero/);
+      expect([logHero(log, DARK), decodeInputLog(log, undefined, false, DARK), countTicks(log, undefined, DARK)]).toEqual([null, null, null]);
+      expect(() => encodeInputLog(frames, hero, DARK)).toThrow(/unknown hero/);
+      expect(() => encodeReplay(1, 'hard', hero, frames, undefined, DARK)).toThrow(/unknown hero/);
+      // a JSON replay that claims the old fingerprint
+      expect(() => decodeReplay({ ...encodeReplay(1, 'hard', 'knight', frames, undefined, DARK), hero }, DARK)).toThrow(/unknown hero/);
     });
   });
+});
 
-  it('the verifier rejects a mage or monk run, whatever it claims', () => {
+describe('the live game has four heroes', () => {
+  it('everything that reads the build\'s heroes knows all four; the fingerprint covers the new two', () => {
+    expect(FEATURES.newHeroes.enabled).toBe(true);
+    expect(heroIds()).toEqual(HERO_IDS);
+    expect(tuningHash()).toBe(RELEASE.fingerprint);
+    for (const id of HERO_IDS) {
+      expect(isHeroId(id), id).toBe(true);
+      expect(heroDef(id).id, id).toBe(id);
+      expect(new Sim(1, 'hard', { hero: id }).state.heroId, id).toBe(id);
+    }
+    for (const id of FRESH) {
+      const edited: Features = { ...FEATURES, newHeroes: { ...FEATURES.newHeroes, [id]: { ...FEATURES.newHeroes[id], dashDistance: 1 } } };
+      expect(tuningHash(edited), id).not.toBe(RELEASE.fingerprint);
+    }
+  });
+
+  it('the verifier verifies a mage and a monk run; it rejects one played under other rules, under another name, or of an old page', () => {
     for (const hero of FRESH) {
-      const run = deadRun(hero, NEW);
+      const run = deadRun(hero, FEATURES);
       expect(run.log.length).toBeGreaterThan(120);
-      expect(verifyItem(item(run)), hero).toEqual({ status: 'rejected', reason: 'invalid_input' });
+      expect(verifyItem(item(run)), hero).toEqual({ status: 'verified' });
       expect(verifyItem(item(run, { hero: 'knight' })), hero).toEqual({ status: 'rejected', reason: 'invalid_input' });
+      expect(verifyItem(item(run, { score: run.score + 10 })).status, hero).toBe('rejected');
+      expect(verifyItem(item(run, { tuningFingerprint: ALL_DARK.fingerprint, clientVersion: ALL_DARK.version })), hero).toEqual({ status: 'rejected', reason: 'outdated' });
       expect(verifyItem(item(run, { tuningFingerprint: tuningHash(NEW) })), hero).toEqual({ status: 'rejected', reason: 'outdated' });
     }
   });
 
-  it('the saved data and the board do not know them: a saved hero falls back, their entries are dropped', () => {
-    expect(SAVED_HEROES).toEqual(['knight', 'wisp']);
+  it('the saved data and the board know them; an unknown hero still falls back and his entries are dropped', () => {
+    expect(SAVED_HEROES).toEqual(HERO_IDS);
     const store = new Map<string, string>();
     const kv: KV = { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => void store.set(k, v) };
+    const board = (hero: string) => {
+      const row = { rank: 1, name: 'Bob', score: 5, hero, durationTicks: 100 };
+      return parseBoard({ date: DATE, serverNow: `${DATE}T00:00:00Z`, top: [row, { ...row, rank: 2, hero: 'knight' }], champion: null })?.top.map((r) => r.hero);
+    };
     for (const hero of FRESH) {
       const e = { score: 100, hero, date: DATE, secs: 10 };
-      expect(validEntry(e), hero).toBeNull();
+      expect(validEntry(e), hero).toEqual(e);
       const s = validateSave({ v: 1, hero, best: { hard: [e, { ...e, hero: 'wisp' }] }, daily: [{ date: DATE, entry: e }] });
-      expect([s.hero, s.best.hard.map((x) => x.hero), s.daily]).toEqual(['knight', ['wisp'], []]);
-      // a preview may hold the hero in memory; it never reaches the disk
+      expect([s.hero, s.best.hard.map((x) => x.hero), s.daily.map((d) => d.entry.hero)]).toEqual([hero, [hero, 'wisp'], [hero]]);
       const live = { ...defaultSave(), hero };
-      expect(recordRun(live, 'hard', e, DATE).newRecord).toBe(false);
+      expect(recordRun(live, 'hard', e, DATE).newRecord).toBe(true);
       expect(writeSave(live, kv)).toBe(true);
-      expect(loadSave(kv).hero).toBe('knight');
-      const row = { rank: 1, name: 'Bob', score: 5, hero, durationTicks: 100 };
-      expect(parseBoard({ date: DATE, serverNow: `${DATE}T00:00:00Z`, top: [row, { ...row, rank: 2, hero: 'knight' }], champion: null })?.top.map((r) => r.hero)).toEqual(['knight']);
+      expect(loadSave(kv).hero).toBe(hero);
+      expect(board(hero)).toEqual([hero, 'knight']);
     }
+    const ghost = { score: 100, hero: 'ghost', date: DATE, secs: 10 };
+    expect(validEntry(ghost)).toBeNull();
+    const s = validateSave({ v: 1, hero: 'ghost', best: { hard: [ghost, { ...ghost, hero: 'monk' }] }, daily: [{ date: DATE, entry: ghost }] });
+    expect([s.hero, s.best.hard.map((x) => x.hero), s.daily]).toEqual(['knight', ['monk'], []]);
+    expect(board('ghost')).toEqual(['knight']);
   });
 });
 
-describe('the new heroes, enabled (bots, tests, the dev preview)', () => {
-  it('withFeatures("newHeroes") knows all four, in replay-byte order, and changes no shipped hero', () => {
+describe('the block alone (bots, tests, the dev preview)', () => {
+  it('withFeatures("newHeroes") knows all four, in replay-byte order, and changes no older hero', () => {
     expect(flagOn(NEW, 'newHeroes')).toBe(true);
     expect(heroIds(NEW)).toEqual(HERO_IDS);
     for (const id of HERO_IDS) expect(isHeroId(id, NEW), id).toBe(true);
     for (const bad of ['classic', 'toString', '__proto__', '', 7, null, undefined]) expect(isHeroId(bad, NEW), String(bad)).toBe(false);
-    for (const id of heroIds()) {
-      expect(heroDef(id, NEW)).toBe(heroDef(id));
-      expect(makeParams('hard', id, NEW)).toEqual(makeParams('hard', id));
+    for (const id of heroIds(DARK)) {
+      expect(heroDef(id, NEW)).toBe(heroDef(id, DARK));
+      expect(makeParams('hard', id, NEW)).toEqual(makeParams('hard', id, DARK));
     }
     expect(Object.isFrozen(NEW.newHeroes.mage.parry) && Object.isFrozen(FEATURES.newHeroes.monk.ability)).toBe(true);
     // `enabled` must be exactly true
@@ -173,7 +201,7 @@ describe('the new heroes, enabled (bots, tests, the dev preview)', () => {
 
   it('the fingerprint of the variant covers their numbers', () => {
     const v = tuningHash(NEW);
-    expect(v).not.toBe('f0214eba');
+    expect([ALL_DARK.fingerprint, RELEASE.fingerprint]).not.toContain(v);
     for (const edit of [{ mage: { ...NEW.newHeroes.mage, dashDistance: 1 } }, { monk: { ...NEW.newHeroes.monk, parry: { ...NEW.newHeroes.monk.parry, radius: 1 } } }])
       expect(tuningHash({ ...NEW, newHeroes: { ...NEW.newHeroes, ...edit } })).not.toBe(v);
   });
@@ -198,18 +226,19 @@ describe('the new heroes, enabled (bots, tests, the dev preview)', () => {
     });
   });
 
-  it('a log of today (byte 0 or 1) still decodes, with the flag off and on', () => {
+  it('a log of 0.10.0 (byte 0 or 1) reads the same with the block off, alone and in the live game', () => {
     const frames = JSON.parse(JSON.stringify(mulberryInputs(9, 200))) as InputFrame[]; // (-0 reads as 0, as in the log)
-    for (const hero of heroIds())
-      for (const f of [FEATURES, NEW]) expect(decodeInputLog(encodeInputLog(frames, hero), undefined, true, f)).toEqual({ hero, frames });
+    for (const hero of heroIds(DARK))
+      for (const f of [DARK, NEW, FEATURES]) expect(decodeInputLog(encodeInputLog(frames, hero, DARK), undefined, true, f)).toEqual({ hero, frames });
     const b = Uint8Array.from(atob(encodeInputLog(frames, 'knight')), (c) => c.charCodeAt(0));
     b[2] = HERO_IDS.length;
     expect(decodeInputLog(btoa(String.fromCharCode(...b)), undefined, false, NEW)).toBeNull(); // no fifth hero
   });
 
   it('the dev preview: ?flags=newHeroes', () => {
-    expect(parseDevPreview(new URLSearchParams('flags=newHeroes&hero=mage'))?.features.newHeroes.enabled).toBe(true);
-    expect(heroIds(parseDevPreview(new URLSearchParams('flags=knot,bosses'))!.features)).toEqual(['knight', 'wisp']);
+    expect(parseDevPreview(new URLSearchParams('flags=dark,newHeroes&hero=mage'))?.features.newHeroes.enabled).toBe(true);
+    expect(heroIds(parseDevPreview(new URLSearchParams('flags=knot'))!.features)).toEqual(HERO_IDS); // on top of production
+    expect(heroIds(parseDevPreview(new URLSearchParams('flags=dark,knot,bosses'))!.features)).toEqual(['knight', 'wisp']);
   });
 
   it('?hero= takes a hero of the build under the flags of the URL, and nothing else', () => {
@@ -218,9 +247,9 @@ describe('the new heroes, enabled (bots, tests, the dev preview)', () => {
       const u = new URLSearchParams(q);
       return parseDevHero(u, parseDevPreview(u)?.features);
     };
-    expect(['flags=newHeroes&hero=mage', 'flags=newHeroes&hero=monk', 'flags=newHeroes&hero=wisp', 'hero=wisp', 'hero=knight', 'flags=newHeroes', ''].map(hero)).toEqual(['mage', 'monk', 'wisp', 'wisp', 'knight', null, null]);
+    expect(['hero=mage', 'hero=monk', 'flags=dark,newHeroes&hero=mage', 'flags=dark&hero=wisp', 'hero=wisp', 'hero=knight', 'flags=newHeroes', ''].map(hero)).toEqual(['mage', 'monk', 'mage', 'wisp', 'wisp', 'knight', null, null]);
     expect(warn).not.toHaveBeenCalled();
-    expect(['hero=mage', 'flags=knot&hero=monk', 'flags=newHeroes&hero=classic', 'hero=', 'flags=newHeroes&hero=__proto__'].map(hero)).toEqual([null, null, null, null, null]);
+    expect(['flags=dark&hero=mage', 'flags=dark,knot&hero=monk', 'hero=classic', 'hero=', 'hero=__proto__'].map(hero)).toEqual([null, null, null, null, null]);
     expect(warn).toHaveBeenCalledTimes(5);
     warn.mockRestore();
   });

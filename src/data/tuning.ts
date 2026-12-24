@@ -98,8 +98,9 @@ export const TUNING = {
     shardFan: { count: 6, arc: 1.2 },
   },
   /**
-   * Bosses (CLAUDE.md "Bosses"): every `everyNthWave`-th wave is replaced by a boss, alternating Eye Sentinel and Lich
-   * Mage. Boss HP = number of attacks (`segments`, 10-15): each launched attack removes exactly one segment. The boss is
+   * Bosses (CLAUDE.md "Bosses"): every `everyNthWave`-th wave is replaced by a boss, drawn per run from the seed among all
+   * four (FEATURES.bossOrder; without it the Eye Sentinel and the Lich Mage alternate, as in 0.10.0). Boss HP = number of
+   * attacks (`segments`, 10-15): each launched attack removes exactly one segment. The boss is
    * defeated when the bar is empty AND its final attack's projectiles/beam are gone. Counts scale with the difficulty
    * density (rounded) but never exceed the minimum-gap limit; speeds use the difficulty speed, +encounterSpeedStep per
    * later encounter with the same boss (cap encounterSpeedCap). Boss bodies never collide and never kill.

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { Sim } from '../src/sim/sim';
 import { decodeReplay, encodeReplay, playReplay } from '../src/sim/replay';
 import type { HeroId } from '../src/data/heroes';
+import { DARK } from './pins';
 import { mulberryInputs } from './scripted';
 
 function run(seed: number, frames = mulberryInputs(seed * 7 + 3, 60 * 60), hero: HeroId = seed % 2 ? 'knight' : 'wisp') {
@@ -67,9 +68,13 @@ describe('replay validation', () => {
   });
   it('rejects malformed replays', () => {
     const r = encodeReplay(1, 'hard', 'wisp', []);
-    for (const bad of [null, 1, {}, { ...r, v: 1 }, { ...r, hero: undefined }, { ...r, hero: 'classic' }, { ...r, hero: 'mage' }, { ...r, hero: 'KNIGHT' }, { ...r, seed: -1 }, { ...r, seed: 1.5 }, { ...r, difficulty: '__proto__' },
+    for (const bad of [null, 1, {}, { ...r, v: 1 }, { ...r, hero: undefined }, { ...r, hero: 'classic' }, { ...r, hero: 'ghost' }, { ...r, hero: 'KNIGHT' }, { ...r, seed: -1 }, { ...r, seed: 1.5 }, { ...r, difficulty: '__proto__' },
       { ...r, runs: [[1e300, 1, 0, 0, 0]] }, { ...r, runs: [[0, 1, 0, 0, 0]] }, { ...r, runs: [[1, 1, 0, 0]] }]) {
       expect(() => decodeReplay(bad)).toThrow();
     }
+    // a hero the rules of the replay do not know (0.10.0 had two)
+    const old = encodeReplay(1, 'hard', 'wisp', [], undefined, DARK);
+    expect(decodeReplay(old, DARK).hero).toBe('wisp');
+    expect(() => decodeReplay({ ...old, hero: 'mage' }, DARK)).toThrow(/unknown hero/);
   });
 });

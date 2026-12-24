@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { cleanup, clearMemCache, handle, LIMITS, resetAuthFailState, type Env } from '../src/index';
 import { withFeatures } from '../../src/data/features';
+import { heroIds, type HeroId } from '../../src/data/heroes';
 import { dailySeed } from '../../src/shared/daily';
 import { maxPossibleScore } from '../../src/shared/maxScore';
 import { encodeInputLog } from '../../src/shared/replayCodec';
@@ -24,9 +25,16 @@ beforeEach(() => {
   env = { DB: d.DB as Env['DB'], ADMIN_TOKEN: 'secret-admin-token-0123456789abcdef', IP_SALT: 'salt-0123456789abcdef', VERIFIER_TOKEN: VTOKEN, ALLOWED_ORIGINS: `${ORIGIN},http://localhost:5173` };
 });
 
-/** FEATURES.newHeroes is dark: a 600-tick log whose core really carries the Mage's / the Monk's hero byte (2, 3). */
-const NEW_HEROES = withFeatures('newHeroes');
-const darkLog = (hero: 'mage' | 'monk') => encodeInputLog(Array.from({ length: 600 }, () => ({ cursor: true, mx: 240, my: 135, buttons: 0 })), hero, NEW_HEROES);
+/** The rules of 0.10.0 (every feature block off): what an open page of the version before still plays and sends. */
+const OLD_RULES = withFeatures();
+/** A 600-tick log of a hero who stands still. */
+const logOf = (hero: HeroId) => encodeInputLog(Array.from({ length: 600 }, () => ({ cursor: true, mx: 240, my: 135, buttons: 0 })), hero);
+/** The same log with a hero byte that no hero has. */
+const ghostLog = (): string => {
+  const b = Uint8Array.from(atob(logOf('knight')), (c) => c.charCodeAt(0));
+  b[2] = heroIds().length;
+  return btoa(String.fromCharCode(...b));
+};
 const pid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 function body(over: Record<string, unknown> = {}): Record<string, unknown> {
   const ticks = (over.durationTicks as number) ?? 600;
@@ -34,7 +42,7 @@ function body(over: Record<string, unknown> = {}): Record<string, unknown> {
     date: DATE, seed: dailySeed(DATE), difficulty: 'hard', score: 100, durationTicks: ticks, hero: 'knight', name: 'Tester',
     playerId: pid(1), tuningFingerprint: tuningFingerprint(), clientVersion: CLIENT_VERSION,
     // a distinct replay per player (identical replays are refused as duplicates on promotion)
-    replay: encodeInputLog(Array.from({ length: ticks }, () => ({ cursor: true, mx: 40 + (Number(String(over.playerId ?? pid(1)).slice(-4)) % 400), my: 135, buttons: 0 })), ((over.hero as 'knight' | 'wisp' | undefined) === 'wisp' ? 'wisp' : 'knight')),
+    replay: encodeInputLog(Array.from({ length: ticks }, () => ({ cursor: true, mx: 40 + (Number(String(over.playerId ?? pid(1)).slice(-4)) % 400), my: 135, buttons: 0 })), heroIds().find((h) => h === over.hero) ?? 'knight'),
     ...over,
   };
 }
@@ -73,11 +81,15 @@ describe('POST /api/submit: every rejection path', () => {
     ['missing field', { hero: undefined }, {}, 'invalid'],
     ['float score', { score: 1.5 }, {}, 'invalid'],
     ['unsafe integer', { score: 2 ** 60 }, {}, 'invalid'],
-    ['bad hero', { hero: 'mage' }, {}, 'invalid'],
-    ['a dark hero, with his own replay (mage)', { hero: 'mage', replay: darkLog('mage') }, {}, 'invalid'],
-    ['a dark hero, with his own replay (monk)', { hero: 'monk', replay: darkLog('monk') }, {}, 'invalid'],
-    ['a dark hero\'s replay claimed as a knight run', { replay: darkLog('mage') }, {}, 'replay'],
-    ['a dark hero\'s replay under the variant fingerprint', { replay: darkLog('monk'), tuningFingerprint: tuningHash(NEW_HEROES) }, {}, 'outdated'],
+    ['unknown hero', { hero: 'ghost' }, {}, 'invalid'],
+    ['the test-only hero', { hero: 'classic' }, {}, 'invalid'],
+    ['a replay whose hero byte no hero has', { replay: ghostLog() }, {}, 'replay'],
+    ['a mage replay claimed as a knight run', { replay: logOf('mage') }, {}, 'invalid'],
+    ['a knight replay claimed as a monk run', { hero: 'monk', replay: logOf('knight') }, {}, 'invalid'],
+    // an open page of 0.10.0: told to reload, whatever else it sends
+    ['the client before this release', { clientVersion: '0.10.0', tuningFingerprint: tuningHash(OLD_RULES) }, {}, 'outdated'],
+    ['the client before this release, naming the new version', { tuningFingerprint: tuningHash(OLD_RULES) }, {}, 'outdated'],
+    ['the client before this release, naming the new rules', { clientVersion: '0.10.0' }, {}, 'outdated'],
     ['claimed hero differs from the replay core', { replay: encodeInputLog(Array.from({ length: 600 }, () => ({ cursor: true, mx: 240, my: 135, buttons: 0 })), 'wisp') }, {}, 'invalid'],
     ['old-format replay (no hero header)', { replay: btoa(String.fromCharCode(0xd8, 0x04, 1, 0xe0, 0x03, 0x8e, 0x02)) }, {}, 'replay'],
     ['bad view', { view: 'tiny' }, {}, 'invalid'],
@@ -106,6 +118,16 @@ describe('POST /api/submit: every rejection path', () => {
     ['41-char message', { message: 'a'.repeat(41) }, {}, 'message'],
     ['profane message', { message: 'f u c k this' }, {}, 'words'],
   ];
+  it('accepts a run of every hero of the build, with his own replay, and the board names him', async () => {
+    let n = 0;
+    for (const hero of heroIds()) {
+      const r = await post(body({ hero, playerId: pid(50 + n), score: 100 + 10 * n++, name: hero }));
+      expect([r.status, await r.json()], hero).toEqual([200, { accepted: true, pending: true, provisionalRank: 1 }]);
+    }
+    await promoteAll();
+    const { top } = (await (await get(`?date=${DATE}`)).json()) as { top: { hero: string }[] };
+    expect(top.map((t) => t.hero)).toEqual([...heroIds()].reverse());
+  });
   for (const [name, b, o, why] of cases)
     it(`rejects: ${name} -> ${why}`, async () => {
       const r = await post(b ? body(b) : null, o);

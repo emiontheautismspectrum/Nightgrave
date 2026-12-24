@@ -1,6 +1,7 @@
 /**
  * The rules of the two new heroes (FEATURES.newHeroes, stage H3): the Mage's BLINK and WARD, the Monk's PALM and the
- * per-hero dash cooldown. Everything runs under the enabled variant; tests/new_heroes.test.ts proves production is dark.
+ * per-hero dash cooldown. Everything runs with this block alone (`withFeatures('newHeroes')`): no other rule can blur them.
+ * With the block off nothing knows of them: tests/new_heroes.test.ts.
  */
 import { describe, expect, it } from 'vitest';
 import { withFeatures } from '../src/data/features';
@@ -371,11 +372,13 @@ describe('WARD (the Mage\'s ability)', () => {
     const kids = sim.state.projectiles.filter((q) => q.crackedBy === sim.state.hero.parryStart);
     expect(kids.length).toBe(sim.params.newThreats.split.children);
     const w = sim.state.ward!;
-    expect(sim.params.parryCooldown).toBeLessThan(WARD_TICKS - 10); // the later whiff below comes while the ward is still up
+    expect(sim.params.parryCooldown).toBeLessThan(WARD_TICKS - 3); // the later whiff below comes while the ward is still up
+    const first = sim.state.hero.parryStart;
     for (let i = 0; i < WARD_TICKS - 3; i++) {
       for (const k of kids) [k.x, k.y] = [w.x, w.y]; // held on the ward, harmless or not
       e.push(...ev(sim, { cursor: false, mx: -100, my: 0, buttons: i === sim.params.parryCooldown ? BTN_PARRY : 0 })); // a later whiff changes nothing
     }
+    expect(sim.state.hero.parryStart).toBeGreaterThan(first);
     expect(of(e, 'ward_kill')).toEqual([]);
     expect(sim.state.ward).toBe(w);
     kids[0]!.crackedBy = sim.state.hero.parryStart - 500; // a piece of another, older pulse

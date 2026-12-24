@@ -1,33 +1,38 @@
 /**
- * Pixel audit of FX_V2: the same run is played twice by the same bot, without and with `?fx=2`, and the two canvases are
- * compared around every threat, telegraph and the hero (their masks come from the atlas frames themselves):
+ * Pixel audit of the live look (the effects and the light): the same run under the production rules is played twice by the same
+ * bot, without the two layers (`?fx=0&light=0`) and as a player sees it, and the two canvases are compared around every
+ * threat, telegraph and the hero (their masks come from the atlas frames themselves):
  *  - own pixels: no opaque pixel of a threat, a telegraph or the hero may look different (nothing covers it, nothing
  *    tints it). Next to a pickup the layer lifts threats over props, so there they must only be at least as true (the same
  *    where a crow of the gallows sat over one: the boss scene sends the crows away);
  *  - contrast: body (the pixels of its signal colour) against the 3 px ring round it, the WCAG ratio of
- *    tools/check_readability.py: on >= its threshold
- *    (violet 3.0, red 2.5) or within 5% of the old look at the line; where the old look is already below it (over a prop)
- *    it may lose at most 15%, and the share of threats below the threshold stays under the tool's goal (violet 10%, red 25%).
+ *    tools/check_readability.py: a threat that meets its target (violet 3.0, red 2.5) without the layers meets it with them,
+ *    no tolerance; where the old look is already below it (over a prop) it may lose at most 5%, and the share of threats
+ *    below the target stays under the tool's goal (violet 10%, red 25%).
  * What a prop covers that is more translucent now (it lies over the golden shield) may only become truer too.
  * The pixels under the Knight's old arc (drawn over everything) are left out: the golden shield took its place.
+ * The table at the end has every kind of threat: how many, the worst contrast and how many below the target, off -> on.
  * Run: node tests-e2e/fx_audit.cjs [names]   (starts its own dev server; writes nothing)
- * The light layer (docs/LIGHT_V2.md) instead of the effects: LOOK=light=1, both together: LOOK='light=1&fx=2'.
+ * One layer alone: LOOK=light=0 (the effects), LOOK=fx=0 (the light, docs/LIGHT_V2.md; it has no dark rim of its own under
+ * the threats, so there a few fall short). BELOW=1 names every threat below the target.
  */
 const L = require('./fx_lab.cjs');
 
-const LOOK = process.env.LOOK || 'fx=2';
+const LOOK = process.env.LOOK ?? L.LOOKS.live;
 const STEP = 37; // sampled ticks: a prime, so that no animation stays in phase
 const RUNS = [
   ['run', L.day('2026-11-02'), 1500],
   ['wisp', L.day('2026-11-04', { hero: 'wisp' }), 1500],
-  ['late', { ...L.day('2026-11-05'), query: 'play=1&wave=6' }, 900],
-  ['eye', { ...L.day('2026-11-03'), query: 'play=1&wave=3' }, 1000],
+  // (from wave 6 on: every kind of threat there is, two blood sigils in each run)
+  ['late', { ...L.day('2026-11-01', { hero: 'wisp' }), query: 'play=1&wave=6' }, 1500],
+  ['late2', { ...L.day('2026-11-10'), query: 'play=1&wave=6' }, 1500],
+  ['eye', L.boss('eye', '2026-11-03'), 1000],
   ['thorn', L.boss('thorn', '2026-11-04'), 1100],
   ['toller', L.boss('toller', '2026-11-25'), 1100],
   ['lich', L.boss('lich', '2026-11-17'), 1100],
-  // FEATURES.newHeroes (dark): the palm and the ward are drawn in both looks, here with the layer round them
-  ['mage', { ...L.day('2026-11-04'), query: 'play=1&flags=newHeroes&hero=mage' }, 1500],
-  ['monk', { ...L.day('2026-11-05'), query: 'play=1&flags=newHeroes&hero=monk' }, 1500],
+  // (the palm and the ward are drawn in both looks, here with the layers round them)
+  ['mage', L.day('2026-11-04', { hero: 'mage' }), 1500],
+  ['monk', L.day('2026-11-05', { hero: 'monk' }), 1500],
 ];
 
 /** In the page: the objects to check with their opaque pixels, the popup boxes, and the canvas. */
@@ -85,6 +90,14 @@ function look() {
 const lin = Array.from({ length: 256 }, (_, i) => (i / 255 <= 0.03928 ? i / 255 / 12.92 : ((i / 255 + 0.055) / 1.055) ** 2.4));
 const lum = (v) => 0.2126 * lin[v & 255] + 0.7152 * lin[(v >> 8) & 255] + 0.0722 * lin[(v >> 16) & 255];
 
+/** The pixels of `it` under another object of the list that is drawn over it. */
+function cover(page, it) {
+  const out = new Set();
+  for (const o of page.items)
+    if (o.d > it.d && o.x < it.x + it.fw && o.x + o.fw > it.x && o.y < it.y + it.fh && o.y + o.fh > it.y) for (const [mx, my] of page.masks[o.m]) out.add((o.y + my) * page.w + o.x + mx);
+  return out;
+}
+
 /** The body of a threat = its pixels of the signal colour, as in tools/check_readability.py. */
 const HUE = { violet: 0x9b6bff, red: 0xd12b3a };
 
@@ -93,7 +106,7 @@ const HUE = { violet: 0x9b6bff, red: 0xd12b3a };
   const srv = await L.serve(L.ROOT, Number(process.env.PORT) || 4313);
   const browser = await L.chromium.launch();
   const bad = [];
-  const sum = { frames: 0, objects: 0, pixels: 0, violet: [9, 9], red: [9, 9], near: 0, lines: 0, share: { violet: [0, 0, 0], red: [0, 0, 0] }, kinds: new Set() };
+  const sum = { frames: 0, objects: 0, pixels: 0, violet: [9, 9], red: [9, 9], near: 0, lines: 0, share: { violet: [0, 0, 0], red: [0, 0, 0] }, kinds: new Set(), types: {} };
   const audit = (name, off, on) => {
     sum.frames++;
     const at = `${name}@${on.tick}`;
@@ -113,7 +126,9 @@ const HUE = { violet: 0x9b6bff, red: 0xd12b3a };
     }
     for (const it of on.items) {
       const mask = on.masks[it.m];
-      const near = on.pickup && Math.abs(it.x + 8 - on.pickup[0]) < 40 && Math.abs(it.y + 8 - on.pickup[1]) < 40;
+      const near = on.pickup && Math.abs(it.x + it.fw / 2 - on.pickup[0]) < 40 && Math.abs(it.y + it.fh / 2 - on.pickup[1]) < 40;
+      // (of two threats that overlap there one may be lifted over the other)
+      const under = near ? cover(on, it) : null;
       let diff = 0;
       let seen = 0;
       let errOn = 0;
@@ -123,7 +138,7 @@ const HUE = { violet: 0x9b6bff, red: 0xd12b3a };
       for (const [mx, my, r, g, b] of mask) {
         const [x, y] = [it.x + mx, it.y + my];
         own.add(y * w + x);
-        if (x < 0 || y < 18 || x >= w || y >= h || covered(x, y) || arced[y * w + x]) continue;
+        if (x < 0 || y < 18 || x >= w || y >= h || covered(x, y) || arced[y * w + x] || under?.has(y * w + x)) continue;
         const [a, z] = [on.px[y * w + x], off.px[y * w + x]];
         seen++;
         if (a !== z) diff++;
@@ -171,9 +186,15 @@ const HUE = { violet: 0x9b6bff, red: 0xd12b3a };
       t[0]++;
       if (cOff < need) t[1]++;
       if (cOn < need) t[2]++;
-      if (process.env.CROSS && cOn < need && cOff >= need) console.log(`cross ${at}: ${it.n} at ${it.x},${it.y} ${cOff.toFixed(2)} -> ${cOn.toFixed(2)}`);
+      // the same per kind of threat (the frames of an animation together)
+      const y = (sum.types[it.n.replace(/_\d+$/, '')] ??= { need, n: 0, off: 99, on: 99, below: [0, 0] });
+      y.n++;
+      [y.off, y.on] = [Math.min(y.off, cOff), Math.min(y.on, cOn)];
+      y.below[0] += Number(cOff < need);
+      y.below[1] += Number(cOn < need);
+      if (process.env.BELOW && Math.min(cOn, cOff) < need) console.log(`below ${at}: ${it.n} at ${it.x},${it.y} ${cOff.toFixed(2)} -> ${cOn.toFixed(2)}`);
       if (cOff >= need) sum[it.kind] = [Math.min(sum[it.kind][0], cOff), Math.min(sum[it.kind][1], cOn)];
-      if (cOn < Math.min(need, cOff * (cOff >= need ? 0.95 : 0.85))) bad.push(`${at}: ${it.n} at ${it.x},${it.y}: contrast ${cOff.toFixed(2)} -> ${cOn.toFixed(2)}`);
+      if (cOn < Math.min(need, cOff * (cOff >= need ? 1 : 0.95))) bad.push(`${at}: ${it.n} at ${it.x},${it.y}: contrast ${cOff.toFixed(2)} -> ${cOn.toFixed(2)}`);
     }
   };
   const jobs = RUNS.filter((r) => !only.length || only.includes(r[0]));
@@ -181,7 +202,7 @@ const HUE = { violet: 0x9b6bff, red: 0xd12b3a };
     for (let j = jobs.shift(); j; j = jobs.shift()) {
       const [name, o, end] = j;
       try {
-        const [a, b] = await Promise.all(['', LOOK].map((q) => L.open(browser, { url: srv.url, ...o, query: `${o.query}${q && `&${q}`}` })));
+        const [a, b] = await Promise.all([L.LOOKS.old, LOOK].map((q) => L.open(browser, { url: srv.url, ...o, query: `${o.query}${q && `&${q}`}` })));
         let n = 0;
         for (let t = 20; t < end; t += STEP) {
           const [ta, tb] = await Promise.all([a, b].map((p) => L.run(p.page, `s.tick >= ${t}`, STEP + 60)));
@@ -216,6 +237,7 @@ const HUE = { violet: 0x9b6bff, red: 0xd12b3a };
     console.log(`${k}: ${n} in the arena, below the target ${a} -> ${b} (${((100 * b) / Math.max(1, n)).toFixed(1)}%, goal < ${100 * goal}%)`);
     if (n && b / n >= goal) bad.push(`${k}: too many below the target`);
   }
+  for (const [k, y] of Object.entries(sum.types).sort()) console.log(`  ${k.padEnd(20)} ${String(y.n).padStart(5)} seen, worst ${y.off.toFixed(2)} -> ${y.on.toFixed(2)}, below ${y.need.toFixed(1)}: ${y.below[0]} -> ${y.below[1]}`);
   for (const l of bad.slice(0, 25)) console.log(`FAIL ${l}`);
   console.log(bad.length ? `FX AUDIT: ${bad.length} FAILED` : 'FX AUDIT: OK');
   process.exit(bad.length ? 1 : 0);

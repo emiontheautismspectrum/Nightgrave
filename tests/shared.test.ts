@@ -8,6 +8,7 @@ import { sanitizeInput } from '../src/sim/input';
 import { Sim } from '../src/sim/sim';
 import { botInput } from './bot';
 import { SkilledBot } from './skilled';
+import { DARK } from './pins';
 import { mulberryInputs } from './scripted';
 import { PACK } from './pack_tools';
 import { COMBOS } from './hunt_tools';
@@ -27,7 +28,7 @@ describe('dailySeed', () => {
 });
 
 describe('maxPossibleScore', () => {
-  it('the pattern-pack variant (FEATURES.patternPack enabled): every bot run stays below the bound of its own flags', { timeout: 60_000 }, () => {
+  it('the pattern pack alone: every bot run stays below the bound of its own flags', { timeout: 60_000 }, () => {
     let best = 0;
     let picks = 0;
     for (const hero of ['knight', 'wisp'] as const)
@@ -46,11 +47,11 @@ describe('maxPossibleScore', () => {
     expect(picks).toBeGreaterThan(50);
     expect(best).toBeLessThan(0.5);
     // the pack raises the spawn-rate term (its biggest piece); the score bound itself is capped by pulses x kills per
-    // pulse first, so it stays where it is: never below the production bound, and the production bound did not move
-    expect(maxSpawnsPerSecond(PACK)).toBeGreaterThan(maxSpawnsPerSecond() + 10);
-    expect(maxSpawnsPerSecond()).toBeCloseTo(45.1636, 3);
-    for (const t of [0, 1, 600, 3600, 36000]) expect(maxPossibleScore(t, PACK)).toBeGreaterThanOrEqual(maxPossibleScore(t));
-    expect([600, 3600, 36000].map((t) => maxPossibleScore(t))).toMatchInlineSnapshot(`
+    // pulse first, so it stays where it is: never below the bound of 0.10.0, which did not move
+    expect(maxSpawnsPerSecond(PACK)).toBeGreaterThan(maxSpawnsPerSecond(DARK) + 10);
+    expect(maxSpawnsPerSecond(DARK)).toBeCloseTo(45.1636, 3);
+    for (const t of [0, 1, 600, 3600, 36000]) expect(maxPossibleScore(t, PACK)).toBeGreaterThanOrEqual(maxPossibleScore(t, DARK));
+    expect([600, 3600, 36000].map((t) => maxPossibleScore(t, DARK))).toMatchInlineSnapshot(`
       [
         6400,
         35250,
@@ -78,19 +79,19 @@ describe('maxPossibleScore', () => {
           expect(sim.score).toBeLessThanOrEqual(maxPossibleScore(sim.state.tick, f));
           if (sim.state.tick > 600) best = Math.max(best, sim.score / maxPossibleScore(sim.state.tick, f));
         }
-      // an enabled block never lowers the bound; the production bound did not move
-      for (const t of [0, 1, 600, 3600, 36000]) expect(maxPossibleScore(t, f)).toBeGreaterThanOrEqual(maxPossibleScore(t));
+      // an enabled block never lowers the bound; the bound of 0.10.0 did not move
+      for (const t of [0, 1, 600, 3600, 36000]) expect(maxPossibleScore(t, f)).toBeGreaterThanOrEqual(maxPossibleScore(t, DARK));
     }
     expect(knots).toBeGreaterThan(30);
     expect(lines).toBeGreaterThan(10);
     expect(best).toBeLessThan(0.5);
     // the knot's burst is counted in the spawn bound (one knot + its shards per pick); a line adds no projectile
     const K = withFeatures('knot');
-    expect(maxSpawnsPerSecond(K)).toBeGreaterThanOrEqual(maxSpawnsPerSecond());
-    expect(maxSpawnsPerSecond(withFeatures('briar'))).toBe(maxSpawnsPerSecond());
+    expect(maxSpawnsPerSecond(K)).toBeGreaterThanOrEqual(maxSpawnsPerSecond(DARK));
+    expect(maxSpawnsPerSecond(withFeatures('briar'))).toBe(maxSpawnsPerSecond(DARK));
     const bigK = { ...K, knot: { ...K.knot, shards: 40 } };
-    expect(maxSpawnsPerSecond(bigK)).toBeGreaterThan(maxSpawnsPerSecond() + 10);
-    expect(maxSpawnsPerSecond()).toBeCloseTo(45.1636, 3);
+    expect(maxSpawnsPerSecond(bigK)).toBeGreaterThan(maxSpawnsPerSecond(DARK) + 10);
+    expect(maxSpawnsPerSecond(DARK)).toBeCloseTo(45.1636, 3);
     console.log(`maxPossibleScore, hunt variants: best bot score / bound ${best.toFixed(3)}`);
   });
 

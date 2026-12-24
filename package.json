@@ -1,7 +1,7 @@
 {
   "name": "nightgrave",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.11.0",
   "description": "Dark-fantasy dodge-and-parry survival game for the browser: one hit and the night wins.",
   "license": "MIT",
   "repository": {
@@ -30,6 +30,7 @@
     "shots:heroes": "node tests-e2e/hero_shots.cjs",
     "e2e:knight-arc": "node tests-e2e/knight_arc.cjs",
     "e2e:phone-stick": "node tests-e2e/phone_stick.cjs",
+    "e2e:weak-device": "node tests-e2e/weak_device.cjs",
     "e2e:keyboard": "node tests-e2e/keyboard_e2e.cjs",
     "e2e:i18n": "node tests-e2e/i18n.cjs"
   },

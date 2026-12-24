@@ -8,6 +8,7 @@ import { makeParams } from '../src/sim/params';
 import { inParryZone } from '../src/sim/parryZone';
 import { arcGeom, arcPixels } from '../src/render/knightArc';
 import { CLIENT_VERSION, tuningFingerprint } from '../src/shared/version';
+import { RELEASE } from './pins';
 
 const K = HEROES.knight;
 const DEG = Math.PI / 180;
@@ -93,7 +94,7 @@ describe('knight arc geometry', () => {
 
 describe('render-only change', () => {
   it('the tuning fingerprint and CLIENT_VERSION are pinned (a change needs a coordinated Worker + Pages deploy)', () => {
-    expect(tuningFingerprint()).toBe('f0214eba');
-    expect(CLIENT_VERSION).toBe('0.10.0');
+    expect(tuningFingerprint()).toBe(RELEASE.fingerprint);
+    expect(CLIENT_VERSION).toBe(RELEASE.version);
   });
 });

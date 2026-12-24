@@ -1,4 +1,4 @@
-"""The Thorn Mother (stage ART-B; keys `thorn_mother_*`, replaced in place; dark until FEATURES.bosses.thorn).
+"""The Thorn Mother (stage ART-B; keys `thorn_mother_*`, replaced in place; FEATURES.bosses.thorn, live since 0.11.0).
 
 A forest queen, 48 x 64: a crown of thorns, a pale delicate face (hand-drawn pixel by pixel), long green hair, bare
 bone-pale shoulders, a bodice of woven roots with a small warm chest core, thin arms wound with thorn vines, and a long

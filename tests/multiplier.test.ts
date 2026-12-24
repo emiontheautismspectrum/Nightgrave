@@ -10,6 +10,7 @@ import type { SimEvent } from '../src/sim/state';
 import { TUNING } from '../src/data/tuning';
 import { maxPossibleScore } from '../src/shared/maxScore';
 import { botInput } from './bot';
+import { DARK } from './pins';
 import { SkilledBot } from './skilled';
 
 const idle = (): InputFrame => ({ ...NEUTRAL_INPUT });
@@ -166,7 +167,7 @@ describe('the multiplier fix changes the score only', () => {
       for (const b of ['skilled', 'heuristic', 'dodge'] as const) {
         const arr: number[] = [];
         for (let seed = 1; seed <= 4; seed++) {
-          const sim = new Sim(seed * 7919, d);
+          const sim = new Sim(seed * 7919, d, { features: DARK }); // (recorded before the feature blocks)
           const sk = new SkilledBot(seed, b !== 'dodge');
           let sum = 0;
           while (sim.state.alive && sim.state.tick < 60 * 600) {
@@ -175,7 +176,7 @@ describe('the multiplier fix changes the score only', () => {
           }
           arr.push(sim.state.survivalTicks, sum);
           // maxPossibleScore stays an upper bound for every bot run
-          expect(sim.score).toBeLessThanOrEqual(maxPossibleScore(sim.state.tick));
+          expect(sim.score).toBeLessThanOrEqual(maxPossibleScore(sim.state.tick, DARK));
         }
         expect(arr, `${d}/${b}`).toEqual(BEFORE[`${d}/${b}`]);
       }

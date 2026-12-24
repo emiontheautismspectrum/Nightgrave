@@ -8,21 +8,25 @@ The title lives in ONE constant (`TITLE` in `src/config.ts`); it must be trivial
 - Genre: fixed single arena, endless survival, no story. UI languages: en and ru (uz planned); code, comments,
   identifiers, commits and docs stay English; UI strings only through `t()` (src/i18n; docs/I18N.md: adding a language,
   glossary, fit rules). Replays, scores and the board never depend on the language; the Worker sends codes only.
-- Hero is a small pixel character. 2 heroes with DIFFERENT mechanics (the heroes pass; this replaced the old
-  "cosmetic only" rule). All hero numbers live in `src/data/heroes.ts` (HeroDef: parry radius / arc / kills, dash
-  distance, a typed `ability`); the sim dispatches on `ability.kind`, never on a hero name:
+- Hero is a small pixel character. 4 heroes with DIFFERENT mechanics (the heroes pass; this replaced the old
+  "cosmetic only" rule). All hero numbers are a HeroDef (parry radius / arc / kills, dash distance, a typed `ability`): the Knight's and
+  the Wisp's in `src/data/heroes.ts`, the Mage's and the Monk's in `FEATURES.newHeroes`; the sim dispatches on `ability.kind`, never on a
+  hero name:
   - Knight: shield ARC 120 degrees around the aim, radius 23 (24 before the 0.10.0 aim fix); ability GUARD: +1 charge per successful pulse (max 3); a
     FULL guard absorbs one lethal PARRYABLE hit (charges -> 0, the projectile is destroyed, 0.6 s guard i-frames against
     parryable hits only, no points); unparryables (blades, sigils, beams) always kill, also during guard i-frames; no decay. Dash 80 px.
   - Wisp (ember spirit): full ring, radius 22; dash 100 px; ability EMBER TRAIL: the dash leaves a 0.8 s burning line
     that destroys parryable, non-armored projectiles (max 5 per dash; never the pieces of a split orb the pulse just burst), each 10 x the current multiplier (x2 under
     Double Score); no multiplier step, no reset-timer refresh, not a parry.
-  - DARK until the release (`FEATURES.newHeroes`, stage H3; numbers, rules, parity and limits in docs/FEATURES.md): the MAGE (ring 20,
-    dash = a 60 px BLINK every 2.2 s, a successful pulse leaves a WARD that takes one parryable shot within 2 s) and the MONK (the PALM:
-    a cone of 90 degrees, radius 42, a slow recovery, no ability). A build knows a hero only through `heroIds(features)` /
-    `isHeroId(v, features)` / `heroDef(id, features)`, never through `HERO_IDS`. Preview: `?flags=newHeroes&hero=mage|monk`.
-  - Frozen by the balance pass (`npx vite-node tools/bot/balance.ts 50`): on Hard the median survival and median score
-    of the two heroes (with `NG_FLAGS=newHeroes` of all four) are within +-12%; a hero is judged on 2000 seeds (docs/FEATURES.md). A test-only `classic` hero (full circle 22, dash 80, no ability) keeps the old
+  - Mage (since 0.11.0; rules, parity and limits in docs/FEATURES.md `newHeroes`): full ring, radius 20, 2 shots a pulse, a slower recovery
+    (1.4 s, 3 s after a whiff); her dash is a BLINK: 70 px at once, every 2.5 s, the i-frames of a dash, never turns the aim; ability WARD: a
+    successful pulse leaves a sigil where she stands (one at a time, 1.5 s, radius 9) that takes the first parryable, non-armored shot that
+    touches it: 20 x the current multiplier (x2 under Double Score), otherwise by the rules of a trail kill.
+  - Monk (since 0.11.0): the PALM, a cone of 90 degrees around the aim, radius 42, up to 8 shots a pulse, a slow recovery (1.85 / 2 s), PERFECT within
+    14 px; no ability. Dash 80 px.
+    A build knows a hero only through `heroIds(features)` / `isHeroId(v, features)` / `heroDef(id, features)`, never through `HERO_IDS`.
+  - Frozen by the balance pass (`NG_DODGE=0 npx vite-node tools/bot/balance.ts 2000 hard`): on Hard the median survival and median score of
+    the four heroes are within +-12%; a hero is judged on 2000 seeds (docs/FEATURES.md). A test-only `classic` hero (full circle 22, dash 80, no ability) keeps the old
     rules for the old golden numbers.
   - FACING (0.10.0, the author's rule: ONLY where the hero goes): `aimX/aimY` in the sim. For every input source
     (cursor, keys, gamepad, stick) the aim becomes this tick's movement intent direction (moveIntent ix, iy) when the
@@ -96,8 +100,8 @@ The title lives in ONE constant (`TITLE` in `src/config.ts`); it must be trivial
   part list in `src/render/shellParts.ts` (integers, tiles, 1 px 9-slice repeats, scanline circles), baked ONCE per
   layout into one canvas texture (`src/render/shellView.ts`; rebuilt on resize / rotation / Left-handed / stick-drag /
   hero / WebGL restore, the old texture destroyed). Lamps (steady, never blinking): DASH ready (amber), GUARD x3 for
-  the Knight / the burning TRAIL for the Wisp (amber), SLOW (teal), DOUBLE (gold); each lamp has its own place and
-  glyph, on = filled lens, off = outlined. (Dark: the Mage has a WARD lamp, the Monk none.) Caps: up / pressed (flat, 1 px down), cooldown = a dark shade draining from
+  the Knight / the burning TRAIL for the Wisp (amber), SLOW (teal), DOUBLE (gold); the Mage has a WARD lamp, the Monk none of his own; each lamp has its own place and
+  glyph, on = filled lens, off = outlined. Caps: up / pressed (flat, 1 px down), cooldown = a dark shade draining from
   the bottom up with a thin amber edge. Drag mode: the well is drawn empty and dimmed. Decoration (screws, grille, rune)
   only where free; dropped first: rune, grille, screws (lamps last); controls never shrink. Colour rule: NO red / blood
   and NO violet in the shell (they mean unparryable / parryable); the page under the notch / home indicator takes the
@@ -118,30 +122,30 @@ The title lives in ONE constant (`TITLE` in `src/config.ts`); it must be trivial
   in Settings. A small amber chevron next to the hero shows where a dash would go (not for an arc hero: the ends of the zone do).
 - Hero poses are picked per SIM tick, never per render frame (`src/render/heroPose.ts`): the same at every refresh rate; a
   parry pose shows all its frames, only a dash or a death cuts it.
-- Hero visuals (render-only, `src/render/heroView.ts`, `src/render/knightArc.ts`): Knight = a thin always-visible
-  shield arc shows the aim: the nominal sim parry zone (centre = the hero's SIM position, radius and arc from HeroDef,
-  aim +- arc/2), 1 px crisp violet pixels at ~30% with brighter end pixels, brighter and 2 px thick during the pulse
-  (the pulse flash IS the arc), shown while the Knight is alive in a run (also in dashes, frozen while paused); the
-  Knight has no dash chevron. Wisp = a ring during the pulse and the dash chevron. Test hook (dev / smoke builds only):
+- Hero visuals (render-only, `src/render/heroView.ts`): Knight = his golden shield ("The magic shield" below) shows the aim the whole run,
+  frozen while paused; the Knight and the Monk have no dash chevron. (The thin violet arc of before 0.11.0, `src/render/knightArc.ts`, is
+  drawn only without effects v2: the preview `?fx=0`; both show the nominal sim parry zone: centre = the hero's SIM position, radius and arc
+  from HeroDef, aim +- arc/2.) Wisp and Mage = a ring during the pulse and the dash chevron. Test hook (dev / smoke builds only):
   `window.__nightgrave.arc`. Guard pips above the Knight (a slow pulse when
   full, steady with reduced flashes); guard i-frames blink the hero (steady and dimmed with reduced flashes). Wisp
   ember-trail particles.
-  New dash looks, DARK with `FEATURES.newHeroes` (off = the old cloak trail, afterimages and arc, also for the Knight; `src/render/dashFx.ts`,
+  Dash looks since 0.11.0 (switched by `FEATURES.newHeroes`; without it the old cloak trail, afterimages and arc; `src/render/dashFx.ts`,
   `dashFxView.ts`, with and without effects v2, only in the hero's own skin): the Knight RAMS with his golden
   shield 14 px ahead of him, a picture that blocks nothing, and the shield of his zone is hidden meanwhile (never two); the Monk
   vanishes in an ink cloud that is over him ONLY while the dash i-frames hold (`cloudAt` asks the sim's numbers), then behind him. Both
   are cut out round every threat, telegraph, caster, boss, pickup and spark. The Wisp and the Mage keep their `dashTrail`. Pictures:
   `node tests-e2e/dash_shots.cjs`. Sounds `guard_gain`, `guard_ready`, `guard_break`, `trail` (synthesized until files exist).
   Hero select: two stat lines per hero from HeroDef; two heroes side by side, more in a grid (`cols` / `box` of a menu page, src/render/ui.ts:
-  the four arrows move between neighbours, a whole cell takes the mouse), phones one row each. Dev only: `?hero=knight|wisp`, with
-  `?flags=newHeroes` also `mage|monk` (import.meta.env.DEV); a preview's hero, picked on the page or in the URL, is never saved.
+  the four arrows move between neighbours, a whole cell takes the mouse), phones one row each. Dev only: `?hero=knight|wisp|mage|monk`
+  (import.meta.env.DEV); a preview's hero, picked on the page or in the URL, is never saved.
   The real hit zone is a little more forgiving than the drawn arc (+ projectile radius and the asin(r/d) edge).
 
 ## Core mechanics (all values live in `src/data/tuning.ts`, tunable)
 - Parry (a skill, Polish 2): pulse radius and arc per hero (see Heroes), active 0.10 s, cooldown 0.9 s after a successful parry and 1.4 s after
-  a whiff. Destroys at most 3 parryable projectiles per pulse (nearest first) while they are inside it during the active
+  a whiff (the Mage and the Monk: their own). Destroys at most 3 (Mage 2, Monk 8) parryable projectiles per pulse (nearest first) while they are inside it during the active
   window; each scores as before.
-- Dash: rare. 80 px (Knight) / 100 px (Wisp) over 0.2 s, invulnerable only for the first 0.12 s, cooldown 3 s. Needed against unparryable threats.
+- Dash: rare. 80 px (Knight, Monk) / 100 px (Wisp) over 0.2 s, invulnerable only for the first 0.12 s, cooldown 3 s (the Mage blinks). Needed
+  against unparryable threats.
 - Multiplier (fix-multiplier): +0.25 for every SUCCESSFUL pulse (at least one parryable destroyed; an armored crack
   alone does not count), after its first kill has scored. A PERFECT parry (a destroyed projectile inside the parry
   zone whose EDGE is within the hero's radius x closeFraction, e.g. 22 x 0.75 = 16.5 px; ~0.16 s on Medium) adds +0.25 more,
@@ -152,8 +156,8 @@ The title lives in ONE constant (`TITLE` in `src/config.ts`); it must be trivial
   in the last second before the reset and a dim on reset (no pulse or blink with reduced flashes). Double Score: gold
   score with an X2 tag, a thin breathing gold outline of the arena, a gold ring on pickup, gold point popups.
 - Ember charge (boss drop): +0.01 s parry window per charge, cap +0.04 s (max window 0.14 s).
-- Score: survival 10 pts/s + parry 25 x multiplier + Wisp trail kills 10 x multiplier + pickups + boss kill fixed 1000.
-  `maxPossibleScore` (src/shared/maxScore.ts) bounds every hero (the most kills per pulse of any hero + the trail term).
+- Score: survival 10 pts/s + parry 25 x multiplier + Wisp trail kills 10 x, Mage ward kills 20 x multiplier + pickups + boss kill fixed 1000.
+  `maxPossibleScore` (src/shared/maxScore.ts) bounds every hero (the most kills per pulse of any hero + the best ability term).
 
 ## Threats
 - Orb (straight, parryable), Rune burst (radial ring from ground runes, parryable),
@@ -198,48 +202,55 @@ The title lives in ONE constant (`TITLE` in `src/config.ts`); it must be trivial
   value zones, moonbeams and a top-left -> bottom-right falloff; the centre is one step darker so the hero pops.
 - Draw order: forest far/mid (parallax) -> ground + edge + decals -> ground telegraphs -> y-sorted props, casters, hero,
   projectiles, effects -> fog -> vignette -> forest near overhang (max 8 px into the arena) -> UI.
+  A boss body never hides a threat or the hero: near it they are drawn just above it, whatever their y (`src/render/overBoss.ts`; every
+  pose: `tests/over_boss.test.ts`, in pixels: `node tests-e2e/over_boss.cjs`). A new kind of threat joins the list in `GameScene.liftOverBoss`.
 - Translucency: a prop/overhang drawn in front of the hero, a caster or a projectile (box + 4 px) fades to ~35% alpha
   (~45% for props wider than 40 px) in ~100 ms and back when clear. Render-only; the hero keeps its outline.
 - Softness and density rules (values, dithering, budgets) live in docs/ASSETS_SPEC.md and are enforced by
   `tools/check_noise.py`, `tools/check_readability.py` and `tools/validate_palette.py`.
 
-## Bosses (MVP: 2)
-- Eye Sentinel: rotating ring and beam patterns, spawns orbs.
-- Lich Mage: teleports, summons wraiths, orb fans.
-- A boss appears every 4th wave, alternating.
+## Bosses (4; numbers, rules and fairness in docs/FEATURES.md)
+- Eye Sentinel: rotating ring and beam patterns, spawns orbs; drifts slowly.
+- Lich Mage: teleports, drifts, summons wraiths, orb fans; soulfire (a violet spiral) and grasp (bone hands, red rings with a gap).
+- Thorn Mother: root hedges with one gap, violet blooms, a red lash, spore fans; sinks and comes up elsewhere before every 3rd attack.
+- The Toller: tolls of three violet rings on a beat, a red pendulum beam and knells; the peal and the echo (full red rings: PARRY cuts a gap, or
+  dash; never walked through), the chains (bind, no damage: the dash or three parries break them).
+- A boss appears every 4th wave, drawn per run from a hash of the seed among all four, never the same twice in a row (`bossOrder`).
 - Boss health is a segmented bar below the arena (x 48..432, y 250..262), spanning the arena width (classic boss bar).
 - Boss HP = number of attacks it will make: 12 segments by default (tunable range 10-15, can differ per boss).
   Each boss attack (one pattern cast, a thrust or a strike) removes exactly 1 segment.
 - The player survives each attack by dodging, dashing or parrying (reflecting). Both ways are valid.
 - Reflect bonus (extra segments removed on a reflected projectile) exists in tuning but defaults to 0 (off).
-- Attack cadence ~1 attack per 2 s (tunable), so a boss fight lasts roughly 20-30 s.
+- Attack cadence ~1 attack per 2 s (tunable; the Toller 1.5 s on his beat), so a boss fight lasts roughly 25-40 s.
 - Bar empty = boss defeated: fixed 1000 score + a strong stacking drop (placeholder: "ember charge", longer parry window for the run).
 - No retreat timer: the fight ends only when the bar is empty or the player dies.
-- Boss art (stage ART-B, DARK until 0.11.0; docs/ASSETS_SPEC.md "Boss art"): the redrawn Thorn Mother (a forest
-  queen, keys `thorn_mother_*` replaced in place), the new Lich King (`lich_king_*`; the old `lich_mage_*` stays the
-  production art), the Toller's teleport / throw rows and the effect art of the boss moves are drawn only when a run
-  has a new boss row, `bossMotion` or `bossMoves` (`useNewBossArt`, `src/render/bossArt.ts`: pure looks, the
-  animation state machine from sim state only, the ring raster). A production run draws exactly the old sprites
-  (`tests/boss_art.test.ts`). The concepts in `docs/art_refs/` are reference only; `tools/boss_sheet.py` writes the
+- Boss art (stage ART-B, live since 0.11.0; docs/ASSETS_SPEC.md "Boss art"): the redrawn Thorn Mother (a forest
+  queen, keys `thorn_mother_*`), the Lich King (`lich_king_*`; the first Lich, `lich_mage_*`, is gone from the generators and the atlas),
+  the Toller's teleport / throw rows and the effect art of the boss moves; `src/render/bossArt.ts`: pure looks, the
+  animation state machine from sim state only, the ring raster (`tests/boss_art.test.ts`). The concepts in `docs/art_refs/` are reference only; `tools/boss_sheet.py` writes the
   review sheets to `docs/screenshots/boss_art/`, `tools/check_repro.py` proves a re-run is byte-identical.
 
-- Effects v2 (stage U5, DARK until 0.11.0; docs/ASSETS_SPEC.md "Effects v2"): glows, ground fog, pickups above props, parry /
+- Effects v2 (stage U5, live since 0.11.0; docs/ASSETS_SPEC.md "Effects v2"): glows, ground fog, pickups above props, parry /
   dash / death / boss feedback, cues of the new boss moves, motes. No effect is red but the glow under an unparryable
   threat, and none is centred on a rune stone (a pickup lying on one keeps only its glow). One render constant `FX_V2`
-  (`src/render/fxV2.ts`: rules and numbers; `fxView.ts`: the layer), dev preview `?fx=2`. All FX code sits behind `FX_BUILD`,
-  so a production bundle has none of it. Every effect obeys EFFECTS LOW, REDUCED FLASHES and prefers-reduced-motion
+  (`src/render/fxV2.ts`: rules and numbers; `fxView.ts`: the layer); the dev preview `?fx=0` turns it off. A dark rim lies on the floor under
+  every threat (`src/render/threatRim.ts`): information, never taken away. Every effect obeys EFFECTS LOW, REDUCED FLASHES and prefers-reduced-motion
   through `FX_RULES`; none may cover or tint a threat (`tests-e2e/fx_audit.cjs`). Part of it is the BOSS SCENE (stage U5D,
   `src/render/bossScene.ts` pure, `bossSceneView.ts`): dread / fight / relief from the sim state only: the lamps die and flare up
   again, the floor darkens, the crows leave, the fog gathers at the edges, one signature per boss (vines, ripples, cold mist,
   eyes). Mood, never information: it knows of no wind-up; no red, no violet, teal only for the Lich King. `&relief=1` (preview)
   leaves a boss two attacks.
-- The magic shield (stage H2, part of effects v2, so DARK with `FX_V2`; docs/ASSETS_SPEC.md): with the layer on, the arc of every
+- The magic shield (stage H2, part of effects v2, so switched by `FX_V2`; docs/ASSETS_SPEC.md): with the layer on, the arc of every
   ARC hero is replaced by a golden translucent copy of his shield in front of him (`src/render/knightShield.ts` pure,
   `knightShieldView.ts`); a pulse turns it into a band that IS `arcGeom`, only while the sim parries; dim = the parry is not
   ready. Under every threat, telegraph and pickup, and dark round them. With the layer off the old arc is drawn as ever.
-- Light v2 (an experiment, DARK; docs/LIGHT_V2.md): smooth light on the floor (beams, pools at lamps, hero and boss), `LIGHT_V2`
-  in `src/render/lightV2.ts`, dev preview `?light=1`. Everything it draws stays below depth 3 (under every telegraph); after
-  changing a number run `tools/check_readability.py` and `LOOK=light=1 node tests-e2e/fx_audit.cjs`.
+- Light v2 (live since 0.11.0; docs/LIGHT_V2.md): smooth light on the floor (beams, pools at lamps, hero and boss), `LIGHT_V2`
+  in `src/render/lightV2.ts`, off in the dev preview with `?light=0`. Everything it draws stays below depth 3 (under every telegraph); after
+  changing a number run `tools/check_readability.py` and `node tests-e2e/fx_audit.cjs`. `LIGHT_V2 = false` alone is the emergency switch for
+  slow phones: render only, no cut-over.
+- Weak devices: a running mean of the frame time above 20.5 ms drops the game to low effects for the rest of the session
+  (`src/render/perfWatch.ts`), the same look as EFFECTS LOW: no light, quiet effects. Looks that carry information (the golden shield, the palm,
+  the ward, the dash looks in their reduced form, the dark rim) are never removed (`tests/weak_devices.test.ts`).
 
 ## Pickups on the map (MVP)
 - Slow Time (teal): projectiles at 50% speed for 6 s.
@@ -300,14 +311,15 @@ The title lives in ONE constant (`TITLE` in `src/config.ts`); it must be trivial
 - Feature blocks (`src/data/features.ts`, docs/FEATURES.md): new rules ship DARK behind `enabled: false`. A disabled
   block is never read by the sim (it reaches the sim only as a nullable `SimParams` field, `makeParams(difficulty, hero,
   features)`), consumes no PRNG and is not in the fingerprint (`tuningHash(features)` appends the ENABLED blocks only).
-  Bots and tests run a variant with `withFeatures(...)`; a variant replay carries its own fingerprint and can never be
+  Live since 0.11.0: every block but the hunts (`knot`, `briar`). Bots and tests run a variant with `withFeatures(...names)` (exactly these
+  blocks, no name = none = the rules of 0.10.0) or `productionWith(...names)`; a variant replay carries its own fingerprint and can never be
   decoded, verified or submitted as a production run. Enabling a block is a rules change (version bump + cut-over).
-- Pattern pack (`FEATURES.patternPack`, DARK; `src/sim/patternPack.ts`, table in docs/FEATURES.md): ten set pieces
+- Pattern pack (`FEATURES.patternPack`; `src/sim/patternPack.ts`, table in docs/FEATURES.md): ten set pieces
   from the existing threats only (spiral 1, gapRing 2, pincer 3, curtain 4, echoFan 5, crossfire 6, pulseRings 8,
-  heavyLine 9, slowThenFast 11, stalkerPair 13 = unlock waves), appended to the director's pool after the existing
-  patterns only when enabled. Bot report: `npx vite-node tools/bot/pack_report.ts 100 hard`.
-- Golden corpus (`tests/fixtures/golden_corpus.json`, `tests/golden_corpus.test.ts`): 20 recorded Hard runs whose score,
+  heavyLine 9, slowThenFast 11, stalkerPair 13 = unlock waves), after the first patterns in the director's pool. Bot report: `npx vite-node tools/bot/pack_report.ts 100 hard`.
+- Golden corpus (`tests/fixtures/golden_corpus.json`, `tests/golden_corpus.test.ts`): 28 recorded Hard runs whose score,
   length and death tick must not move in any dark merge; re-recorded only by a change that is meant to change the rules.
+  `golden_corpus_0_10_0.json` (20 runs) is played under the rules of 0.10.0 (all blocks off) and is never recorded again.
 
 ## Art and audio
 - See docs/ASSETS_SPEC.md (art direction, palette, full asset list) and docs/AUDIO_LIST.md (ElevenLabs prompts).
@@ -326,7 +338,7 @@ The title lives in ONE constant (`TITLE` in `src/config.ts`); it must be trivial
 1. Core sim: cursor movement, parry, dash, one-hit death, deterministic loop, replay log, tests.
 2. Threats, waves, difficulty, scoring, multiplier, instant restart.
 3. Full asset pass (docs/ASSETS_SPEC.md), atlas, hookup, juice (hit-stop, shake, particles, fog, vignette).
-4. Bosses (Eye, Lich) and pickups.
+4. Bosses (Eye, Lich) and pickups. (Release 0.11.0: Thorn Mother, the Toller, the Mage, the Monk; docs/RELEASE_0_11_0.md.)
 5. Menus, settings, heroes select, audio hookup with fallbacks, local best scores.
 6. Backend leaderboard (Hard daily) + champion message + deploy config.
 7. Release: production build, README with deploy steps, screenshots.

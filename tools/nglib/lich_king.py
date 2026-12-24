@@ -1,12 +1,10 @@
-"""The Lich King (stage ART-B; NEW keys `lich_king_*`: the old `lich_mage_*` art stays in production until the
-0.11.0 cut-over; drawn only in flagged runs, src/render/bossArt.ts `useNewBossArt`).
+"""The Lich King (stage ART-B, live since 0.11.0; the first Lich, `lich_mage_*`, left the atlas with that release).
 
 A skeleton king, 40 x 64, tall and thin: a jagged bone crown, a skull with teal-lit sockets, pale hair, an open
 ribcage, a tattered dark-blue cloak with pointed shoulders and moon-pale ribbons, a bone staff with a teal flame in
 its forked head, a teal flame in the raised free hand, no legs: the cloak dissolves into a trailing tail of teal
-smoke. He is anchored as the old lich is (src/render/bossArt.ts): the sim position is row ANCHOR_Y, so the crown tip
-is 36 px above it and the cloak's hem (row 40) 4 px below it, where the old robe's top and hem are; the tail trails
-below the hem.
+smoke. His anchor (src/render/bossArt.ts): the sim position is row ANCHOR_Y, so the crown tip is 36 px above it and the
+cloak's hem (row 40) 4 px below it; the tail trails below the hem.
 
 Layers (tools/nglib/layers.py): cloak, sleeves, hair, ribbons, tabard, ribs, skull, staff, hands; the crown, the
 flames (with their dithered halo) and the smoke tail go on after the outline pass (thin spikes, light sources and
@@ -23,7 +21,7 @@ from . import layers as L
 
 W, H = 40, 64
 CX = 20
-ANCHOR_Y = 36  # the sim position (the hem is row 40, 4 px below it, as the old lich's)
+ANCHOR_Y = 36  # the sim position (the hem is row 40, 4 px below it)
 
 LEG = {"B": "bone", "S": "stone", "s": "stone_dark", "K": "bg0", "k": "bg1", "T": "teal", "O": "moon", "f": "fog"}
 

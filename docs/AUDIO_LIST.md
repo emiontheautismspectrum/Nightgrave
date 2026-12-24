@@ -46,8 +46,7 @@ Mood: dark ambient, slow rhythm, meditative with tension. Duration in seconds.
 - The hunts (hex knot, briar line) are dark until their feature blocks are enabled; until a file exists the game
   plays a synthesized fallback. Every hunt cue is also visible (fuse pips, the band's telegraph, the bone gap marker),
   so the fight reads with sound muted.
-- The new bosses (Thorn Mother, the Toller) are dark until their rows of FEATURES.bosses are enabled; their sounds
-  fall back to synthesized ones. The Toller's beat is visible (the bell swings, a bone ring widens on every toll) and
+- The sounds of the new bosses (Thorn Mother, the Toller; in the game since 0.11.0) fall back to synthesized ones too. The Toller's beat is visible (the bell swings, a bone ring widens on every toll) and
   the Thorn Mother's cues are lit blooms and stirring roots, so both fights read with sound muted.
 - calm and tense must share tempo and key so the game can crossfade between them as the run gets harder.
 - Check your ElevenLabs plan license for commercial use before publishing.

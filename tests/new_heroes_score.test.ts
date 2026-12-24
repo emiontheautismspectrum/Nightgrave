@@ -1,10 +1,9 @@
 /**
  * maxPossibleScore (the server's plausibility bound) with the new heroes (FEATURES.newHeroes): the ward term, the per-hero
- * parry and dash cooldowns, and real bot runs of all four heroes, which must never reach it. With the flag off the bound is
- * the production one (tests/new_heroes.test.ts).
+ * parry and dash cooldowns, and real bot runs of all four heroes, which must never reach it (live since 0.11.0).
  */
 import { describe, expect, it } from 'vitest';
-import { withFeatures, type Features, type NewHeroes } from '../src/data/features';
+import { FEATURES, withFeatures, type Features, type NewHeroes } from '../src/data/features';
 import { heroIds, HEROES } from '../src/data/heroes';
 import { TUNING } from '../src/data/tuning';
 import { maxPossibleScore } from '../src/shared/maxScore';
@@ -20,9 +19,9 @@ const TOP = TUNING.multiplier.cap * TUNING.pickups.doubleScore.factor;
 const withMage = (mage: Partial<NewHeroes['mage']>): Features => ({ ...NEW, newHeroes: { ...NEW.newHeroes, mage: { ...NEW.newHeroes.mage, ...mage } } });
 
 describe('maxPossibleScore bounds the new heroes', () => {
-  it('real runs of all four heroes stay below it at every second, with and without every other dark block', () => {
+  it('real runs of all four heroes stay below it at every second: production, the block alone, and every block', () => {
     let best = 0;
-    for (const f of [NEW, ALL])
+    for (const f of [FEATURES, NEW, ALL])
       for (const hero of heroIds(f))
         for (let seed = 1; seed <= 6; seed++) {
           const skilled = new SkilledBot(seed, true, seed % 2 === 0);
@@ -71,7 +70,7 @@ describe('maxPossibleScore bounds the new heroes', () => {
     expect(maxPossibleScore(n, withMage({ ...burns, dashCooldownSeconds: 9 }))).toBe(maxPossibleScore(n, withMage({ ...burns, dashCooldownSeconds: 3 })));
   });
 
-  it('with the flag on it is never below the production bound', () => {
-    for (const t of [0, 1, 600, 3600, 36000]) expect(maxPossibleScore(t, NEW)).toBeGreaterThanOrEqual(maxPossibleScore(t));
+  it('with the flag on it is never below the bound without it', () => {
+    for (const t of [0, 1, 600, 3600, 36000]) expect(maxPossibleScore(t, NEW)).toBeGreaterThanOrEqual(maxPossibleScore(t, withFeatures()));
   });
 });

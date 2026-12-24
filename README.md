@@ -1,12 +1,12 @@
 # Nightgrave
 
 A dark-fantasy, single-arena dodge-and-parry survival game for the browser. Endless waves, one hit and the run is
-over, instant restart, a score chase. Parry the violet threats, dodge or dash through the red ones. Two heroes play
-differently: the Knight parries with a shield arc where it moves and banks a guard, the Wisp parries all around and
-its dash burns shots. Two bosses (Eye
-Sentinel, Lich Mage), two pickups, three difficulties and an online daily board for Hard, where every score is
-verified by re-simulating its replay. Static HTML5 (TypeScript, Phaser 3, Vite); the title lives in one constant,
-`TITLE` in `src/config.ts`.
+over, instant restart, a score chase. Parry the violet threats, dodge or dash through the red ones. Four heroes play
+differently: the Knight parries with a shield arc where it moves and banks a guard; the Wisp parries all around and
+its dash burns shots; the Mage blinks instead of dashing and every parry leaves a ward behind; the Monk strikes with a
+long, narrow palm that takes everything in its way. Four bosses (Eye Sentinel, Lich Mage, Thorn Mother, the Toller),
+two pickups, three difficulties and an online daily board for Hard, where every score is verified by re-simulating its
+replay. Static HTML5 (TypeScript, Phaser 3, Vite); the title lives in one constant, `TITLE` in `src/config.ts`.
 
 **Play:** [nightgrave.com][play] (the same game is also reachable at nightgrave.pages.dev). On a phone, "Add to Home Screen" (Safari: Share -> Add to Home Screen;
 Chrome: menu -> Add to Home screen / Install app) opens the game fullscreen without the browser bars.
@@ -16,12 +16,12 @@ Chrome: menu -> Add to Home screen / Install app) opens the game fullscreen with
 | ![Title screen](docs/screenshots/title.png) | ![Desktop layout with today's board](docs/screenshots/desktop_layout.png) |
 | ![Eye Sentinel boss fight](docs/screenshots/boss_eye.png) | ![A run on a phone in landscape](docs/screenshots/run.png) |
 
-More: [Lich Mage](docs/screenshots/boss_lich.png), [phone in portrait](docs/screenshots/phone_portrait.png),
+More: [Lich Mage](docs/screenshots/boss_lich.png), [Thorn Mother](docs/screenshots/boss_thorn.png),
+[the Toller](docs/screenshots/boss_toller.png), [the four heroes](docs/screenshots/heroes.png), [phone in portrait](docs/screenshots/phone_portrait.png),
 [the phone-portrait console shell](docs/screenshots/shell.png),
 [the Russian UI](docs/screenshots/ru.png),
 [phone board](docs/screenshots/phone_board.png),
-[multiplier label](docs/screenshots/multiplier_hud.png), [Double Score](docs/screenshots/double_score.png),
-[heroes: Knight shield arc and Wisp ember trail](docs/screenshots/heroes.png).
+[multiplier label](docs/screenshots/multiplier_hud.png), [Double Score](docs/screenshots/double_score.png).
 
 ## Controls
 
@@ -51,6 +51,9 @@ npm run smoke        # Playwright smoke test on a production build (phone + desk
 npm run bot          # balance report per hero (skilled and dodge-only bots per difficulty)
 ```
 
+In `npm run dev` the address takes preview words, for example `?boss=toller&wave=3&play=1` or `?hero=monk` (docs/FEATURES.md
+"Dev preview").
+
 Audio: put mp3 files in `assets/audio/` with the exact names from [docs/AUDIO_LIST.md](docs/AUDIO_LIST.md), then run
 `npm run audio:check`. Missing files fall back to synthesized sounds. Without `VITE_API_BASE` the game runs fully
 offline.
@@ -69,7 +72,7 @@ offline.
 | `assets/` | generated art (sprites, atlas, backgrounds, data), committed so the site build needs no Python; `assets/audio/` takes the mp3 files (none yet: synthesized fallback) |
 | `public/` | static files served as-is (font, icons, manifest, `og-image.png`, `_headers`) |
 | `tests/`, `tests-e2e/` | Vitest suites and Playwright scripts |
-| `docs/` | deploy guide, art and audio specs, README screenshots |
+| `docs/` | deploy guide, art and audio specs, README screenshots (retake them: `node tests-e2e/readme_shots.cjs`) |
 
 The root also holds `index.html` and the four player-facing pages (`privacy.html`, `rules.html`, `credits.html`,
 `license.html`), built by Vite as separate pages.
@@ -78,6 +81,9 @@ The root also holds `index.html` and the four player-facing pages (`privacy.html
 
 - [docs/DEPLOY.md](docs/DEPLOY.md) - Cloudflare Pages + Worker + D1, step by step, and the site constants.
 - [docs/RUNBOOK.md](docs/RUNBOOK.md) - operations: kill switch, rollback, moderation, secrets, backups, monitoring.
+- [docs/RELEASE_0_11_0.md](docs/RELEASE_0_11_0.md) - release 0.11.0: what is new, the cut-over step by step, rollback.
+- [docs/FEATURES.md](docs/FEATURES.md) - the feature blocks: every rule and number of the newer content, bots, dev preview.
+- [docs/LIGHT_V2.md](docs/LIGHT_V2.md) - the light layer, what it costs, how weak devices are protected.
 - [docs/ASSETS_SPEC.md](docs/ASSETS_SPEC.md) - art direction, palette and the full asset list.
 - [docs/AUDIO_LIST.md](docs/AUDIO_LIST.md) - every sound and music file with its generation prompt.
 - [CLAUDE.md](CLAUDE.md) - the design and the architecture rules.

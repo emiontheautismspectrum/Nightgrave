@@ -1,7 +1,7 @@
 /**
  * The golden shield as a picture: its pixel art in the eight directions and its colours. Shared by the magic shield of
- * effects v2 (src/render/knightShield.ts, dark) and by the Knight's shield ram, which production draws too
- * (src/render/dashFx.ts); so nothing of the dark layer may move in here (tests/prodbundle.test.ts).
+ * effects v2 (src/render/knightShield.ts) and by the Knight's shield ram (src/render/dashFx.ts), which is drawn without that
+ * layer too; so nothing of the layer may move in here.
  */
 
 /**

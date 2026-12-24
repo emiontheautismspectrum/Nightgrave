@@ -1,7 +1,8 @@
 /**
  * Boss-move frequency report (FEATURES.bossMoves): how often every attack of the Toller and the Lich REALLY starts in a
- * fight, not what the nominal weights say. First encounter (wave 3, the dev option firstBoss), every U3b block on, the
- * immortal skilled bot (on a death the killer is removed and the death counted, as in bosses_report.ts), both heroes.
+ * fight, not what the nominal weights say. First encounter (wave 3, the dev option firstBoss), the production rules, the
+ * immortal skilled bot (on a death the killer is removed and the death counted, as in bosses_report.ts), Knight and Wisp
+ * (NG_ONLY=knight,wisp,mage,monk: these heroes).
  * Run: npx vite-node tools/bot/moves_report.ts [seeds=200] [difficulty=hard] [bosses=toller,lich] [check]
  *
  * Counted at the launch, from the `boss_attack` event: it names the attack that happened (an iron chain without a ready
@@ -15,7 +16,7 @@
  * - Lich: soulfire + grasp 45-55%, each >= 2 per fight and in >= 85% of the fights;
  * - no new move above 4 per fight, no old attack below 1 per fight.
  */
-import { withFeatures, type Features } from '../../src/data/features';
+import { FEATURES, type Features } from '../../src/data/features';
 import type { HeroId } from '../../src/data/heroes';
 import type { Difficulty } from '../../src/data/tuning';
 import { Sim } from '../../src/sim/sim';
@@ -30,7 +31,7 @@ const D = (ARGS[1] ?? 'hard') as Difficulty;
 const KINDS = (ARGS[2] ?? 'toller,lich').split(',') as Kind[];
 const CHECK = process.argv.includes('check');
 const FROM = Number(process.env.NG_FROM ?? 1);
-const HEROES: HeroId[] = ['knight', 'wisp'];
+const HEROES = (process.env.NG_ONLY ?? 'knight,wisp').split(',') as HeroId[];
 const OLD: Record<Kind, string[]> = { toller: ['toll', 'pendulum', 'knell'], lich: ['fan', 'wraiths', 'triple'] };
 const NEW: Record<Kind, string[]> = { toller: ['peal', 'echo', 'chains'], lich: ['soulfire', 'grasp'] };
 
@@ -40,8 +41,7 @@ function merge(a: unknown, b: unknown): unknown {
   for (const [k, v] of Object.entries(b)) out[k] = merge(out[k], v);
   return out;
 }
-const BASE = withFeatures('bosses', 'bossOrder', 'bossMotion', 'bossMoves');
-const F = (process.env.NG_MOVES ? { ...BASE, bossMoves: merge(BASE.bossMoves, JSON.parse(process.env.NG_MOVES)) } : BASE) as Features;
+const F = (process.env.NG_MOVES ? { ...FEATURES, bossMoves: merge(FEATURES.bossMoves, JSON.parse(process.env.NG_MOVES)) } : FEATURES) as Features;
 
 interface Fight { picks: Record<string, number>; attacks: number; deaths: number; secs: number }
 
@@ -76,7 +76,7 @@ function fight(kind: Kind, hero: HeroId, seed: number): Fight {
 const quantile = (a: number[], q: number): string => ([...a].sort((x, y) => x - y)[Math.round(q * (a.length - 1))] ?? 0).toFixed(1);
 
 let missed = 0;
-console.log(`moves report: ${D}, ${N} seeds per hero, first encounter, every U3b block on`);
+console.log(`moves report: ${D}, ${N} seeds per hero, first encounter, production rules, ${HEROES.join(' and ')}`);
 for (const kind of KINDS) {
   const fights: Fight[] = [];
   const perHero = HEROES.map((hero) => {
@@ -91,7 +91,7 @@ for (const kind of KINDS) {
   const share = NEW[kind].reduce((a, k) => a + sum(k), 0) / total;
   const secs = fights.map((f) => f.secs);
   const dpf = perHero.map((f) => (f.reduce((a, x) => a + x.deaths, 0) / f.length).toFixed(2));
-  console.log(`\n${kind}: ${(total / fights.length).toFixed(1)} attacks per fight, new moves ${(share * 100).toFixed(1)}% | deaths/fight knight ${dpf[0]} wisp ${dpf[1]} | fight s median ${quantile(secs, 0.5)} mean ${(secs.reduce((a, x) => a + x, 0) / secs.length).toFixed(1)} p90 ${quantile(secs, 0.9)} max ${quantile(secs, 1)}`);
+  console.log(`\n${kind}: ${(total / fights.length).toFixed(1)} attacks per fight, new moves ${(share * 100).toFixed(1)}% | deaths/fight ${HEROES.map((h, i) => `${h} ${dpf[i]}`).join(' ')} | fight s median ${quantile(secs, 0.5)} mean ${(secs.reduce((a, x) => a + x, 0) / secs.length).toFixed(1)} p90 ${quantile(secs, 0.9)} max ${quantile(secs, 1)}`);
   console.log('| attack | share | per fight | in % of fights |\n|---|---|---|---|');
   for (const k of [...OLD[kind], ...NEW[kind], ...(kind === 'toller' ? ['iron', 'break'] : [])])
     console.log(`| ${k} | ${((sum(k) / total) * 100).toFixed(1)}% | ${mean(k).toFixed(2)} | ${(seen(k) * 100).toFixed(0)}% |`);

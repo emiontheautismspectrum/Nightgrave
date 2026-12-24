@@ -14,18 +14,19 @@ vi.mock('phaser', async () => ({ default: (await import('./fake_phaser')).Phaser
 beforeAll(() => fakeBrowser());
 
 const flagged = withFeatures('bosses', 'bossOrder', 'bossMotion', 'bossMoves');
-const normal: LookRun = { seed: dailySeed('2026-11-02'), hero: 'knight', preview: { features: withFeatures(), fx: true } };
+const normal: LookRun = { seed: dailySeed('2026-11-02'), hero: 'knight', preview: { features: withFeatures(), fx: true, light: false } };
 const fight = (force: Omit<ForceAttack, 'pattern'> & { pattern?: ForceAttack['pattern'] }, date = '2026-11-25'): LookRun => ({
   seed: dailySeed(date), hero: 'knight', startWave: 3,
-  preview: { features: flagged, firstBoss: force.boss, ...(force.pattern ? { forceAttack: force as ForceAttack } : {}), fx: true },
+  preview: { features: flagged, firstBoss: force.boss, ...(force.pattern ? { forceAttack: force as ForceAttack } : {}), fx: true, light: false },
 });
 
 const projectile = (st: SimState, o: Partial<Projectile>): Projectile => ({
   id: 90000 + st.tick, kind: 'orb_small', x: 0, y: 0, vx: 0, vy: 0, radius: 4, parryable: true, born: st.tick - 60, speed: 0, homing: 0, turnC: 1, turnS: 0,
   expires: -1, fadeEnd: -1, boss: 0, armor: 0, crackedBy: -1, safeUntil: -1, ...o,
 });
-// (the Knight's magic shield is no effect but his parry zone: it stays under every control, tests/knight_shield.test.ts)
-const layer = (s: Scene): FakeObject[] => s.drawList().filter((o) => (o.depth >= 2 && o.depth < 3 && o.depth !== FX_DEPTH.shield) || Math.abs(o.depth - 996.9) < 1e-3);
+// (two things are no effects and stay under every control: the Knight's magic shield, which is his parry zone, tests/knight_shield.test.ts,
+// and the dark rim under every threat, tests/threat_rim.test.ts)
+const layer = (s: Scene): FakeObject[] => s.drawList().filter((o) => (o.depth >= 2 && o.depth < 3 && o.depth !== FX_DEPTH.shield && o.depth !== FX_DEPTH.rim) || Math.abs(o.depth - 996.9) < 1e-3);
 const cmds = (s: Scene): readonly (readonly unknown[])[] => layer(s).filter((o) => o.type === 'Graphics').flatMap((o) => o.cmds as unknown[][]);
 const rects = (s: Scene): number => cmds(s).filter((c) => c[0] === 'fillRect').length;
 

@@ -1,6 +1,6 @@
 /**
- * Hunts report (FEATURES.knot + FEATURES.briar): the skilled bot with the hunt blocks ENABLED against the same flags
- * without them, both with and without the pattern pack, both heroes, same seeds.
+ * Hunts report (FEATURES.knot + FEATURES.briar, dark): the skilled bot with the hunt blocks ENABLED against the same
+ * rules without them, on top of production and on top of the rules of 0.10.0, Knight and Wisp, same seeds.
  * Run: npx vite-node tools/bot/hunts_report.ts [seeds=50] [difficulty=hard] [immortalSeeds=seeds]
  *
  * Targets (Hard, 50 seeds; docs/ROADMAP_V2.md package B, stage B1):
@@ -13,7 +13,7 @@
  * - no hunt threat (knot shards, briar lines) above 25% of all deaths;
  * - the score bound stays above every run.
  */
-import { FEATURES, withFeatures, type FeatureKey, type Features } from '../../src/data/features';
+import { FEATURES, productionWith, withFeatures, type FeatureKey, type Features } from '../../src/data/features';
 import type { HeroId } from '../../src/data/heroes';
 import type { Difficulty } from '../../src/data/tuning';
 import { maxPossibleScore } from '../../src/shared/maxScore';
@@ -145,8 +145,8 @@ const deathsPerMin = (h: Hazard, b: string): number => h.deaths[b]! / Math.max(1
 
 const HUNTS: FeatureKey[] = ['knot', 'briar'];
 const VARIANTS: { name: string; off: Features; on: Features }[] = [
-  { name: 'today', off: FEATURES, on: withFeatures(...HUNTS) },
-  { name: 'pack ', off: withFeatures('patternPack'), on: withFeatures('patternPack', ...HUNTS) },
+  { name: 'live ', off: FEATURES, on: productionWith(...HUNTS) },
+  { name: 'bare ', off: withFeatures(), on: withFeatures(...HUNTS) }, // (the rules of 0.10.0, what the hunts were tuned on)
 ];
 
 console.log(`hunts report: ${D}, ${N} seeds (immortal: ${NI} seeds to wave ${IMMORTAL_UNTIL_WAVE})`);

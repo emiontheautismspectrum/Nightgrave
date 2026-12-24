@@ -16,6 +16,7 @@ import { dailySeed } from '../src/shared/daily';
 import { CLIENT_VERSION, tuningFingerprint } from '../src/shared/version';
 import { verifyItem, type PendingItem } from '../tools/verify/core';
 import { botInputClamped } from './bot';
+import { DARK } from './pins';
 import { TUNING } from '../src/data/tuning';
 
 const idle = (): InputFrame => ({ ...NEUTRAL_INPUT });
@@ -92,7 +93,8 @@ describe('hero code never touches the PRNG', () => {
         expect(sim.state.rng).toBe(rng0);
       }
       expect(types.has('parry_hit')).toBe(true);
-      expect(types.has(hero === 'knight' ? 'guard_break' : 'trail_kill')).toBe(true);
+      const own = { knight: 'guard_break', wisp: 'trail_kill', mage: 'ward_kill', monk: null }[hero];
+      if (own) expect(types.has(own), own).toBe(true);
     });
 });
 
@@ -450,17 +452,22 @@ describe('the hero in the replay core', () => {
     const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
     const mut = (f: (b: Uint8Array) => void) => { const b = bytes.slice(); f(b); return btoa(String.fromCharCode(...b)); };
     expect(decodeInputLog(mut((b) => { b[1] = 1; }))).toBeNull(); // the old format
-    // the first index that is no hero of the live game (2, 3: FEATURES.newHeroes, dark) and the first that is none at all
-    for (const n of [heroIds().length, 3, HERO_IDS.length]) expect(decodeInputLog(mut((b) => { b[2] = n; })), String(n)).toBeNull();
+    // the first index that is no hero of the live game (his byte is only his: the four of the build are read back as themselves)
+    expect(heroIds()).toEqual(HERO_IDS);
+    HERO_IDS.forEach((id, n) => expect(decodeInputLog(mut((b) => { b[2] = n; }))?.hero, id).toBe(id));
+    expect(decodeInputLog(mut((b) => { b[2] = HERO_IDS.length; }))).toBeNull();
+    // the rules of 0.10.0 know the first two only
+    for (const n of [2, 3]) expect(decodeInputLog(mut((b) => { b[2] = n; }), undefined, false, DARK), String(n)).toBeNull();
     expect(decodeInputLog(mut((b) => { b[2] = 255; }))).toBeNull();
     expect(logHero(mut((b) => { b[2] = 9; }))).toBeNull();
     expect(() => encodeInputLog(K.log, 'classic' as HeroId)).toThrow();
   });
-  it('the verifier verifies a Knight run and a Wisp run', () => {
-    expect(K.log.length).toBeGreaterThan(120);
-    expect(W.log.length).toBeGreaterThan(120);
-    expect(verifyItem(item(K))).toEqual({ status: 'verified' });
-    expect(verifyItem(item(W))).toEqual({ status: 'verified' });
+  it('the verifier verifies a run of every hero of the build', () => {
+    for (const hero of heroIds()) {
+      const sim = hero === 'knight' ? K : hero === 'wisp' ? W : run(hero);
+      expect(sim.log.length, hero).toBeGreaterThan(120);
+      expect(verifyItem(item(sim)), hero).toEqual({ status: 'verified' });
+    }
   });
   it('a claimed hero that differs from the replay core is invalid', () => {
     expect(verifyItem(item(K, { hero: 'wisp' }))).toEqual({ status: 'rejected', reason: 'invalid_input' });

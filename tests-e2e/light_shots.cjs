@@ -1,5 +1,5 @@
 /**
- * Review sheets of LIGHT_V2 (docs/screenshots/light_v2/): before | after of the same moments on the same seeds
+ * Review sheets of LIGHT_V2 (docs/screenshots/light_v2/): without | with the light (the effects off on both sides, but for one pair) at the same moments on the same seeds
  * (tests-e2e/fx_lab.cjs), real page screenshots at 3x, at 4x on a 2x screen and on a phone in portrait, each element alone,
  * and light_v2.gif. The clock, the seeds, the bot and the page's random source are fixed. tools/light_sheet.py puts the
  * frames together. Run: node tests-e2e/light_shots.cjs
@@ -36,7 +36,7 @@ const ELEMENTS = ['none', 'sheen', 'shafts', 'lamps', 'hero', 'boss'];
     await p.close();
   };
   for (const on of [0, 1]) {
-    const query = on ? 'light=1' : '';
+    const query = on ? L.LOOKS.light : L.LOOKS.old;
     for (const [name, m, vp] of PAGES)
       jobs.push(() => open(m, { query, phone: !vp, dpr: vp ? vp[2] : 3 }, async (page) => {
         if (vp) {
@@ -48,9 +48,9 @@ const ELEMENTS = ['none', 'sheen', 'shafts', 'lamps', 'hero', 'boss'];
         put(`page-${name}-${m}-${on}`, await (await page.$('#game')).screenshot({ timeout: 60000 }));
       }));
     for (const m of CANVAS) jobs.push(() => open(m, { query }, async (page) => put(`canvas-${m}-${on}`, (await L.shot(page)).png)));
-    jobs.push(() => open('toller', { query: `fx=2${on ? '&light=1' : ''}` }, async (page) => put(`canvas-with_fx-${on}`, (await L.shot(page)).png)));
+    jobs.push(() => open('toller', { query: on ? L.LOOKS.live : L.LOOKS.fx }, async (page) => put(`canvas-with_fx-${on}`, (await L.shot(page)).png)));
   }
-  jobs.push(() => open('toller', { query: 'light=1' }, async (page) => {
+  jobs.push(() => open('toller', { query: L.LOOKS.light }, async (page) => {
     for (const [i, k] of ELEMENTS.entries()) {
       await page.evaluate((only) => { for (const e of Object.keys(window.__ngLight)) window.__ngLight[e] = e === only || (only === 'shafts' && e === 'motes'); }, k);
       put(`element-${i}-${k}`, (await L.shot(page)).png);
@@ -58,7 +58,7 @@ const ELEMENTS = ['none', 'sheen', 'shafts', 'lamps', 'hero', 'boss'];
   }));
   jobs.push(async () => {
     const m = moment('run')[1];
-    const p = await L.open(browser, { url: srv.url, ...m, query: `${m.query}&light=1` });
+    const p = await L.open(browser, { url: srv.url, ...m, query: `${m.query}&${L.LOOKS.light}` });
     if ((await L.run(p.page, 's.tick >= 160', 3000)) <= 0) throw new Error('the clip never started');
     for (let i = 0; i < 40; i++) {
       const f = await L.shot(p.page, 1000 / 60);

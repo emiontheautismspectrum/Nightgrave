@@ -2,23 +2,23 @@
  * The LIGHT_V2 layer (docs/LIGHT_V2.md): soft light drawn INSIDE the game's own display list, all of it below
  * depth 3, where the telegraphs begin: it lies between the floor and everything that stands or moves on it, so no pixel of
  * a threat, a prop or the hero can change. Render-only: it reads the sim and never writes it. GameScene creates it
- * only when LIGHT_V2 is on (or for ?light=1 in the dev preview); otherwise this file is dead code.
+ * when LIGHT_V2 is on (the dev preview: ?light=0 / ?light=1); with the switch off a production bundle has none of this file.
  */
 import type Phaser from 'phaser';
 import type { SimParams } from '../sim/params';
 import type { SimState } from '../sim/state';
 import { ARENA_PROPS } from './assets';
-import { bossLook, useNewBossArt } from './bossArt';
+import { bossLook } from './bossArt';
 import { FxDice, KeepOut, P_MOTE, Particles, stampThreats, type FxControls } from './fxV2';
 import { LAMPS, type FxView } from './fxView';
-import { bakeBeam, bakePool, LIGHT, LIGHT_BUILD, LIGHT_DIR, lightModes, shaftsAt, sway, type LightElement } from './lightV2';
+import { bakeBeam, bakePool, LIGHT, LIGHT_DIR, lightModes, shaftsAt, sway, type LightElement } from './lightV2';
 
 type Img = Phaser.GameObjects.Image;
 export interface LightHost {
   controls: () => FxControls;
   /** The boss's body: the light under it comes after it has appeared, never before. */
   boss: Phaser.GameObjects.Sprite;
-  /** The effects layer (?fx=2) when it is on: its dithered light at the lamps and the hero gives way. */
+  /** The effects layer when it is on: its dithered light at the lamps and the hero gives way. */
   fx: () => FxView | null | undefined;
 }
 
@@ -26,7 +26,8 @@ export interface LightHost {
 const DEPTH = 2.35;
 /** Review sheets and tests: switch single elements off (`window.__ngLight.shafts = false`). */
 export const lightDebug: Record<LightElement, boolean> = { sheen: true, shafts: true, motes: true, lamps: true, hero: true, boss: true };
-if (LIGHT_BUILD && typeof window !== 'undefined') (window as unknown as { __ngLight?: object }).__ngLight = lightDebug;
+// (not LIGHT_BUILD: that is true in production)
+if ((import.meta.env.DEV || import.meta.env.VITE_SMOKE === '1') && typeof window !== 'undefined') (window as unknown as { __ngLight?: object }).__ngLight = lightDebug;
 
 export class LightView {
   private readonly sheen: Img;
@@ -92,7 +93,7 @@ export class LightView {
     if (st.tick < this.tick) q.up = 0; // a new run
     const there = !!b && body.visible;
     const x = b ? Math.round(b.x) : ox;
-    const y = b ? Math.round(b.y) + bossLook(b.kind, useNewBossArt(p)).box[3] - 6 : oy;
+    const y = b ? Math.round(b.y) + bossLook(b.kind).box[3] - 6 : oy;
     if (there && (q.up === 0 || Math.hypot(x - ox, y - oy) < 12)) {
       q.x = x;
       q.y = y;
@@ -121,7 +122,7 @@ export class LightView {
         q.add(b.x + LIGHT_DIR.x * v + LIGHT_DIR.y * u, LIGHT_DIR.y * v - LIGHT_DIR.x * u, d.span(-0.02, 0.1), d.span(-0.03, 0.07), d.span(220, 420), 0x7f93b8, 1, P_MOTE);
       }
       const b = st.boss;
-      stampThreats(this.keep, st, p, b ? bossLook(b.kind, useNewBossArt(p)).box : null);
+      stampThreats(this.keep, st, p, b ? bossLook(b.kind).box : null);
       for (let i = 0; i < q.life.length; i++) {
         if (q.life[i]! <= 0) continue;
         const x = Math.round(q.x[i]!);

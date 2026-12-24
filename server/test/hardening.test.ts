@@ -234,7 +234,7 @@ describe('fuzz: untrusted input is rejected in bounded time and never throws out
   const pick = <T,>(a: readonly T[]): T => a[Math.floor(rnd() * a.length)]!;
   const bytes = (n: number) => String.fromCharCode(...Array.from({ length: n }, () => Math.floor(rnd() * 256)));
   const b64 = (n: number) => btoa(bytes(n));
-  const nasty = [NaN, -1, -0, 1e308, -1e308, 2 ** 53, 2 ** 60, 1.5, 0, '', '0', null, true, [], {}, 'knight', 'mage', '__proto__', 'x'.repeat(5000)];
+  const nasty = [NaN, -1, -0, 1e308, -1e308, 2 ** 53, 2 ** 60, 1.5, 0, '', '0', null, true, [], {}, 'knight', 'mage', 'ghost', '__proto__', 'x'.repeat(5000)];
   const MAX_MS = 250;
 
   it('replay codec: random, truncated, oversized and huge-count logs', () => {
@@ -257,7 +257,7 @@ describe('fuzz: untrusted input is rejected in bounded time and never throws out
       const o: Record<string, unknown> = {
         id: pick(['1-1', '../x', '1-1-1', 'a']), date: pick([DATE, '2026-13-40', '', 'x'.repeat(20)]), seed: pick([dailySeed(DATE), -1, 1.5, NaN]),
         difficulty: pick(['hard', 'easy', '', null]), durationTicks: pick([600, -5, 0, 2 ** 40, NaN, 60 * 60 * 60 * 25]), score: pick([0, -1, 1e9, NaN]),
-        hero: pick(['knight', 'wisp', 'mage', '', 7]), tuningFingerprint: pick([tuningFingerprint(), 'x']), clientVersion: pick([CLIENT_VERSION, '0.0.0']),
+        hero: pick(['knight', 'wisp', 'mage', 'ghost', '', 7]), tuningFingerprint: pick([tuningFingerprint(), 'x']), clientVersion: pick([CLIENT_VERSION, '0.0.0']),
         replay: pick([b64(Math.floor(rnd() * 200)), '', 'A'.repeat(1000), encodeInputLog([{ cursor: false, mx: 0, my: 0, buttons: 0 }], 'knight')]),
       };
       const t0 = performance.now();

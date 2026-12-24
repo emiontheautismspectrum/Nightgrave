@@ -1,12 +1,12 @@
 /**
- * How the Mage's rules are seen (FEATURES.newHeroes, dark): her ward on the floor with its remaining time
+ * How the Mage's rules are seen (FEATURES.newHeroes): her ward on the floor with its remaining time
  * (src/render/mageWard.ts, wardView.ts) and her blink. With and without the effects v2 layer and under every setting: with
  * low effects or reduced flashes it is steadier, never hidden. First the pure picture, then the real GameScene on
  * tests/fake_phaser.ts.
  */
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import manifest from '../assets/atlas/manifest.json';
-import { withFeatures } from '../src/data/features';
+import { FEATURES, withFeatures } from '../src/data/features';
 import { SoundDiffer } from '../src/render/audioLogic';
 import { FX_DEPTH } from '../src/render/fxV2';
 import { PixelBuf } from '../src/render/heroPixels';
@@ -107,6 +107,8 @@ describe('the picture of a ward', () => {
 const run = (fx: boolean, extra: Partial<LookRun> = {}): LookRun => ({ seed: 20261102, hero: 'mage', preview: { features: NEW, ...(fx ? { fx } : {}) }, ...extra });
 const SETTINGS: Record<string, unknown>[] = [{}, { effects: 'low' }, { reducedFlashes: true }, { effects: 'low', reducedFlashes: true }];
 const glyphs = (s: Scene): FakeObject[] => s.drawList().filter((o) => o.visible && /^mage_ward_\d$/.test(o.frame));
+/** What a ward kill pays at x1. */
+const POINTS = FEATURES.newHeroes.mage.ability.kind === 'ward' ? FEATURES.newHeroes.mage.ability.killPoints : NaN;
 const layer = (s: Scene): FakeObject | undefined => s.drawList().find((o) => o.type === 'Graphics' && o.depth === WARD_LOOK.depth && o.cmds.length > 0);
 const pixels = (o?: FakeObject): Map<string, { c: number; a: number }> => {
   const out = new Map<string, { c: number; a: number }>();
@@ -219,7 +221,8 @@ describe('the ward in the game', () => {
     const first = Math.round(st.ward!.x);
     expect(glyphs(r.scene).map((o) => [o.x, o.y, o.alpha])).toEqual([[first, Math.round(st.ward!.y), 1]]);
     st.hero.x += 50;
-    for (let i = 0; i < 90; i++) r.tick(); // (the parry recovers)
+    for (let i = 0; i < r.scene.sim.params.parryCooldown; i++) r.tick(); // (the parry recovers, the ward still stands)
+    expect(Math.round(st.ward!.x)).toBe(first);
     pulse();
     const at = (x: number): FakeObject | undefined => glyphs(r.scene).find((o) => o.x === x);
     expect(at(Math.round(st.ward!.x))!.alpha).toBe(1);
@@ -238,8 +241,10 @@ describe('the ward in the game', () => {
     const r = await hands(run(false));
     const { x, y } = r.scene.sim.state.hero;
     r.parry();
-    // the pulse takes three of them, the ward it leaves the fourth
-    const st = r.tick({ x: x + 12, y }, { x: x - 12, y }, { x, y: y + 12 }, { x, y: y - 12 });
+    // the pulse takes all but one of them, the ward it leaves the last
+    const shots = [{ x: x + 12, y }, { x: x - 12, y }, { x, y: y + 12 }, { x, y: y - 12 }].slice(0, r.scene.sim.params.parryMaxKills + 1);
+    const st = r.tick(...shots);
+    expect(st.projectiles).toHaveLength(0);
     expect(st.events.map((e) => e.type).filter((e) => e.startsWith('ward'))).toEqual(['ward_set', 'ward_kill']);
     expect(st.ward).toBeNull();
     expect(glyphs(r.scene).map((o) => [o.x, o.y])).toEqual([[Math.round(x), Math.round(y)]]);
@@ -256,7 +261,7 @@ describe('the ward in the game', () => {
       const sparks = r.scene.drawList().filter((o) => o.frame.startsWith('parry_spark'));
       expect(sparks.length, JSON.stringify(settings)).toBe(settings.effects === 'low' ? 0 : 1);
       if (sparks[0]) expect([sparks[0].x, sparks[0].y]).toEqual([305, 102]);
-      expect(r.scene.drawList().filter((o) => o.text === '+10')).toHaveLength(1);
+      expect(r.scene.drawList().filter((o) => o.text === `+${POINTS}`)).toHaveLength(1);
       expect(st.ward).toBeNull();
     }
     const d = new SoundDiffer();
@@ -349,7 +354,7 @@ describe('the blink in the game', () => {
       r.dash();
       r.tick();
       const jump = st.events.find((e) => e.type === 'blink') as Extract<SimEvent, { type: 'blink' }>;
-      expect(Math.abs(jump.x1 - jump.x0)).toBeCloseTo(60, 5);
+      expect(Math.abs(jump.x1 - jump.x0)).toBeCloseTo(FEATURES.newHeroes.mage.dashDistance, 5);
       const flash = r.scene.drawList().filter((o) => o.frame.startsWith('mage_blink_flash'));
       expect(flash.map((o) => [o.x, o.y])).toEqual([from]);
       expect(body(r.scene).x).toBe(Math.round(jump.x1));

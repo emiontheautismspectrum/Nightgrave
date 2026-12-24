@@ -1,6 +1,7 @@
 /**
- * The laboratory of the FX_V2 stage (tests-e2e/fx_*.cjs): a dev server of ANY checkout and a page whose clock, frames
- * and dice belong to the script, so two checkouts (or the switch off / on) can be compared pixel by pixel at one tick.
+ * The laboratory of the look scripts (tests-e2e/fx_*.cjs, light_shots, shield_shots, ...): a dev server of ANY checkout and a
+ * page whose clock, frames and dice belong to the script, so two checkouts (or a layer off / on) can be compared pixel by
+ * pixel at one tick.
  * - Date, performance.now, requestAnimationFrame and crypto.getRandomValues are replaced before the page loads: one
  *   pumped frame = exactly 1/60 s = one sim tick;
  * - the run is played by the skilled bot (tests/skilled.ts, served by the dev server) through the input collector;
@@ -13,7 +14,8 @@ const path = require('node:path');
 
 const ROOT = path.join(__dirname, '..');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const FLAGS = 'bosses,bossOrder,bossMotion,bossMoves';
+/** The looks of the dev preview. Production (0.11.0) draws the effects AND the light: no parameter = what a player sees. */
+const LOOKS = { live: '', old: 'fx=0&light=0', fx: 'light=0', light: 'fx=0' };
 
 async function serve(root, port) {
   const vite = path.join(root, 'node_modules', 'vite', 'bin', 'vite.js');
@@ -73,11 +75,11 @@ function takeOver(o) {
 
 /**
  * Open one scenario and load it (no tick has run yet).
- * o: { url, date, query, phone, settings, hero, difficulty, reducedMotion, dpr }
+ * o: { url, date, query, phone, viewport, settings, hero, difficulty, reducedMotion, dpr }
  */
 async function open(browser, o) {
   const ctx = await browser.newContext({
-    ...(o.phone ? { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true } : { viewport: { width: 1280, height: 720 } }),
+    ...(o.phone ? { viewport: o.viewport ?? { width: 390, height: 844 }, hasTouch: true, isMobile: true } : { viewport: o.viewport ?? { width: 1280, height: 720 } }),
     deviceScaleFactor: o.dpr ?? 1,
     reducedMotion: o.reducedMotion ? 'reduce' : 'no-preference',
   });
@@ -152,10 +154,10 @@ async function shot(page, ms = 0) {
 }
 
 /**
- * The moments the stage is judged by: [name, open() options, the tick]. Hard daily seeds on which the bot lives through
- * them (the seed is the date). `flags` = the dark bosses (dev preview); the others are what a production run draws.
+ * The moments a look is judged by: [name, open() options, the tick]. Hard daily seeds on which the bot lives through them
+ * (the seed is the date). `boss` = the first boss of a dev run (its kind is drawn from the seed otherwise).
  */
-const boss = (kind, date, hero = 'knight') => ({ hero, date: `${date}T12:00:00Z`, query: `play=1&wave=3&flags=${FLAGS}&boss=${kind}` });
+const boss = (kind, date, hero = 'knight') => ({ hero, date: `${date}T12:00:00Z`, query: `play=1&wave=3&boss=${kind}` });
 const day = (date, extra = {}) => ({ date: `${date}T12:00:00Z`, query: 'play=1', ...extra });
 const MOMENTS = [
   ['title', { date: '2026-11-02T12:00:00Z' }, 0],
@@ -165,7 +167,7 @@ const MOMENTS = [
   ['take', day('2026-11-02'), 1402],
   ['dash', day('2026-11-02'), 1478],
   ['wisp_dash', day('2026-11-02', { hero: 'wisp' }), 1473],
-  ['eye', { ...day('2026-11-03'), query: 'play=1&wave=3' }, 390],
+  ['eye', boss('eye', '2026-11-03'), 390],
   ['thorn', boss('thorn', '2026-11-04'), 562],
   ['toller', boss('toller', '2026-11-25'), 648],
   ['lich', boss('lich', '2026-11-17'), 497],
@@ -186,4 +188,4 @@ async function playTo(browser, url, m, extra = {}) {
   return p;
 }
 
-module.exports = { MOMENTS, boss, day, playTo, ROOT, FLAGS, chromium, serve, open, run, shot, sleep };
+module.exports = { MOMENTS, LOOKS, boss, day, playTo, ROOT, chromium, serve, open, run, shot, sleep };

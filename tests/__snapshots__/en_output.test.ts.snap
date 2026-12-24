@@ -238,9 +238,11 @@ exports[`English UI output (frozen) > menus, hints, reasons, rows 1`] = `
     "items": [
       "KNIGHT",
       "WISP",
+      "MAGE",
+      "MONK",
     ],
     "lines": [
-      "THE SHIELD FACES WHERE YOU MOVE",
+      "HEROES FACE WHERE YOU MOVE",
     ],
     "title": "HERO",
   },
@@ -254,6 +256,16 @@ exports[`English UI output (frozen) > menus, hints, reasons, rows 1`] = `
       "WISP",
       "FULL RING PARRY",
       "DASH BURNS SHOTS",
+    ],
+    [
+      "MAGE",
+      "PARRY LEAVES A WARD",
+      "DASH = SHORT BLINK",
+    ],
+    [
+      "MONK",
+      "LONG NARROW PALM",
+      "SWATS ALL IN FRONT",
     ],
   ],
   "hintText": {
