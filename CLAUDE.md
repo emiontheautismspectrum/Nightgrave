@@ -121,11 +121,16 @@ The title lives in ONE constant (`TITLE` in `src/config.ts`); it must be trivial
 - Hero visuals (render-only, `src/render/heroView.ts`, `src/render/knightArc.ts`): Knight = a thin always-visible
   shield arc shows the aim: the nominal sim parry zone (centre = the hero's SIM position, radius and arc from HeroDef,
   aim +- arc/2), 1 px crisp violet pixels at ~30% with brighter end pixels, brighter and 2 px thick during the pulse
-  (the pulse flash IS the arc), shown while the Knight is alive in a run (also in dashes, frozen while paused); the
+  (the pulse flash IS the arc), shown while the Knight is alive in a run (frozen while paused; not in a dash, see below); the
   Knight has no dash chevron. Wisp = a ring during the pulse and the dash chevron. Test hook (dev / smoke builds only):
   `window.__nightgrave.arc`. Guard pips above the Knight (a slow pulse when
   full, steady with reduced flashes); guard i-frames blink the hero (steady and dimmed with reduced flashes). Wisp
-  ember-trail particles. Sounds `guard_gain`, `guard_ready`, `guard_break`, `trail` (synthesized until files exist).
+  ember-trail particles.
+  Dashes (`src/render/dashFx.ts`, `dashFxView.ts`, with and without effects v2, only in the hero's own skin): the Knight RAMS with his golden
+  shield 14 px ahead of him, a picture that blocks nothing, and the shield of his zone is hidden meanwhile (never two); the Monk (dark)
+  vanishes in an ink cloud that is over him ONLY while the dash i-frames hold (`cloudAt` asks the sim's numbers), then behind him. Both
+  are cut out round every threat, telegraph, caster, boss, pickup and spark. The Wisp and the Mage keep their `dashTrail`. Pictures:
+  `node tests-e2e/dash_shots.cjs`. Sounds `guard_gain`, `guard_ready`, `guard_break`, `trail` (synthesized until files exist).
   Hero select: two stat lines per hero from HeroDef; two heroes side by side, more in a grid (`cols` / `box` of a menu page, src/render/ui.ts:
   the four arrows move between neighbours, a whole cell takes the mouse), phones one row each. Dev only: `?hero=knight|wisp`, with
   `?flags=newHeroes` also `mage|monk` (import.meta.env.DEV); a preview's hero, picked on the page or in the URL, is never saved.

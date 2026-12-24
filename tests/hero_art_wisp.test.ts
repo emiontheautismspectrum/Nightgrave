@@ -236,7 +236,7 @@ describe('the other poses', () => {
 describe('the wiring', () => {
   it('a hero with one set: no run, no front or back; his dash trail is the one he had', () => {
     expect(heroIds()).toEqual(['knight', 'wisp']);
-    expect(HERO_VIEWS.wisp).toMatchObject({ available: true, size: [W, H], facings: 'omni', dashTrail: 'dash_trail', ghost: null, hitPause: 0, shadow: 'hero_shadow' });
+    expect(HERO_VIEWS.wisp).toMatchObject({ available: true, size: [W, H], facings: 'omni', dashTrail: 'dash_trail', dashLook: null, hitPause: 0, shadow: 'hero_shadow' });
     const keys = poseKeys('wisp', (k) => k in SPRITES);
     for (const [pose, key] of [['idle', 'wisp_idle'], ['run', 'wisp_idle'], ['parry', 'wisp_pulse'], ['dash', 'wisp_dash'], ['death', 'wisp_death']] as const)
       expect(keys[pose]).toEqual({ side: key, down: key, up: key });

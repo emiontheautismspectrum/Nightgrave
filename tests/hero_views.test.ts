@@ -37,7 +37,8 @@ describe('the table', () => {
     for (const s of SKIN_IDS) {
       const v = HERO_VIEWS[s];
       expect(has(`${s}_idle`), s).toBe(v.available);
-      expect(has(v.shadow) && has(v.dashTrail) && (v.ghost === null || has(v.ghost)), s).toBe(true);
+      expect(has(v.shadow) && (v.dashTrail === null || has(v.dashTrail)), s).toBe(true);
+      expect(v.dashTrail === null, s).toBe(v.dashLook !== null); // one of the two, never both
       if (!v.available) continue;
       for (const a of ANIMS) {
         if (!v.anims[a]) continue;
@@ -52,9 +53,9 @@ describe('the table', () => {
   it('the Knight and the Wisp have the numbers of their new art (24 x 24 and 16 x 18)', () => {
     expect(HERO_VIEWS.knight).toMatchObject({
       size: [24, 24], shadow: 'hero_shadow_knight', pipsY: -21, labelY: -26, chevronY: -6, menuScale: { row: 1, page: 2 },
-      facings: 'dir3', hitPause: 60, dashTrail: 'knight_cloak_trail', dust: true, ghost: 'fx_ghost_knight',
+      facings: 'dir3', hitPause: 60, dashTrail: null, dust: true, dashLook: 'ram',
     });
-    expect(HERO_VIEWS.wisp).toMatchObject({ size: [16, 18], shadow: 'hero_shadow', pipsY: -15, labelY: -20, chevronY: -5, menuScale: { row: 1, page: 2 }, facings: 'omni', hitPause: 0, dashTrail: 'dash_trail', dust: false, ghost: null });
+    expect(HERO_VIEWS.wisp).toMatchObject({ size: [16, 18], shadow: 'hero_shadow', pipsY: -15, labelY: -20, chevronY: -5, menuScale: { row: 1, page: 2 }, facings: 'omni', hitPause: 0, dashTrail: 'dash_trail', dust: false, dashLook: null });
     expect(HERO_VIEWS.knight.anims).toEqual({ idle: 'idle', run: 'run', parry: 'parry', dash: 'dash', death: 'death' });
     expect(HERO_VIEWS.wisp.anims).toEqual({ idle: 'idle', parry: 'pulse', dash: 'dash', death: 'death' });
   });

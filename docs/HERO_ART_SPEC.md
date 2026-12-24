@@ -30,7 +30,7 @@ not easier to hit, so the art must not promise a bigger body than it needs.
 
 - One set = 71 frames: side 29 (with the death), front 21, back 21. `_dn` = front (he walks down, towards the player),
   `_up` = back. A front or back animation has exactly as many frames as its side animation: a turn keeps the frame index.
-- The Knight's effects: `knight_cloak_trail` 24x24 3f (his `dashTrail`), `knight_bash` 32x32 4f (unchanged since Polish 1) and
+- The Knight's effects: `knight_cloak_trail` 24x24 3f (drawn no more: his dash is the shield ram, `dashLook`), `knight_bash` 32x32 4f (unchanged since Polish 1) and
   `hero_shadow_knight` 18x8 (his `shadow`).
 - The Mage's effects (side only, no pose): `mage_ward` 24x24 4f (loop: the glyph her parry leaves on the ground; the floor and the
   clock round it are drawn in code, `src/render/wardView.ts`) and `mage_blink_flash` 16x16 3f (once: the motes where she vanished, her
@@ -64,7 +64,7 @@ silhouette and its size; these rules keep it from coming back, `tests/hero_art_w
 - The motion is baked into the frames: the tongues sway out of phase; he breathes in and the crown rises 1 px a frame later.
 - **The death ends in shards that can be seen**: four black pieces with a rim of `bone`, `moon` and `stone`, and five embers. (`moon`
   alone is not enough: the accent cap allows 4 px of it in so small a frame.)
-- His dash trail is the plain `dash_trail`; he has no afterimage (`ghost: null`).
+- His dash trail is the plain `dash_trail`; nothing else is drawn round it (`dashLook: null`).
 - The icons of the site (`ICON_WISP` in `tools/gen_assets.py`) keep the 16x16 Wisp without a crown: 16x18 does not fit a favicon.
 
 ## Placement
@@ -168,11 +168,11 @@ the bottom of the box. Heights on the screen, in game px:
 5. `npm run assets`, then `npm test`. `tests/fixtures/atlas_frames.json` (every frame of before stage H0,
    the Knight's since his new art) and
    `tests/fixtures/look_production.json` protect the production look: they change only in a stage that is meant to replace
-   the art of a hero of the game (`RECORD_LOOK=1`; last: the 24x24 Knight). `fx_ghost_knight`, the afterimage of the dark
-   effects, is cut from the Knight's dash frame and has its size.
-6. Not covered by the table: the chain coils of the dark Toller (`chain_wrap_*`, 16x16, 4 px above the sim position). The Monk
-   borrows the Knight's afterimage and his gray cloak trail (`knight_cloak_trail`: look at `?skin=monk` when it is redrawn), until
-   he gets his own. The Mage has no afterimage: she jumps, only the motes stay behind.
+   the art of a hero of the game or his dash (`RECORD_LOOK=1`; last: the Knight's shield ram). `fx_ghost_knight`, once the afterimage of
+   the dark effects, is cut from the Knight's dash frame and drawn no more.
+6. Not covered by the table: the chain coils of the dark Toller (`chain_wrap_*`, 16x16, 4 px above the sim position). The ink
+   cloud of the Monk's dash must cover every pixel of `monk_dash`, `_dn` and `_up`, and the gold of its eye lies on theirs
+   (`src/render/dashArt.ts`; `tests/dash_fx.test.ts` fails when they are redrawn). The Mage has no afterimage: she jumps, only the motes stay behind.
 
 ## When a pose is shown
 

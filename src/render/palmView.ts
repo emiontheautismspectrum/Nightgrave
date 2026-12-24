@@ -11,13 +11,10 @@ import type Phaser from 'phaser';
 import type { SimParams } from '../sim/params';
 import { parryActiveTicks, parryCooldownLeft } from '../sim/sim';
 import type { SimEvent, SimState } from '../sim/state';
-import { endTick, FloorInk, type FloorBox, type ParryPhase } from './heroPixels';
+import { endTick, FloorInk, SparkSpots, type FloorBox, type ParryPhase } from './heroPixels';
 import { zoneGeom, type ArcGeom } from './knightArc';
 import { PALM, palmAge, palmBox, PALM_COLORS, palmLinger, palmPixels, PALM_READY, PALM_SHADED, PalmStrike, PALM_WAIT } from './monkPalm';
 import type { LabelAvoid } from './multFeedback';
-
-/** Places where shots died that are remembered at once (a pulse destroys at most eight; the knots and rings it cuts come on top). */
-const DEATHS = 16;
 
 export class PalmView {
   private readonly g: Phaser.GameObjects.Graphics;
@@ -29,9 +26,7 @@ export class PalmView {
   private phase: ParryPhase = 'idle';
   /** The aim the two ticks show (NaN = none yet). */
   private angle = NaN;
-  /** Where shots died lately: x, y, tick (a ring, no garbage). */
-  private readonly deaths = new Float64Array(DEATHS * 3);
-  private deathNext = 0;
+  private readonly sparks = new SparkSpots();
   /** What was drawn last: nothing is drawn again while none of it changes (a pause, a faster display). */
   private drawn = -1;
   private look = -1; // (settings: above 0 = steady)
@@ -40,14 +35,13 @@ export class PalmView {
   constructor(scene: Phaser.Scene) {
     this.g = scene.add.graphics().setDepth(PALM.depth);
     this.ink = new FloorInk(this.g, PALM_COLORS, PALM_SHADED, PALM.halo, true);
-    this.deaths.fill(-1e9);
   }
 
   /** A new run: nothing of the old one stays. */
   reset(): void {
     this.angle = NaN;
     this.strike.reset();
-    this.deaths.fill(-1e9);
+    this.sparks.clear();
     this.drawn = -1;
     this.geom = null;
     this.phase = 'idle';
@@ -66,12 +60,7 @@ export class PalmView {
   }
 
   onEvent(e: SimEvent, st: SimState): void {
-    if (e.type !== 'parry_hit') return;
-    const i = this.deathNext * 3;
-    this.deaths[i] = e.x;
-    this.deaths[i + 1] = e.y;
-    this.deaths[i + 2] = st.tick;
-    this.deathNext = (this.deathNext + 1) % DEATHS;
+    if (e.type === 'parry_hit') this.sparks.add(e.x, e.y, st.tick);
   }
 
   /** `pulse` exactly while the sim parries; then `collapse` as long as the hand lies there and dissolves, also if the parry is ready again at once (a cracked shell). */
@@ -114,10 +103,7 @@ export class PalmView {
     // (the ticks are where he is, a spent hand where he struck: threats that move over it are looked up on every tick)
     const hand = this.phase === 'idle' ? st.hero : this.strike;
     this.ink.stamp(st, p, st.hero.x, st.hero.y, hand.x, hand.y);
-    for (let i = 0; i < DEATHS * 3 && !low; i += 3) {
-      const k = (st.tick - this.deaths[i + 2]!) / PALM.spark;
-      if (k >= 0 && k < 1) this.ink.mark(this.deaths[i]!, this.deaths[i + 1]!, PALM.sparkFrom + (PALM.sparkTo - PALM.sparkFrom) * k);
-    }
+    if (!low) this.sparks.mark(this.ink, st.tick, PALM.spark, PALM.sparkFrom, PALM.sparkTo);
     if (this.phase !== 'idle')
       palmPixels(this.ink.buf, this.strike, age, Math.max(0, age - parryActiveTicks(st, p) + 1), steady, soft ? PALM.soft : PALM.opacity);
     if (this.phase !== 'pulse') this.ticks(st, p, g);

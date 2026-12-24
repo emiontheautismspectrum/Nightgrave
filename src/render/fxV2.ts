@@ -60,8 +60,6 @@ export const FX_RULES = {
   parry: { low: 'off', flashes: 'quiet', motion: 'off' },
   /** The flash of a shield parry (`knight_bash`; the shield and its band are information and no effect: knightShield.ts). */
   bash: { low: 'off', flashes: 'off', motion: 'quiet' },
-  /** The Knight's dash: afterimages and a streak (never the Wisp's: hers is the game's own). Quiet: one afterimage, no streak. */
-  dash: { low: 'off', flashes: 'quiet', motion: 'off' },
   /** The hero's death: embers. Quiet: a few. */
   death: { low: 'off', flashes: 'quiet', motion: 'off' },
   /** Boss intro and boss death flourishes. Quiet: a few motes, no rings. */

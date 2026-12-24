@@ -7,7 +7,6 @@
  * sprites are created once, particles live in typed arrays, one Graphics object draws the small pixels.
  */
 import type Phaser from 'phaser';
-import { isDashing } from '../sim/sim';
 import type { SimParams } from '../sim/params';
 import type { SimEvent, SimState } from '../sim/state';
 import type { LabelBounds } from './multFeedback';
@@ -34,8 +33,10 @@ export interface FxHost {
   controls: () => FxControls;
   /** The visible part of the world (the arena, or the camera window of the zoomed portrait view). */
   view: () => { x0: number; y0: number; x1: number; y1: number };
-  /** The look of the hero in this run (its size, its afterimage). */
+  /** The look of the hero in this run (its size). */
   hero: () => HeroView;
+  /** The Knight's shield is ahead of him in a dash (dashFx.ts), so it is not at the edge of his zone. */
+  ram: () => boolean;
   /** The game's own objects whose DEPTH the layer changes while a pickup lies near them (nothing else of them). */
   pickup: Phaser.GameObjects.Sprite;
   pickupGlow: Phaser.GameObjects.Sprite;
@@ -82,11 +83,8 @@ export class FxView {
   private edgeAt = -1000;
   private edgeK = 0;
   private windSeen = -1;
-  /** The tick of the last shockwave (one per pulse) and the last dash with its afterimages. */
+  /** The tick of the last shockwave (one per pulse). */
   private waveAt = -1;
-  private dash: { x: number; y: number; at: number; end: number; flip: boolean } | null = null;
-  private readonly ghosts: { img: Img; at: number }[] = [];
-  private ghostNext = 0;
   /** The boss moves: the run has the new bosses' art, the boss's last spot, the ring's frame and cut, the chain's kind. */
   private flagged = false;
   private bossX = 0;
@@ -114,7 +112,6 @@ export class FxView {
     this.pickGlow = img('fx_glow_gold', PICKUP_DEPTH - 0.05);
     this.heroGlow = img('fx_glow_hero', FX_DEPTH.hero);
     for (let i = 0; i < FX.glows; i++) this.glows.push(img('fx_glow_violet', FX_DEPTH.glow));
-    for (let i = 0; i < 5; i++) this.ghosts.push({ img: img('fx_ghost_knight', FX_DEPTH.ghost), at: -1000 });
     for (let i = 0; i < TIPS.length; i++) this.tips.push(img('fx_root_tip', FX_DEPTH.ghost));
     for (let i = 0; i < 8; i++) this.fissures.push(img('fx_ground_crack', FX_DEPTH.ghost));
     // two fog layers: banks on fixed rows, one layer drifting right, the other left and slower
@@ -147,10 +144,8 @@ export class FxView {
   private quiet(): void {
     this.parts.clear();
     for (const r of this.rings) r.at = -1;
-    for (const g of this.ghosts) g.at = -1000;
     for (const g of this.scars) g.at = -1000;
     this.edgeAt = this.frameAt = this.cutAt = -1000;
-    this.dash = null;
   }
 
   /** A new run (also an instant restart): nothing of the old one stays. */
@@ -197,10 +192,6 @@ export class FxView {
         if (m.parry === 'off') break;
         this.sparks(e.x, e.y, m.parry === 'full' ? 10 : 4, FX_COL.bone, FX_COL.amber, 1.2);
         if (m.parry === 'full') this.ring(h.x, h.y - 2, 8, 16, 16, FX_COL.bone);
-        break;
-      case 'dash_start':
-        // (never for a hero whose own dash is enough, whatever his skin, nor for the skin of one)
-        if (ownView(st.heroId).ghost && this.host.hero().ghost) this.dash = { x: h.x, y: h.y, at: this.now, end: -1, flip: e.dirX < 0 };
         break;
       case 'death':
         if (m.death !== 'off') this.dissolve(e.x, e.y, m.death === 'full' ? 34 : 10);
@@ -529,16 +520,6 @@ export class FxView {
     this.parts.step();
     this.shield.tick(st);
     const m = this.modes;
-    const d = this.dash;
-    if (d && d.end < 0) {
-      if (!isDashing(st, p)) d.end = this.now;
-      if (m.dash === 'full' ? this.now - d.at > 3 && (this.now - d.at) % 3 === 1 : m.dash === 'quiet' && this.now - d.at === 1) {
-        const g = this.ghosts[this.ghostNext++ % this.ghosts.length]!;
-        g.at = this.now;
-        g.img.setFrame(GHOST[0]!);
-        g.img.setPosition(Math.round(st.hero.x), Math.round(st.hero.y) + FEET_Y - g.img.height / 2).setFlipX(d.flip);
-      }
-    }
     if (m.motes !== 'off' && this.now % (m.motes === 'full' ? 9 : 18) === 0) this.mote();
     this.boss.step(st, p, m);
     // a few more pale specks while the clearing stirs
@@ -606,12 +587,11 @@ export class FxView {
     this.drawGlows(st, m);
     this.drawEdge(m);
     this.drawCues(st, p, m);
-    this.drawDash(st, m);
     this.drawRings(st);
     this.drawParticles(st);
     this.maskHero = null;
     this.boss.draw(st, p, m, this.now);
-    this.shield.draw(st, p, c, m);
+    this.shield.draw(st, p, c, m, this.host.ram());
   }
 
   private stamp(st: SimState, p: SimParams): void {
@@ -693,33 +673,6 @@ export class FxView {
     for (const l of this.lights) if (l.visible && l.alpha > 0.5 && Math.abs(l.x - x) < 32 && Math.abs(l.y - y) < 17) return true; // a lamp's pool lights the ground already
     return false;
   }
-
-  /** Afterimages on the floor along the dash and a thinning pale streak (`dash` is set only for a hero who has them). */
-  private drawDash(st: SimState, m: FxModes): void {
-    for (const g of this.ghosts) {
-      const age = this.now - g.at;
-      const on = m.dash !== 'off' && age < GHOST_TICKS;
-      g.img.setVisible(on);
-      if (on) g.img.setFrame(GHOST[age < GHOST_TICKS / 2 ? 0 : 1]!);
-    }
-    const d = this.dash;
-    if (d && d.end < 0 && !st.alive) d.end = this.now; // (he died in the dash: the sim's ticks, which end it, have stopped)
-    if (!d || m.dash !== 'full') return;
-    const age = d.end < 0 ? 0 : this.now - d.end;
-    if (age >= 10) return void (this.dash = null);
-    const h = st.hero;
-    if (d.end < 0) [this.tipX, this.tipY] = [h.x, h.y];
-    const len = Math.hypot(this.tipX - d.x, this.tipY - d.y);
-    if (len < 4) return;
-    const [ux, uy] = [(this.tipX - d.x) / len, (this.tipY - d.y) / len];
-    const gap = 2 + (age >> 1);
-    for (let k = -1; k <= 1; k++) {
-      this.g.fillStyle(k === 0 ? FX_COL.bone : FX_COL.moon, 1);
-      for (let s = len / 3 + age * 2 + (k & 1) * 4; s < len - 6; s += gap) this.px(this.g, Math.round(d.x + ux * s - uy * k * 3), Math.round(d.y + uy * s + ux * k * 3));
-    }
-  }
-  private tipX = 0;
-  private tipY = 0;
 
   /** The dark pulse of the edge: four nested steps of bg0 along the border of what is visible (under every threat). */
   private drawEdge(m: FxModes): void {
@@ -815,8 +768,6 @@ const TIP = [0, 1, 2, 3].map((i) => frame('fx_root_tip', i));
 const FISSURE = [0, 1, 2, 3].map((i) => frame('fx_ground_crack', i));
 /** The root tips round the Thorn Mother's hem [dx, dy]. */
 const TIPS: readonly (readonly [number, number])[] = [[-26, 0], [-19, 6], [-10, 9], [10, 9], [19, 6], [26, 0]];
-const GHOST_TICKS = 16;
-const GHOST = [0, 1].map((i) => frame('fx_ghost_knight', i));
 const GLOW_VIOLET = [0, 1, 2].map((i) => frame('fx_glow_violet', i));
 const GLOW_RED = [0, 1].map((i) => frame('fx_glow_blood', i));
 const GLOW_TEAL = [0, 1, 2].map((i) => frame('fx_glow_teal', i));

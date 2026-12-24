@@ -68,9 +68,10 @@ export class KnightShieldView {
     return this.geom ? this.box : null;
   }
 
-  draw(st: SimState, p: SimParams, c: FxControls, m: FxModes): void {
+  /** `ram`: the shield is ahead of him in a dash (dashFx.ts), so there is none here: never two. */
+  draw(st: SimState, p: SimParams, c: FxControls, m: FxModes, ram: boolean): void {
     const h = st.hero;
-    const geom = st.alive && ownView(st.heroId).parryLook === 'shield' ? zoneGeom(p, h.x, h.y, h.aimX, h.aimY, this.geomBuf) : null;
+    const geom = st.alive && !ram && ownView(st.heroId).parryLook === 'shield' ? zoneGeom(p, h.x, h.y, h.aimX, h.aimY, this.geomBuf) : null;
     const look = (c.flashes ? 1 : 0) | (c.motion ? 2 : 0) | (m.bash === 'off' ? 4 : m.bash === 'quiet' ? 8 : 0);
     if (st.tick === this.drawn && look === this.look && !!geom === !!this.geom) return;
     this.drawn = st.tick;
