@@ -5,6 +5,7 @@
  * real GameScene on tests/fake_phaser.ts.
  */
 import { beforeAll, describe, expect, it, vi } from 'vitest';
+import atlas from '../assets/atlas/nightgrave.json';
 import { withFeatures } from '../src/data/features';
 import { FX_DEPTH } from '../src/render/fxV2';
 import { PixelBuf } from '../src/render/heroPixels';
@@ -13,9 +14,10 @@ import { PALM, palmBox, PALM_COLORS, PALM_LOOKS, palmMirrored, palmPixels, palmP
 import { CLOUD_ART, PALM_ART, PALM_VIEWS, type PalmArt, type PalmLook } from '../src/render/palmArt';
 import { makeParams } from '../src/sim/params';
 import { isParryActive, parryActiveTicks, parryCooldownLeft, Sim } from '../src/sim/sim';
-import type { Projectile, SimState } from '../src/sim/state';
+import type { Caster, Projectile, SimState } from '../src/sim/state';
 import { fakeBrowser, type FakeObject } from './fake_phaser';
 import { startScene, type LookRun, type Scene } from './look_tools';
+import { decode } from './png';
 
 vi.mock('phaser', async () => ({ default: (await import('./fake_phaser')).Phaser }));
 beforeAll(() => fakeBrowser());
@@ -265,6 +267,8 @@ describe('the picture', () => {
       expect(picture(s, 10, PALM.quick + 1, true)).toEqual([]);
     }
     expect(PALM.quick).toBeLessThan(PALM.dissolve);
+    expect(PALM.opacity).toBeCloseTo(0.9, 1);
+    expect(PALM.soft).toBeLessThan(PALM.opacity - 0.2); // (reduced flashes: a white hand that pops up is one)
   });
 });
 
@@ -469,6 +473,150 @@ describe('in the game', () => {
         }
         expect(dark, `${what}, ${kind}`).toBeGreaterThan(30);
         expect(faint).toBeGreaterThan(0);
+      }
+  });
+
+  it('looks for threats all over the hand and at both ticks, for every aim, also when he has run far away from the hand', async () => {
+    for (let deg = 0; deg < 360; deg += 45) {
+      const { r, st, tick } = await still();
+      const h = st.hero;
+      [h.aimX, h.aimY] = [Math.cos(deg * DEG), Math.sin(deg * DEG)];
+      h.parryStart = st.tick;
+      for (let i = 0; i < 6; i++) tick();
+      const [x0, y0, x1, y1] = view(r.scene).propBox() as [number, number, number, number];
+      [h.x, h.y] = [h.x - h.aimX * 107, h.y - h.aimY * 107];
+      // blades just outside its corners and edges, one in the middle, one at each tick
+      const spots = [-1, 0, 1].flatMap((i) => [-1, 0, 1].map((j) => [(x0 + x1) / 2 + i * ((x1 - x0) / 2 + 5), (y0 + y1) / 2 + j * ((y1 - y0) / 2 + 5)] as const));
+      const g = zoneGeom(r.scene.sim.params, h.x, h.y, h.aimX, h.aimY)!;
+      for (const a of [g.start, g.end]) spots.push([g.cx + Math.cos(a) * (g.r + 4), g.cy + Math.sin(a) * (g.r + 4)]);
+      for (const [x, y] of spots) st.projectiles.push(shot(st, { kind: 'blade', parryable: false, radius: 0.1, x, y }));
+      const dark = spots.map(() => 0);
+      for (let i = 0; i < 14; i++) {
+        r.tick();
+        expect([st.alive, st.projectiles.length]).toEqual([true, spots.length]);
+        for (const [k, q] of pixels(layer(r.scene))) {
+          const [x, y] = k.split(',').map(Number) as [number, number];
+          spots.forEach((o, n) => {
+            if (Math.hypot(x + 0.5 - Math.round(o[0]), y + 0.5 - Math.round(o[1])) >= 11) return;
+            expect(PALM_SHADED, `${deg} deg, blade ${n}, tick ${i}, ${k}`).toContain(q.c);
+            dark[n]!++;
+          });
+        }
+      }
+      expect(view(r.scene).info()!.phase).toBe('idle');
+      expect(dark.filter((n) => n > 0).length, `${deg} deg`).toBeGreaterThanOrEqual(7); // (the hand is not square: it has no pixels in some corners)
+      expect(Math.min(...dark.slice(-2))).toBeGreaterThan(14); // both ticks, on every tick
+    }
+  });
+
+  /** Where the violet and red pixels of the sprites in front of the palm are, for the frames that fit `name`. */
+  const FRAMES = atlas.frames as unknown as Record<string, { frame: { x: number; y: number; w: number; h: number } }>;
+  const glow = (s: Scene, sheet: ReturnType<typeof decode>, name: RegExp): string[] =>
+    s.drawList().filter((o) => o.tex === 'ng' && name.test(o.frame) && o.depth > PALM.depth && o.alpha > 0).flatMap((o) => {
+      const { x, y, w, h } = FRAMES[o.anims.currentAnim && o.anims.currentFrame ? `${o.anims.currentAnim.key}_${o.anims.currentFrame.index - 1}` : o.frame]!.frame;
+      const [left, top] = [Math.round(o.x - w * o.originX), Math.round(o.y - h * o.originY)];
+      const out: string[] = [];
+      for (let j = 0; j < h; j++)
+        for (let i = 0; i < w; i++) {
+          const at = ((y + j) * sheet.w + x + (o.flipX ? w - 1 - i : i)) * 4;
+          if (sheet.px[at + 3] && [0x9b6bff, 0x3d2a78, 0xd12b3a, 0x6e1423].includes(sheet.px.readUIntBE(at, 3))) out.push(`${left + i},${top + j}`);
+        }
+      return out;
+    });
+  /** How many bright pixels of the hand touch one of `spots`, and how many of its dark ones do. */
+  const touching = (s: Scene, spots: string[]): [number, number] => {
+    const px = pixels(layer(s));
+    let [bright, dark] = [0, 0];
+    for (const k of new Set(spots)) {
+      const [x, y] = k.split(',').map(Number) as [number, number];
+      for (const q of [[x, y], [x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]].map((o) => px.get(o.join()))) if (q) PALM_SHADED.includes(q.c) ? dark++ : bright++;
+    }
+    return [bright, dark];
+  };
+
+  it('goes dark round a caster too: the portal, the shade and its smoke, the eyes of a stalker among the trees', async () => {
+    const sheet = decode('assets/atlas/nightgrave.png');
+    for (const [kind, deg] of [['shade', 0], ['shade', 90], ['shade', 180], ['shade', 270], ['stalker', 180]] as const) {
+      const { r, st, tick } = await still();
+      const h = st.hero;
+      const at = st.tick;
+      if (kind === 'stalker') [h.x, h.y] = [60, 139]; // (beside the hollow in the left edge)
+      [h.aimX, h.aimY] = [Math.cos(deg * DEG), Math.sin(deg * DEG)];
+      const c: Caster = {
+        id: 9900, kind, source: kind === 'shade' ? -1 : 5, x: Math.round(h.x + h.aimX * 30), y: Math.round(h.y + h.aimY * 30) + 4,
+        start: at, appear0: at + 15, appear: at + 39, castStart: at + 60, fire: at + 75, end: at + 99, attack: 'orbFan',
+      };
+      st.casters.push(c);
+      const seen: Record<string, number> = {};
+      while (st.tick < c.end) {
+        if ((st.tick - at) % 14 === 0) h.parryStart = st.tick;
+        tick();
+        for (const name of kind === 'shade' ? ['portal_ignite', 'shade_', 'portal_smoke'] : ['forest_eyes']) {
+          const [bright, dark] = touching(r.scene, glow(r.scene, sheet, new RegExp(`^${name}`)));
+          expect(bright, `${kind}, ${deg} deg, ${name}, ${st.tick - at} ticks`).toBe(0);
+          seen[name] = (seen[name] ?? 0) + dark;
+        }
+      }
+      for (const [name, n] of Object.entries(seen)) expect(n, `${kind}, ${deg} deg, ${name}`).toBeGreaterThan(30);
+    }
+  });
+
+  it('goes dark round a boss with an attack on its way, and is white behind him again after it', async () => {
+    const sheet = decode('assets/atlas/nightgrave.png');
+    for (const [firstBoss, name] of [['eye', /^eye_sentinel_charge/], ['lich', /^lich_mage_(cast|teleport)/]] as const) {
+      const { r, st, tick } = await still(false, { startWave: 3, preview: { features: NEW, firstBoss } });
+      const h = st.hero;
+      const sim = r.scene.sim as unknown as { step(i: unknown): void };
+      const step = sim.step.bind(sim);
+      sim.step = (i) => { // (he cannot die: he stands in the middle of every attack)
+        step(i);
+        if (!st.alive) [st.alive, st.deathTick, st.events] = [true, -1, st.events.filter((e) => e.type !== 'death')];
+      };
+      while (!st.boss?.attack && st.tick < 3000) tick();
+      let [glowing, calm, dark] = [0, 0, 0];
+      for (let i = 0; i < 300; i++) {
+        const b = st.boss!;
+        [h.x, h.y] = [b.x - 30, b.y - 4];
+        if (i % 14 === 0) h.parryStart = st.tick;
+        [h.aimX, h.aimY] = [1, 0];
+        tick();
+        expect(st.alive).toBe(true);
+        const [bright, n] = touching(r.scene, glow(r.scene, sheet, name));
+        if (st.boss?.attack) {
+          expect(bright, `${firstBoss}, tick ${st.tick}`).toBe(0);
+          dark += n;
+          glowing++;
+        } else if ([...pixels(layer(r.scene)).values()].some((q) => q.c === PALM_COLORS[1] && q.a > 0.8)) calm++;
+      }
+      expect(glowing, firstBoss).toBeGreaterThan(40);
+      expect(dark, firstBoss).toBeGreaterThan(100);
+      expect(calm, firstBoss).toBeGreaterThan(10);
+    }
+  });
+
+  it('the labels of a kill keep off the hand wherever in the zone the shot died, if nothing else is in the way: bone and amber cannot be read on white', async () => {
+    const { InputCollector } = await import('../src/render/input');
+    for (let deg = 0; deg < 360; deg += 45)
+      for (const [side, far] of [[-40, 36], [0, 20], [40, 36]] as const) {
+        const { r, st, tick } = await still();
+        const h = st.hero;
+        const a = (deg + side) * DEG;
+        [h.aimX, h.aimY] = [Math.cos(deg * DEG), Math.sin(deg * DEG)];
+        st.projectiles.push(shot(st, { x: h.x + Math.cos(a) * far, y: h.y + Math.sin(a) * far }));
+        const idle = InputCollector.prototype.sample;
+        InputCollector.prototype.sample = () => ({ cursor: false, mx: 0, my: 0, buttons: 1 });
+        r.tick();
+        InputCollector.prototype.sample = idle;
+        for (let i = 0; i < 12; i++) {
+          const labels = r.scene.drawList().filter((o) => o.type === 'Text' && o.depth < 2000 && /^(\+\d|X\d|PERFECT)/.test(o.text));
+          expect(labels.length, `${deg} deg`).toBe(2);
+          const under = [...pixels(layer(r.scene))].filter(([k, q]) => {
+            const [x, y] = k.split(',').map(Number) as [number, number];
+            return q.a > 0.5 && !PALM_SHADED.includes(q.c) && labels.some((o) => { const b = o.getBounds(); return x >= b.x && x < b.right && y >= b.y && y < b.bottom; });
+          });
+          expect(under.length, `${deg} deg, a shot ${side} deg aside, tick ${i + 1}: ${labels.map((o) => o.text).join(' ')}`).toBe(0);
+          tick();
+        }
       }
   });
 

@@ -262,8 +262,13 @@ or the pickup, so nothing bright lies on violet or red. A prop over them turns t
   90% opaque. For every later change: never gold, violet, red or teal, no glow, no arc, ring or edge line, and no symbol or lettering
   of any kind on or round it.
   - It SHOWS the strike and is not the zone: the sim destroys shots anywhere in the 90 degree cone from tick 1 on. Every shot keeps
-    its own hit feedback. With the skilled bot (200 Hard seeds) 34% of the shots die more than 4 px away from the place of the hand:
-    11% of those of the first tick (seven in ten die on it), 91% of the later ones: the zone follows his live aim, the hand does not.
+    its own hit feedback. With the skilled bot (200 Hard seeds, 9622 shots) 34% of the shots die more than 4 px away from the place
+    where the hand strikes: 11% of those of the first tick (seven in ten die on it), 91% of the later ones, because the zone follows
+    his live aim and the hand does not. Against the hand as drawn on that very tick it is 69% (60% and 93%): on tick 1 it has only
+    just left him.
+  - White needs more care than gold: it also goes dark round a caster (the portal, the shade and its smoke, a stalker's eyes among the
+    trees) and round a boss with an attack on its way (`FloorInk`, `figures`; `casterCircles` in `src/render/keepOut.ts`). Behind a
+    boss at rest it stays white. The threats are looked up round the hand and round him: he may have walked on while it dissolves.
   - Five drawn views in three sizes make eight directions: `side` (profile, the palm faces the push), `downSide` (three-quarter),
     `down` (the palm), `upSide` and `up` (the back of the hand: knuckles and nails, a shade darker); the left ones are the exact
     mirror images. View and way come from the aim at the press and are held; the hand goes along with him while the sim parries.

@@ -2,8 +2,9 @@
  * Where the threats are (pure: no Phaser): a coarse map of everything that can hurt or warns of it, for whatever must keep
  * clear of them or go dark in front of them: the effects v2 layer, the golden shield and the looks of the new heroes.
  */
+import { HOLLOWS } from '../data/arena';
 import type { SimParams } from '../sim/params';
-import type { Projectile, SimState } from '../sim/state';
+import type { Caster, Projectile, SimState } from '../sim/state';
 
 /** Free space kept round every threat (px beyond its sprite). */
 export const KEEP_OUT = 4;
@@ -77,6 +78,24 @@ export function spriteHalf(kind: Projectile['kind']): number {
     default:
       return 5;
   }
+}
+
+/**
+ * What is violet of a caster as it is drawn now (GameScene.drawCasters), in circles: a shade's portal ring (36 x 18 px), its
+ * body (16 x 20 px) and the smoke it goes up in; the eyes of a stalker still among the trees (up to 7 px outside its
+ * hollow). The stalker itself is black.
+ */
+export function casterCircles(c: Caster, tick: number, circle: (x: number, y: number, r: number) => void): void {
+  if (c.kind === 'stalker') {
+    const h = HOLLOWS[c.source];
+    if (h && tick < c.appear0) circle(h.x, h.y, 11);
+    return;
+  }
+  if (tick < c.appear) for (let i = -1; i <= 1; i++) circle(c.x + 9 * i, c.y - 1, 9);
+  if (tick < c.appear0) return;
+  circle(c.x, c.y - 4, 8);
+  circle(c.x, c.y - 8, 8);
+  if (tick >= c.fire) circle(c.x, c.y - 23, 8);
 }
 
 /**

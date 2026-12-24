@@ -16,8 +16,8 @@ import { zoneGeom, type ArcGeom } from './knightArc';
 import { PALM, palmAge, palmBox, PALM_COLORS, palmPixels, PALM_READY, PALM_SHADED, PalmStrike, PALM_WAIT } from './monkPalm';
 import type { LabelAvoid } from './multFeedback';
 
-/** Places where shots died that are remembered at once (a pulse destroys at most four, split orbs and ring cuts aside). */
-const DEATHS = 8;
+/** Places where shots died that are remembered at once (a pulse destroys at most eight; the knots and rings it cuts come on top). */
+const DEATHS = 16;
 
 export class PalmView {
   private readonly g: Phaser.GameObjects.Graphics;
@@ -39,7 +39,7 @@ export class PalmView {
 
   constructor(scene: Phaser.Scene) {
     this.g = scene.add.graphics().setDepth(PALM.depth);
-    this.ink = new FloorInk(this.g, PALM_COLORS, PALM_SHADED, PALM.halo);
+    this.ink = new FloorInk(this.g, PALM_COLORS, PALM_SHADED, PALM.halo, true);
     this.deaths.fill(-1e9);
   }
 
@@ -111,7 +111,9 @@ export class PalmView {
     const age = palmAge(st);
     if (Number.isNaN(this.angle)) this.tick(st, p); // (the first picture of a run comes before its first tick)
     this.phase = this.phaseOf(st, p, steady ? PALM.quick : PALM.dissolve);
-    this.ink.stamp(st, p, this.strike.x, this.strike.y);
+    // (the ticks are where he is, a dissolving hand where he struck)
+    const hand = this.phase === 'idle' ? st.hero : this.strike;
+    this.ink.stamp(st, p, st.hero.x, st.hero.y, hand.x, hand.y);
     for (let i = 0; i < DEATHS * 3 && !low; i += 3) {
       const k = (st.tick - this.deaths[i + 2]!) / PALM.spark;
       if (k >= 0 && k < 1) this.ink.mark(this.deaths[i]!, this.deaths[i + 1]!, PALM.sparkFrom + (PALM.sparkTo - PALM.sparkFrom) * k);
