@@ -72,7 +72,34 @@ describe('a swinging beam never needs a dash', () => {
     expect(walk(FEATURES)).toBe(true);
   });
 
+  /** The start line's direction as the wind-up shows it, the hero resting exactly on the body's centre (review of 0.11.0). */
+  function lineOnTheBody(piece: Piece): [number, number] {
+    const s = piece.sim.state;
+    while (!s.boss?.attack || s.tick <= s.boss.attack.windStart) piece.sim.step(IDLE);
+    expect([s.hero.x, s.hero.y]).toEqual([s.boss.x, s.boss.y]);
+    return [s.boss.attack.dirX, s.boss.attack.dirY];
+  }
+
+  it('the hero exactly on the Eye: 0.10.0 made a line without a direction, drawn nowhere and lethal everywhere (old replays keep it); the live rules never do', () => {
+    const eye = (f: typeof FEATURES): Piece => startFight('eye', 5, 240, 62, f, 'hard', { forceAttack: { boss: 'eye', pattern: 'beam' } });
+    expect(lineOnTheBody(eye(DARK))).toEqual([0, 0]);
+    expect(Math.hypot(...lineOnTheBody(eye(FEATURES)))).toBeCloseTo(1, 9);
+  });
+
   for (const [kind, pattern] of KINDS) {
+    it(`${kind}: a hero who rests exactly on the body's centre sees a line and walks out of the beam (300 seeds, the body anywhere)`, { timeout: 60_000 }, () => {
+      const bad: string[] = [];
+      for (let seed = 1; seed <= 300; seed++) {
+        const piece = beamCase(kind, pattern, seed);
+        const s = piece.sim.state;
+        [s.hero.x, s.hero.y] = [s.boss!.x, s.boss!.y];
+        const length = Math.hypot(...lineOnTheBody(piece));
+        if (Math.abs(length - 1) > 1e-9) bad.push(`seed ${seed}: a line of length ${length}`);
+        if (!walkingSolver(piece, 15, attacks(1)).ok) bad.push(`seed ${seed}: no way out on foot`); // from the first tick of the line
+      }
+      expect(bad).toEqual([]);
+    });
+
     const halfWidth = (p: Piece['sim']['params']): number => (kind === 'eye' ? p.bosses.eye.beam.halfWidth : FEATURES.bosses.toller.pendulum.halfWidth);
 
     it(`${kind}: behind the start line there is always room within the walk of the wind-up (6000 seeds: corners, edges, anywhere)`, { timeout: 120_000 }, () => {

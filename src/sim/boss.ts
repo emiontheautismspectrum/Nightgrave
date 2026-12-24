@@ -8,7 +8,7 @@ import { dcos, dsin, rotate } from './dmath';
 import { ticks, tollerMoves, type SimParams } from './params';
 import { nextFloat, range } from './rng';
 import type { Beam, Boss, BossAttack, BossKind, BossPattern, Chain, SimState } from './state';
-import { beatTicks, beginNewAttack, launchNew, newBossClear, newPatternTable, onBeat, runPending } from './newBosses';
+import { aimAt, beatTicks, beginNewAttack, launchNew, newBossClear, newPatternTable, onBeat, runPending } from './newBosses';
 import { breakBound, earlierHazardsAlive, isTollerMove, mustWait, ringBlocks, startableMove } from './tollerMoves';
 import { lichMoveTable, lichMoveWindup, prepareGrasp } from './lichMoves';
 import { emergeSpot, moveBoss, sinkDue } from './bossMotion';
@@ -352,7 +352,9 @@ function prepareTelegraph(s: SimState, p: SimParams, b: Boss, a: BossAttack): vo
     // start line offset from the hero by a reachable 18-34 px (perpendicular), sweeping towards and past him;
     // everything behind the start line is safe for the whole sweep (it only rotates away from it)
     const q = Math.min(0.93, range(s, c.offsetMinPx, c.offsetMaxPx) / r);
-    const [ux, uy] = [dx / r, dy / r];
+    // a hero exactly on the body's centre: straight down, like every other shot of a boss (a line without a direction is
+    // drawn nowhere and hits everywhere). With both blocks off: the rules of 0.10.0, which old replays need
+    const [ux, uy] = p.motion || p.moves ? aimAt(s, b.x, b.y) : [dx / r, dy / r];
     const sign = reachableBeamSign(s, p, b, ux, uy, q, nextFloat(s) < 0.5 ? -1 : 1, c.halfWidth);
     const cs = Math.sqrt(1 - q * q);
     // rotate the hero direction by -sign * asin(q)

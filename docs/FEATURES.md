@@ -281,6 +281,9 @@ seed 729, top-right corner). With the hero in a corner neither side can be reach
 then the beam turns to the side with the shorter walk along the arena edge (release 0.11.0, `reachableBeamSign` in `src/sim/boss.ts`; only
 under these two blocks, so the runs of 0.10.0 replay as they were). `tests/beam_side.test.ts`: seed 729, and the walk to the safe side on
 thousands of seeds, corners and edges; never less than 14 px of room.
+A hero EXACTLY on the body's centre (a cursor resting on that one pixel) has no direction: in 0.10.0 the Eye's beam then got the direction
+(0, 0), drawn nowhere and lethal everywhere. Under the live rules both beams start straight down then, like every other shot of a boss
+(`aimAt`), and he walks out of them (300 of 300 seeds each; found by the review of 0.11.0, same test file).
 
 **`bossMoves`.** New attacks of existing bosses; a row is read only for a boss that exists in the run (the `toller`
 rows need `bosses.toller` enabled too, else they are ignored: tested with a sealed row). The old rows are untouched.
@@ -289,7 +292,7 @@ rows need `bosses.toller` enabled too, else they are ignored: tested with a seal
 |---|---|
 | `peal` (weight 14) | 2-beat wind-up (the ring forms as red ticks around the bell); a RING (radius 8) expands from the bell at 90 px/s x difficulty speed x encounter bonus, never slower than leaving the arena in 4.5 s; then the Toller teleports to a hashed band spot (>= 30 px inside, y <= 120) >= 90 px from the hero and its next attack starts 1 beat sooner (`hastenCount` 1, `hastenBeats` 1: 2 beats = 1.0 s instead of 3 beats = 1.5 s; never below 2 beats, always on the beat) |
 | `echo` (9; 6 before the release) | like the peal (no teleport, no hasten), 100 px/s with a floor that keeps its whole life <= 8 s; holds 0.5 s at the farthest arena corner + 20 px (outside the arena), then contracts back to the bell at 70% of its speed; gaps cut persist, a cut on the way back pays nothing. While it is out beyond the hero (until it passed him back) no other attack starts or launches (`ownsReturn`) |
-| `chains` (4; 5 before the release) | the chain lands on the hero's position fixed at the wind-up start, after >= 0.75 s (2 beats); a highlighted circle of 16 px marks it. A hero inside at the landing (the launch: the segment goes there) is BOUND, no damage; a hero who walked out, or is dashing, is not. Variant by hash of the serial (weights 1.45 iron : 1 break: an iron chain that finds the dash on cooldown becomes a toll): IRON (ash grey): bound 2.0 s, cannot move (the aim still follows the input), the parry works, the dash breaks it at once; cast only while the dash is ready (else a toll starts instead: never a wait, so a held dash key cannot stall the fight), and an iron chain landing on a hero whose dash is on cooldown misses. PARRY-BREAK (violet): bound until 3 parry pulses were fired (every pulse counts, a whiff too) or 5.0 s; the DASH IS DISABLED while bound; the boss then launches only the allowed patterns (`allow`: the toll), one at a time (no start while an earlier hazard lives), its rings 2 beats apart (longer than the 0.9 s parry cooldown) |
+| `chains` (4; 5 before the release) | the chain lands on the hero's position fixed at the wind-up start, after >= 0.75 s (2 beats); a highlighted circle of 16 px marks it. A hero inside at the landing (the launch: the segment goes there) is BOUND, no damage; a hero who walked out, or is dashing, is not. Variant by hash of the serial (weights 1.45 iron : 1 break: an iron chain that finds the dash on cooldown becomes a toll): IRON (ash grey): bound 2.0 s, cannot move (the aim still follows the input), the parry works, the dash breaks it at once; cast only while the dash is ready (else a toll starts instead: never a wait, so a held dash key cannot stall the fight), and an iron chain landing on a hero whose dash is on cooldown misses. PARRY-BREAK (violet): bound until 3 parry pulses were fired (every pulse counts, a whiff too) or 5.0 s; the DASH IS DISABLED while bound; the boss then launches only the allowed patterns (`allow`: the toll), one at a time (no start while an earlier hazard lives), its rings 2 beats apart (longer than the 0.9 s recovery of the Knight and the Wisp; the Mage and the Monk: see "Fairness" below) |
 
 **The pick** (`pick`, stage U3c; `tollerMoveTable`). A new move waits for a clear field, and what costs a fight its
 time is that wait: drawn right after a toll the bell stands idle ~4 s until the last orb is gone, after a knell ~2 s,
@@ -343,13 +346,20 @@ The Thorn Mother's new move is her sink and emerge (`bossMotion`).
 grasp blades start on their lit ground cue); with the bodies moving, a beam leaves from the body of its wind-up.
 Walking-only solver (200 seeds, centre, corners, edges): every boss's random sequences of four attacks with the body
 at random band spots (motion on), and with every block on (the Toller's ring and chains weighed 0); soulfire and grasp
-alone. The ring: on 200 seeds (every spot, both heroes, every difficulty) the parry on time and the dash both survive,
-and standing still and six walking policies all die to it (unless the walk takes the hero under the bell before the
-launch: then it is a toll). The chains: walking out of the spot is never bound; bound, the dash (iron) or the parry
-(break) always gets through; bound and idle can die; under a parry-break bind only parryable shots fly, no beam, no
-ring, the rings >= 2 beats apart; an iron bind starts with the dash ready. Off-view rings are marked >= 15 ticks before
-they can reach the hero (red), an echo's return >= 45 ticks (bone while it is out; the full view marks the arena border
-with bone ticks); grasp hands red, soulfire orbs violet.
+alone. The ring: on 432 seeds (every combination of spot, difficulty and hero, all four) the parry on time and the dash
+both survive, and standing still and six walking policies all die to it (unless the walk takes the hero under the bell
+before the launch: then it is a toll). The chains, on the same 432: walking out of the spot is never bound; bound, the
+dash (iron) or the parry of the shots that would hit (break; pressed at the edge, at three quarters and at half of the
+reach: each of them) always gets through; bound and idle can die; under a parry-break bind only parryable shots fly, no
+beam, no ring, the rings >= 2 beats apart; an iron bind starts with the dash ready. Off-view rings are marked >= 15 ticks
+before they can reach the hero (red), an echo's return >= 45 ticks (bone while it is out; the full view marks the arena
+border with bone ticks); grasp hands red, soulfire orbs violet.
+
+Known limit of the parry-break chain: the rings of a bound hero are 1.0 s apart, the Mage's parry needs 1.4 s (3 s after
+a whiff), the Monk's 1.85 (2 s). A pulse fired on the very tick the chain lands leaves the Knight and the Wisp a way out
+in every bind; a beam search over inputs found none for the Mage in 17 of 938 binds (whiff only) and for the Monk in 5 of
+939 (3 of them also after a parry that hit). The spot is marked for a second before, and every hero can leave it. Wider
+rings do not help (measured: the same binds stay lost, the first shot comes too soon), so the rule was left as it is.
 
 **Entity caps:** rings <= 1, chains <= 1, soulfire <= 12 orbs per attack, grasp <= 3 hands x 6 blades; the existing
 ones unchanged (toll <= 30 orbs, knell rings <= 1, blooms <= 3, walls <= 1).

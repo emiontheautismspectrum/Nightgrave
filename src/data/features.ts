@@ -301,7 +301,8 @@ export interface TollerMoves {
    * beats); a hero still within `spotRadius` at the landing is BOUND. IRON (weight `ironWeight`): bound `ironSeconds`,
    * the dash breaks it (cast only while the dash is ready). BREAK (weight `breakWeight`): bound until `breakParries`
    * pulses were fired or `maxSeconds` passed; no dash meanwhile; the boss launches only the `allow` patterns (a toll's
-   * rings then come `boundRingBeats` beats apart, longer than the parry cooldown).
+   * rings then come `boundRingBeats` beats apart: longer than the recovery of the Knight's and the Wisp's parry, not of
+   * the Mage's and the Monk's; that each of the four gets through is proved in tests/toller_moves.test.ts).
    */
   readonly chains: AttackRow & {
     readonly windupBeats: number;
