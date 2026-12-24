@@ -9,7 +9,7 @@ import type { SimParams } from '../sim/params';
 import { parryActiveTicks, parryCooldownLeft } from '../sim/sim';
 import type { BossKind, SimState } from '../sim/state';
 import { bossLook, useNewBossArt, type BossLook } from './bossArt';
-import { casterCircles, KeepOut, spriteHalf, stampThreats } from './keepOut';
+import { casterCircles, KEEP_OUT, KeepOut, spriteHalf, stampThreats } from './keepOut';
 import type { ArcGeom } from './knightArc';
 
 // ---------------------------------------------------------------- when
@@ -87,9 +87,9 @@ export class FloorInk {
   /**
    * `colors` / `dark`: the two colours of each colour index; `halo`: how far round a threat's sprite it is dark (px).
    * `figures`: also round the casters and a boss with an attack on its way, for a picture so bright that their glow needs it
-   * (the white hand).
+   * (the white hand). 'all': round their whole bodies, always, for a picture that is not below them on the floor (a dash).
    */
-  constructor(private readonly g: Phaser.GameObjects.Graphics, private readonly colors: readonly number[], private readonly dark: readonly number[], private readonly halo: number, private readonly figures = false) {}
+  constructor(private readonly g: Phaser.GameObjects.Graphics, private readonly colors: readonly number[], private readonly dark: readonly number[], private readonly halo: number, private readonly figures: boolean | 'all' = false) {}
 
   /** What may be in front of a picture round (x, y), one part of which may lie round (x2, y2), now. */
   stamp(st: SimState, p: SimParams, x: number, y: number, x2 = x, y2 = y): void {
@@ -100,10 +100,15 @@ export class FloorInk {
     this.y2 = y2;
     for (const o of st.projectiles) this.add(o.x, o.y, spriteHalf(o.kind));
     if (st.pickup) this.add(st.pickup.x, st.pickup.y, 7);
-    const b = this.figures && st.boss?.attack ? st.boss : null;
+    const all = this.figures === 'all';
+    const b = this.figures && (all || st.boss?.attack) ? st.boss : null;
     if (b && b.kind !== this.boss) this.body = bossLook((this.boss = b.kind), useNewBossArt(p)).box;
     stampThreats(this.ground, st, p, b && this.body, false);
-    if (this.figures) for (const c of st.casters) casterCircles(c, st.tick, this.add);
+    if (!this.figures) return;
+    for (const c of st.casters) {
+      casterCircles(c, st.tick, this.add);
+      if (all) this.ground.box(c.x - 10 - KEEP_OUT, c.y - 22 - KEEP_OUT, c.x + 10 + KEEP_OUT, c.y + 5 + KEEP_OUT);
+    }
   }
 
   /** Dark round something `r` px big at (x, y), if it is near the picture. */
@@ -156,6 +161,33 @@ export class FloorInk {
       w = 1;
     }
     if (w > 0) g.fillRect(x0, y0, w, 1);
+  }
+}
+
+/** Places where shots died that are remembered at once (a pulse destroys at most eight; the knots and rings it cuts come on top). */
+const DEATHS = 16;
+
+/** Where shots died lately (a ring, no garbage): a gold spark burns there (parry_spark: 16 ticks), which no picture may hide. */
+export class SparkSpots {
+  private readonly at = new Float64Array(DEATHS * 3).fill(-1e9);
+  private next = 0;
+
+  clear(): void {
+    this.at.fill(-1e9);
+  }
+  add(x: number, y: number, tick: number): void {
+    const i = this.next * 3;
+    this.at[i] = x;
+    this.at[i + 1] = y;
+    this.at[i + 2] = tick;
+    this.next = (this.next + 1) % DEATHS;
+  }
+  /** Keeps `ink` clear of them for `ticks`: a radius that goes from `from` to `to`. */
+  mark(ink: FloorInk, tick: number, ticks: number, from: number, to: number): void {
+    for (let i = 0; i < DEATHS * 3; i += 3) {
+      const k = (tick - this.at[i + 2]!) / ticks;
+      if (k >= 0 && k < 1) ink.mark(this.at[i]!, this.at[i + 1]!, from + (to - from) * k);
+    }
   }
 }
 

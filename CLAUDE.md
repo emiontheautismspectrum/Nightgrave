@@ -125,7 +125,13 @@ The title lives in ONE constant (`TITLE` in `src/config.ts`); it must be trivial
   Knight has no dash chevron. Wisp = a ring during the pulse and the dash chevron. Test hook (dev / smoke builds only):
   `window.__nightgrave.arc`. Guard pips above the Knight (a slow pulse when
   full, steady with reduced flashes); guard i-frames blink the hero (steady and dimmed with reduced flashes). Wisp
-  ember-trail particles. Sounds `guard_gain`, `guard_ready`, `guard_break`, `trail` (synthesized until files exist).
+  ember-trail particles.
+  New dash looks, DARK with `FEATURES.newHeroes` (off = the old cloak trail, afterimages and arc, also for the Knight; `src/render/dashFx.ts`,
+  `dashFxView.ts`, with and without effects v2, only in the hero's own skin): the Knight RAMS with his golden
+  shield 14 px ahead of him, a picture that blocks nothing, and the shield of his zone is hidden meanwhile (never two); the Monk
+  vanishes in an ink cloud that is over him ONLY while the dash i-frames hold (`cloudAt` asks the sim's numbers), then behind him. Both
+  are cut out round every threat, telegraph, caster, boss, pickup and spark. The Wisp and the Mage keep their `dashTrail`. Pictures:
+  `node tests-e2e/dash_shots.cjs`. Sounds `guard_gain`, `guard_ready`, `guard_break`, `trail` (synthesized until files exist).
   Hero select: two stat lines per hero from HeroDef; two heroes side by side, more in a grid (`cols` / `box` of a menu page, src/render/ui.ts:
   the four arrows move between neighbours, a whole cell takes the mouse), phones one row each. Dev only: `?hero=knight|wisp`, with
   `?flags=newHeroes` also `mage|monk` (import.meta.env.DEV); a preview's hero, picked on the page or in the URL, is never saved.

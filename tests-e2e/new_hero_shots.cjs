@@ -2,6 +2,7 @@
  * Review pictures of the Mage and the Monk (FEATURES.newHeroes, dark): docs/screenshots/h3_heroes/ palm.png, palm.gif,
  * ward.png and hero_page.png. Staged on the lab of tests-e2e/fx_lab.cjs (a fixed seed, clock and dice): the hero stands on
  * a chosen spot, the director is silenced and the threats are put where they are wanted.
+ * The stage and the sheets are used by dash_shots.cjs too.
  * Run: node tests-e2e/new_hero_shots.cjs [palm|ward|page ...] (default: all of them)
  */
 const fs = require('node:fs');
@@ -173,7 +174,7 @@ async function sheet(browser, name, rows, size = 96, zoom = 3) {
       }
     }
   }, [rows, size, zoom]);
-  await (await page.$('main')).screenshot({ path: path.join(OUT, `${name}.png`) });
+  await (await page.$('main')).screenshot({ path: path.resolve(OUT, `${name}.png`) });
   await page.close();
 }
 
@@ -181,7 +182,7 @@ async function sheet(browser, name, rows, size = 96, zoom = 3) {
  * The films of all directions side by side as one looping GIF: once at 5/6 of the real speed (a GIF frame lasts 20 ms at
  * least, a tick 16.7), then slowly. Four in a row, `size` game px each, twice as big.
  */
-async function film(browser, name, films, size = 112, zoom = 2) {
+async function film(browser, name, films, size = 112, zoom = 2, colors = 64) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'palm-'));
   const page = await browser.newPage({ viewport: { width: 200, height: 200 } });
   try {
@@ -209,12 +210,12 @@ from PIL import Image
 f = [Image.open(p).convert('RGB') for p in sorted(glob.glob(sys.argv[1] + '/*.png'))]
 strip = Image.new('RGB', (f[0].width, f[0].height * len(f)))
 for i, p in enumerate(f): strip.paste(p, (0, i * p.height))
-pal = strip.quantize(64)
+pal = strip.quantize(int(sys.argv[3]))
 q = [p.quantize(palette=pal, dither=Image.Dither.NONE) for p in f]
 n = len(q) - 1
 play = [(0, 600)] + [(i, 20) for i in range(1, n + 1)] + [(0, 900)] + [(i, 140) for i in range(1, n + 1)]
 q[0].save(sys.argv[2], save_all=True, append_images=[q[i] for i, _ in play[1:]], duration=[t for _, t in play], loop=0, optimize=False, disposal=1)
-`, dir, path.join(OUT, `${name}.gif`)]);
+`, dir, path.resolve(OUT, `${name}.gif`), String(colors)]);
   } finally {
     await page.close();
     fs.rmSync(dir, { recursive: true });
@@ -223,7 +224,7 @@ q[0].save(sys.argv[2], save_all=True, append_images=[q[i] for i, _ in play[1:]],
 
 /** Smaller files: 256 colours are plenty for pixel art. */
 const shrink = (...names) =>
-  execFileSync('python3', ['-c', 'import sys\nfrom PIL import Image\nfor f in sys.argv[1:]: Image.open(f).convert("RGB").quantize(256).save(f, optimize=True)', ...names.map((n) => path.join(OUT, `${n}.png`))]);
+  execFileSync('python3', ['-c', 'import sys\nfrom PIL import Image\nfor f in sys.argv[1:]: Image.open(f).convert("RGB").quantize(256).save(f, optimize=True)', ...names.map((n) => path.resolve(OUT, `${n}.png`))]);
 
 async function heroPages(browser, url) {
   const phone = { viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, isMobile: true, hasTouch: true };
@@ -255,7 +256,9 @@ async function heroPages(browser, url) {
   return shots.flatMap((s) => s.errors);
 }
 
-(async () => {
+module.exports = { open, sheet, film, shrink, SHOWN };
+
+if (require.main === module) (async () => {
   fs.mkdirSync(OUT, { recursive: true });
   const only = process.argv.slice(2);
   const wanted = (what) => !only.length || only.includes(what);

@@ -38,6 +38,7 @@ describe('the table', () => {
       const v = HERO_VIEWS[s];
       expect(has(`${s}_idle`), s).toBe(v.available);
       expect(has(v.shadow) && has(v.dashTrail) && (v.ghost === null || has(v.ghost)), s).toBe(true);
+      expect(v.dashLook, s).toBe(({ knight: 'ram', monk: 'cloud' } as Partial<Record<string, string>>)[s] ?? null); // (drawn with FEATURES.newHeroes only: dash_fx.test.ts)
       if (!v.available) continue;
       for (const a of ANIMS) {
         if (!v.anims[a]) continue;

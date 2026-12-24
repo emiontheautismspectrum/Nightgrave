@@ -13,6 +13,7 @@ import { drawHeroFx } from './heroView';
 import { arcGeom, arcPixels, type ArcGeom } from './knightArc';
 import { heroDef } from '../data/heroes';
 import { HeroPose, ticksOf, wantPose } from './heroPose';
+import { DashFxView } from './dashFxView';
 import { chevronAt, flipSide, heroAnchor, heroBox, HERO_VIEWS, ownView, pickFacing, poseKeys, ringPixels, type Facing, type HeroAnim, type HeroView, type PoseKeys, type SkinId } from './heroViews';
 import { HOLLOWS, RUNES } from '../data/arena';
 import type { BossKind, SimEvent } from '../sim/state';
@@ -137,6 +138,10 @@ export class GameScene extends Phaser.Scene {
   private arcKey = { x: NaN, y: NaN, ax: NaN, ay: NaN, pulse: false, reduced: false, on: false };
   /** The Monk's palm (src/render/palmView.ts) and the Mage's ward (wardView.ts); null for every other hero. */
   private palm: PalmView | null = null;
+  /** The new dash of the Knight and of the Monk (src/render/dashFxView.ts); null while it is dark, for every other hero and in a borrowed skin. */
+  private dashFx: DashFxView | null = null;
+  /** The hero's own objects in the y-sorted world: effects v2 lifts them above a pickup close by. */
+  private heroParts: (Phaser.GameObjects.GameObject & { depth: number; setDepth(d: number): unknown })[] = [];
   private ward: WardView | null = null;
   private touchIcons: Phaser.GameObjects.Image[] = [];
   /** The phone-portrait console shell (src/render/shellView.ts); visible only while the zoomed view has a shell. */
@@ -226,6 +231,7 @@ export class GameScene extends Phaser.Scene {
     createAnimations(this);
     this.uiCam = null; // the camera manager destroyed the old one on shutdown (a scene restart reuses this instance)
     this.palm = null; // (likewise)
+    this.dashFx = null;
     this.ward = null;
     this.zoomed = false;
     // the world / HUD camera split is assigned right before every render (objects created anywhere this frame too)
@@ -343,6 +349,7 @@ export class GameScene extends Phaser.Scene {
       }
     });
     audio.setAmbience(true);
+    this.heroParts = [this.hero, this.pulse, this.heroFx, this.chevron];
     const controls = () => ({ low: this.lowFx(), flashes: save().settings.reducedFlashes, motion: !!this.reducedMq?.matches });
     if (LIGHT_BUILD) this.light2 = LIGHT_V2 || this.cfg.preview?.light ? new LightView(this, { controls, boss: this.bossView['body'], fx: () => this.fx2 }) : null;
     if (FX_BUILD)
@@ -352,7 +359,9 @@ export class GameScene extends Phaser.Scene {
         pickup: this.bossView['pickup'],
         pickupGlow: this.bossView['glow'],
         orbs: this.orbs,
-        heroParts: [this.hero, this.pulse, this.heroFx, this.chevron],
+        heroParts: this.heroParts,
+        newDash: () => this.newDash(),
+        ram: () => this.ramming(),
         score: this.hudScore,
         hero: () => this.view,
         forest: this.parallax,
@@ -867,6 +876,7 @@ export class GameScene extends Phaser.Scene {
     this.sounds.reset();
     this.bossView.reset();
     if (FX_BUILD) this.fx2?.reset(run.seed);
+    this.takeView();
     this.heroLooks();
     this.runLabel = run.label;
     this.runDate = run.date ?? utcDateKey(new Date());
@@ -893,14 +903,13 @@ export class GameScene extends Phaser.Scene {
     if (save().settings.hintParrySeen) this.ctxHints.shown.add('parry');
     if (save().settings.hintDashSeen) this.ctxHints.shown.add('dash');
     if (!save().settings.touchHintSeen && !this.hint) this.showTouchHint();
-    this.takeView();
     this.hero.setVisible(true);
     this.timing = new HeroPose(this.sim.state.hero.x, this.sim.state.hero.y);
     this.playHero('idle');
     this.shadow.setVisible(true).setFrame(frame(this.view.shadow as SpriteName));
   }
 
-  /** What only some heroes have drawn on the floor (it is how their rules are read): made for a run with such a hero. */
+  /** What only some heroes have drawn round them (their parry, their dash): made for a run with such a hero. */
   private heroLooks(): void {
     const fresh = <T extends PalmView | WardView>(had: T | null, wanted: boolean, make: () => T): T | null => {
       if (!wanted) had?.destroy();
@@ -910,6 +919,24 @@ export class GameScene extends Phaser.Scene {
     };
     this.palm = fresh(this.palm, ownView(this.sim.state.heroId).parryLook === 'palm', () => new PalmView(this));
     this.ward = fresh(this.ward, this.sim.params.ability.kind === 'ward', () => new WardView(this));
+    const look = this.newDash() && this.view === ownView(this.sim.state.heroId) ? this.view.dashLook : null;
+    if (this.dashFx && this.dashFx.kind !== look) {
+      this.heroParts.splice(this.heroParts.indexOf(this.dashFx.body), 1);
+      this.dashFx.destroy();
+      this.dashFx = null;
+    }
+    if (look && !this.dashFx) this.heroParts.push((this.dashFx = new DashFxView(this, look)).body);
+    this.dashFx?.reset();
+  }
+
+  /** The dash looks of 0.11.0 (`HeroView.dashLook`) are DARK: they come with the new heroes. Off: every dash is the old one. */
+  private newDash(): boolean {
+    return this.sim.features.newHeroes.enabled === true;
+  }
+
+  /** The Knight's shield is ahead of him in a dash: the one at the edge of his zone is not drawn. */
+  private ramming(): boolean {
+    return !!this.dashFx?.ramming(this.sim.state, this.sim.params);
   }
 
   /** The look for this run: the hero's own skin (dev preview only: `?skin=` puts another one over the same sim hero). */
@@ -965,6 +992,7 @@ export class GameScene extends Phaser.Scene {
 
   /** The effect sprite a dash leaves behind: a cloak, a streak of flame, the motes of a blink. */
   private dashTrail(x: number, y: number, flip: boolean): void {
+    if (this.newDash() && this.view.dashLook) return;
     const trail = this.view.dashTrail as SpriteName;
     const t = this.add.sprite(x, y, ATLAS, frame(trail)).setFlipX(flip);
     t.setDepth(D_YSORT + y + 3);
@@ -1035,6 +1063,7 @@ export class GameScene extends Phaser.Scene {
     this.timing.tick(this.sim.state.tick, this.sim.state.hero.x, this.sim.state.hero.y);
     for (const e of this.sim.state.events) this.onEvent(e);
     this.poseHero();
+    this.dashFx?.tick(this.sim.state, this.sim.params, this.poses.dash[this.face]);
     if (this.pointsThisTick > 0) {
       // the points of this tick's parry, gold under Double Score, clear of projectiles, kills and the multiplier label
       const txt = `+${Math.round(this.pointsThisTick)}`;
@@ -1072,6 +1101,7 @@ export class GameScene extends Phaser.Scene {
     this.bossView.onEvent(e, this.sim.state);
     this.palm?.onEvent(e, this.sim.state);
     this.ward?.onEvent(e, this.sim.state);
+    this.dashFx?.onEvent(e, this.sim.state);
     if (FX_BUILD) this.fx2?.onEvent(e, this.sim.state);
     // ?relief=1 (a preview run only, never recorded or sent): the boss has two attacks left, so its end is soon to be seen
     // (not FX_BUILD: that is true in production once FX_V2 is)
@@ -1296,6 +1326,7 @@ export class GameScene extends Phaser.Scene {
     this.drawKnightArc();
     this.palm?.draw(st, p, this.reducedFx(), this.lowFx());
     this.ward?.draw(st, p, this.reducedFx());
+    this.dashFx?.draw(st, p, this.lowFx() || this.reducedFx());
     if (st.alive && this.driver.paused && this.pose === 'run') {
       this.timing.stand(); // no tick comes
       this.playHero('idle');
@@ -1448,7 +1479,8 @@ export class GameScene extends Phaser.Scene {
   }
 
   /**
-   * The Knight's shield arc, ALWAYS visible while the hero is alive in a run (also during dashes; frozen while paused):
+   * The Knight's shield arc, visible while the hero is alive in a run (also during dashes; frozen while paused),
+   * but for the dark shield ram (dashFx.ts):
    * the nominal sim parry zone (src/render/knightArc.ts), 1 px crisp violet pixels, faint while idle with brighter end
    * pixels so the width reads; brighter and 2 px thick during the pulse (less bright with reduced flashes). It is drawn
    * above the props, below the fog, and redrawn only when the position, the aim or the pulse state changes.
@@ -1458,7 +1490,7 @@ export class GameScene extends Phaser.Scene {
     const st = this.sim.state;
     const p = this.sim.params;
     const h = st.hero;
-    const geom = st.alive && ownView(st.heroId).parryLook === 'shield' ? arcGeom(heroDef(st.heroId), h.x, h.y, h.aimX, h.aimY) : null;
+    const geom = st.alive && !this.ramming() && ownView(st.heroId).parryLook === 'shield' ? arcGeom(heroDef(st.heroId), h.x, h.y, h.aimX, h.aimY) : null;
     const pulse = !!geom && isParryActive(st, p);
     const reduced = this.reducedFx();
     const k = this.arcKey;
@@ -1746,6 +1778,8 @@ export class GameScene extends Phaser.Scene {
     // and the ward
     const sb = (FX_BUILD ? this.fx2?.shield.propBox() : null) ?? this.palm?.propBox() ?? this.ward?.propBox();
     if (sb) boxes.push(sb);
+    const db = this.dashFx?.propBox();
+    if (db) boxes.push(db);
     const dt = this.game.loop.delta;
     // overhang: fade while any actor box comes within (overhang depth + pad) of the arena rectangle's edge
     const [ax0, ay0, ax1, ay1] = ARENA_RECT;

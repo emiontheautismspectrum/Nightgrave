@@ -383,15 +383,15 @@ describe('the blink in the game', () => {
     }
   });
 
-  it('every other dash is drawn as ever: its trail where he is after the first step', async () => {
-    const r = await hands(run(false, { hero: 'monk' }));
+  it('a dash is drawn as ever: its trail where the Wisp is after the first step', async () => {
+    const r = await hands(run(false, { hero: 'wisp' }));
     r.dash();
     r.tick();
     const st = r.scene.sim.state;
-    const t = r.scene.drawList().filter((o) => o.frame.startsWith('knight_cloak_trail'));
+    const t = r.scene.drawList().filter((o) => o.frame.startsWith('dash_trail'));
     expect(t.map((o) => [o.x, o.y])).toEqual([[st.hero.x, st.hero.y]]);
     let n = 0;
-    while (body(r.scene).anims.currentAnim!.key === 'monk_dash') {
+    while (body(r.scene).anims.currentAnim!.key === 'wisp_dash') {
       n++;
       r.tick();
     }

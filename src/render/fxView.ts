@@ -36,6 +36,10 @@ export interface FxHost {
   view: () => { x0: number; y0: number; x1: number; y1: number };
   /** The look of the hero in this run (its size, its afterimage). */
   hero: () => HeroView;
+  /** The new dashes are drawn (dashFx.ts, FEATURES.newHeroes): the layer adds no afterimage and no streak of its own. */
+  newDash: () => boolean;
+  /** The Knight's shield is ahead of him in a dash (dashFx.ts), so it is not at the edge of his zone. */
+  ram: () => boolean;
   /** The game's own objects whose DEPTH the layer changes while a pickup lies near them (nothing else of them). */
   pickup: Phaser.GameObjects.Sprite;
   pickupGlow: Phaser.GameObjects.Sprite;
@@ -200,7 +204,7 @@ export class FxView {
         break;
       case 'dash_start':
         // (never for a hero whose own dash is enough, whatever his skin, nor for the skin of one)
-        if (ownView(st.heroId).ghost && this.host.hero().ghost) this.dash = { x: h.x, y: h.y, at: this.now, end: -1, flip: e.dirX < 0 };
+        if (!this.host.newDash() && ownView(st.heroId).ghost && this.host.hero().ghost) this.dash = { x: h.x, y: h.y, at: this.now, end: -1, flip: e.dirX < 0 };
         break;
       case 'death':
         if (m.death !== 'off') this.dissolve(e.x, e.y, m.death === 'full' ? 34 : 10);
@@ -611,7 +615,7 @@ export class FxView {
     this.drawParticles(st);
     this.maskHero = null;
     this.boss.draw(st, p, m, this.now);
-    this.shield.draw(st, p, c, m);
+    this.shield.draw(st, p, c, m, this.host.ram());
   }
 
   private stamp(st: SimState, p: SimParams): void {
