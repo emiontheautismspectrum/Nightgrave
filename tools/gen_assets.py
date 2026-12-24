@@ -130,7 +130,7 @@ def digest():
 
 
 def boss_board(art, game):
-    """Both bosses (all frames), the beam, the boss bar with 12 drawn segments and the pickups, at 3x."""
+    """All four bosses (every frame), the art of their moves, the boss bar with 12 drawn segments and the pickups, at 3x."""
     from nglib.palette import RGB
     pal = np.array(RGB + [(11, 13, 18)], dtype=np.uint8)
     rows = [["eye_sentinel_idle", "eye_sentinel_charge", "eye_sentinel_hit"], ["eye_sentinel_death"],

@@ -4,16 +4,16 @@
   "tick": 1800,
   "score": 2524,
   "at": [
-   "239c8a20",
-   "14772e49",
-   "94f77677",
-   "75713c4e",
-   "ce3c15a3",
-   "e8e94d7f"
+   "3e3b9e0",
+   "4982325d",
+   "6dbfdd3f",
+   "488302af",
+   "7bdd12c1",
+   "6f224584"
   ],
-  "end": "e8e94d7f",
-  "maxObjects": 351,
-  "sumObjects": 607389,
+  "end": "6f224584",
+  "maxObjects": 352,
+  "sumObjects": 609189,
   "shakes": 0
  },
  "wisp": {
@@ -21,33 +21,33 @@
   "tick": 1800,
   "score": 1061,
   "at": [
-   "642a78c1",
-   "bbb2c861",
-   "2e567576",
-   "c0471a4f",
-   "daa401b1",
-   "fcd6df90"
+   "a5cb9a38",
+   "4394ba41",
+   "86ee2c0a",
+   "a59a3270",
+   "a22db34c",
+   "3bfcdde8"
   ],
-  "end": "fcd6df90",
-  "maxObjects": 345,
-  "sumObjects": 599022,
+  "end": "3bfcdde8",
+  "maxObjects": 346,
+  "sumObjects": 600822,
   "shakes": 0
  },
  "mage": {
   "frames": 1800,
   "tick": 1800,
-  "score": 1456,
+  "score": 1651,
   "at": [
-   "a66d18c6",
-   "1ffca79f",
-   "a05a60ce",
-   "427809d7",
-   "230bd33c",
-   "65dc5443"
+   "91a60f7a",
+   "a63b85c",
+   "4bf4e147",
+   "2570efde",
+   "500099bf",
+   "5c37c437"
   ],
-  "end": "65dc5443",
-  "maxObjects": 346,
-  "sumObjects": 603508,
+  "end": "5c37c437",
+  "maxObjects": 347,
+  "sumObjects": 605421,
   "shakes": 0
  },
  "monk": {
@@ -55,16 +55,16 @@
   "tick": 1800,
   "score": 1676,
   "at": [
-   "e4e0abb9",
-   "2129920f",
-   "ef05c174",
-   "6d7339b3",
-   "10ab56ce",
-   "fa953601"
+   "5c1702ce",
+   "d6e6caf9",
+   "9b7d0907",
+   "3cabf312",
+   "c009e3f",
+   "dc4bacd0"
   ],
-  "end": "fa953601",
-  "maxObjects": 347,
-  "sumObjects": 605502,
+  "end": "dc4bacd0",
+  "maxObjects": 348,
+  "sumObjects": 607302,
   "shakes": 0
  },
  "death": {
@@ -72,11 +72,11 @@
   "tick": 279,
   "score": 46,
   "at": [
-   "d6ab72ca"
+   "b7faf331"
   ],
-  "end": "bed9d794",
-  "maxObjects": 339,
-  "sumObjects": 122628,
+  "end": "129bf59f",
+  "maxObjects": 340,
+  "sumObjects": 122996,
   "shakes": 1
  },
  "eye": {
@@ -84,15 +84,15 @@
   "tick": 1500,
   "score": 427,
   "at": [
-   "92af68ad",
-   "c477cc8c",
-   "8e25fe89",
-   "de9b444a",
-   "a00342c0"
+   "4b8442b1",
+   "cbacda67",
+   "391f4130",
+   "f1f1fed4",
+   "e80ce01"
   ],
-  "end": "a00342c0",
-  "maxObjects": 347,
-  "sumObjects": 497592,
+  "end": "e80ce01",
+  "maxObjects": 348,
+  "sumObjects": 499092,
   "shakes": 0
  },
  "lich": {
@@ -100,15 +100,15 @@
   "tick": 1500,
   "score": 422,
   "at": [
-   "fbe42ecc",
-   "a72b34c2",
-   "ab7035a8",
-   "86da5404",
-   "5c8c1a60"
+   "cfa87088",
+   "624eb69",
+   "407ac9c6",
+   "ad9dfb09",
+   "708112bf"
   ],
-  "end": "5c8c1a60",
-  "maxObjects": 356,
-  "sumObjects": 507084,
+  "end": "708112bf",
+  "maxObjects": 357,
+  "sumObjects": 508584,
   "shakes": 0
  },
  "thorn": {
@@ -116,15 +116,15 @@
   "tick": 1500,
   "score": 397,
   "at": [
-   "32c8a679",
-   "5a18443d",
-   "913a029c",
-   "3d691f73",
-   "4bea55ee"
+   "ddc4528f",
+   "fb41c3a6",
+   "76a9aece",
+   "b67fc482",
+   "277fb21c"
   ],
-  "end": "4bea55ee",
+  "end": "277fb21c",
   "maxObjects": 415,
-  "sumObjects": 537835,
+  "sumObjects": 539345,
   "shakes": 0
  },
  "toller": {
@@ -132,15 +132,15 @@
   "tick": 1500,
   "score": 395,
   "at": [
-   "7fb89c81",
-   "61c6e248",
-   "5692f4ad",
-   "da194af2",
-   "8e59c696"
+   "8392856b",
+   "d1f8a183",
+   "ba5d3580",
+   "629fc227",
+   "a6ab67a3"
   ],
-  "end": "8e59c696",
-  "maxObjects": 367,
-  "sumObjects": 505833,
+  "end": "a6ab67a3",
+  "maxObjects": 368,
+  "sumObjects": 507333,
   "shakes": 0
  },
  "low": {
@@ -148,13 +148,13 @@
   "tick": 900,
   "score": 713,
   "at": [
-   "2f297d4c",
-   "c6fea851",
-   "a0220425"
+   "45ef5f03",
+   "35b0fd33",
+   "d6ca85f8"
   ],
-  "end": "a0220425",
-  "maxObjects": 349,
-  "sumObjects": 302729,
+  "end": "d6ca85f8",
+  "maxObjects": 350,
+  "sumObjects": 303629,
   "shakes": 0
  },
  "reduced": {
@@ -162,13 +162,13 @@
   "tick": 900,
   "score": 497,
   "at": [
-   "40545ff7",
-   "6fb1f41e",
-   "67c956a8"
+   "e1f9ac2a",
+   "2531fbde",
+   "f238a784"
   ],
-  "end": "67c956a8",
-  "maxObjects": 345,
-  "sumObjects": 299387,
+  "end": "f238a784",
+  "maxObjects": 346,
+  "sumObjects": 300287,
   "shakes": 0
  }
 }

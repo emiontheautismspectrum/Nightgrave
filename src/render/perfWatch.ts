@@ -2,7 +2,8 @@
  * The automatic drop to low effects (pure): a running mean of the frame time. One way: once it has dropped it stays down for
  * the session, so a device on the edge never flickers between the two looks (it is fast again BECAUSE it dropped).
  * A mean and not a row of slow frames: a phone that is slow most of the time drops even if single frames are quick, and a
- * long hitch now and then does not count. Render only: neither the sim nor the replay knows of it.
+ * long hitch now and then does not count. Phaser holds the frame time down for the first 120 frames of the page (its start-up
+ * cool-down), so nothing drops while the game is still loading. Render only: neither the sim nor the replay knows of it.
  */
 export const PERF = {
   /** A mean above this is slow [ms]: a screen of 50 Hz (20 ms) is not. */

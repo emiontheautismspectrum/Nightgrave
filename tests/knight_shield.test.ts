@@ -521,6 +521,40 @@ describe('in the game', () => {
     expect(rest > 100 && pulse > 10).toBe(true);
   });
 
+  it('a label of a kill never stands in front of it, where he walks into it: amber cannot be read on gold', async () => {
+    const { InputCollector } = await import('../src/render/input');
+    for (let k = 0; k < 24; k++) {
+      const [deg, side] = [(k % 8) * 45, [-55, 0, 55][k >> 3]!];
+      const r = await startScene(run(true, { idle: true }));
+      r.tick();
+      const st = r.scene.sim.state;
+      const h = st.hero;
+      const hold = (buttons: number) => () => ({ cursor: false, mx: Math.round(Math.cos(deg * DEG)) * 100, my: Math.round(Math.sin(deg * DEG)) * 100, buttons });
+      InputCollector.prototype.sample = hold(0);
+      for (let i = 0; i < 6; i++) r.tick();
+      expect(Math.abs(norm(Math.atan2(h.aimY, h.aimX) - deg * DEG)), `${deg} deg: he looks where he walks`).toBeLessThan(0.01);
+      st.projectiles.length = 0;
+      const a = Math.atan2(h.aimY, h.aimX) + side * DEG;
+      st.projectiles.push(shot(st, { x: h.x + Math.cos(a) * 18, y: h.y + Math.sin(a) * 18 }));
+      InputCollector.prototype.sample = hold(1);
+      r.tick();
+      const what = `${deg} deg, a shot ${side} deg aside`;
+      expect(st.events.some((e) => e.type === 'parry_hit'), what).toBe(true);
+      InputCollector.prototype.sample = hold(0);
+      for (let i = 0; i < 30; i++) {
+        st.projectiles.length = 0;
+        const labels = r.scene.drawList().filter((o) => o.type === 'Text' && o.depth === 1007);
+        if (!i) expect(labels.length, what).toBe(2);
+        const gold = [...pixels(shield(r.scene))].filter(([, q]) => q.a > 0.3).map(([k]) => k.split(',').map(Number) as [number, number]);
+        for (const o of labels) {
+          const b = o.getBounds();
+          expect(gold.filter(([x, y]) => x >= b.x && x < b.right && y >= b.y && y < b.bottom).length, `${what}, tick ${i}: ${o.text}`).toBe(0);
+        }
+        r.tick();
+      }
+    }
+  });
+
   it('goes dark round a threat in front of it', async () => {
     const r = await startScene(run(true, { idle: true }));
     for (let i = 0; i < 5; i++) r.tick();

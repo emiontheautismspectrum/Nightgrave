@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { handle, resetAuthFailState, type Env } from '../src/index';
+import { heroIds, type HeroId } from '../../src/data/heroes';
 import { dailySeed } from '../../src/shared/daily';
 import { encodeInputLog } from '../../src/shared/replayCodec';
 import { CLIENT_VERSION, tuningFingerprint } from '../../src/shared/version';
@@ -22,7 +23,7 @@ beforeEach(() => {
 });
 
 /** An honest Hard run on today's seed: the bot plays until it dies (cursor kept on screen like a real client). */
-function honestRun(maxTicks = 60 * 120, hero: 'knight' | 'wisp' = 'wisp'): { log: InputFrame[]; score: number } {
+function honestRun(maxTicks = 60 * 120, hero: HeroId = 'wisp'): { log: InputFrame[]; score: number } {
   const sim = new Sim(dailySeed(DATE), 'hard', { hero });
   while (sim.state.alive && sim.state.tick < maxTicks) sim.step(botInputClamped(sim));
   while (sim.state.alive) sim.step({ cursor: false, mx: 0, my: 0, buttons: 0 });
@@ -35,13 +36,13 @@ function submit(log: readonly InputFrame[], score: number, over: Record<string, 
   const b = {
     date: DATE, seed: dailySeed(DATE), difficulty: 'hard', score, durationTicks: log.length, hero: 'wisp', name: 'Honest',
     message: 'verified run', playerId: pid(1), tuningFingerprint: tuningFingerprint(), clientVersion: CLIENT_VERSION,
-    replay: encodeInputLog(log, (over.hero as 'knight' | 'wisp' | undefined) ?? 'wisp'), ...over,
+    replay: encodeInputLog(log, (over.hero as HeroId | undefined) ?? 'wisp'), ...over,
   };
   return handle(new Request('https://api.test/api/submit', { method: 'POST', headers: { 'Content-Type': 'application/json', Origin: ORIGIN, 'CF-Connecting-IP': `10.1.0.${++ip % 250}` }, body: JSON.stringify(b) }), env, at);
 }
 const v = (method: string, path: string, body?: unknown, token: string | null = VTOKEN) =>
   handle(new Request(`https://api.test${path}`, { method, headers: { ...(token !== null ? { Authorization: `Bearer ${token}` } : {}), 'Content-Type': 'application/json' }, ...(body ? { body: JSON.stringify(body) } : {}) }), env, NOW);
-const board = async () => (await (await handle(new Request('https://api.test/api/daily', { headers: { 'CF-Connecting-IP': `9.9.9.${++ip % 250}` } }), env, NOW)).json()) as { top: { rank: number; name: string; score: number }[]; champion: { name: string; message: string | null } | null };
+const board = async () => (await (await handle(new Request('https://api.test/api/daily', { headers: { 'CF-Connecting-IP': `9.9.9.${++ip % 250}` } }), env, NOW)).json()) as { top: { rank: number; name: string; score: number; hero: string }[]; champion: { name: string; message: string | null } | null };
 const pending = async () => ((await (await v('GET', '/api/verify/pending?limit=50')).json()) as { items: PendingItem[] }).items;
 
 /** What tools/verify/pending.ts does, in-process. */
@@ -67,6 +68,15 @@ describe('replay verification: honest run end to end', () => {
     expect(b.top).toEqual([{ rank: 1, name: 'Honest', score: RUN.score, hero: 'wisp', durationTicks: RUN.log.length, view: 'full' }]);
     expect(b.champion).toEqual({ name: 'Honest', message: 'verified run' });
     expect(await pending()).toEqual([]);
+  });
+  it('every hero of the build goes the same way, onto the one board of the day', async () => {
+    const runs = heroIds().map((hero) => ({ hero, ...honestRun(60 * 60, hero) }));
+    expect(runs.map((r) => r.hero)).toEqual(['knight', 'wisp', 'mage', 'monk']);
+    for (const [i, r] of runs.entries())
+      expect(await (await submit(r.log, r.score, { hero: r.hero, playerId: pid(20 + i), name: r.hero })).json(), r.hero).toMatchObject({ accepted: true, pending: true });
+    expect(await runVerifier()).toEqual(runs.map(() => 'verified'));
+    const best = [...runs].sort((a, b) => b.score - a.score);
+    expect((await board()).top.map((e) => [e.rank, e.hero, e.score])).toEqual(best.map((r, i) => [i + 1, r.hero, r.score]));
   });
 });
 

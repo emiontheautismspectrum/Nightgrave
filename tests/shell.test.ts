@@ -228,7 +228,7 @@ describe('shell parts', () => {
     expect(heroLamps({ kind: 'none' })).toEqual(['dash', 'slow', 'double']);
   });
 
-  it('the new heroes (dark): the Mage has a lamp for her ward, the Monk none of his own; the frames of the others stay where they were', () => {
+  it('the new heroes: the Mage has a lamp for her ward, the Monk none of his own; the frames of the others stay where they were', () => {
     const f = withFeatures('newHeroes');
     expect(heroLamps(heroDef('mage', f).ability)).toEqual(['dash', 'ward', 'slow', 'double']);
     expect(heroLamps(heroDef('monk', f).ability)).toEqual(['dash', 'slow', 'double']);

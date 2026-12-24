@@ -1,6 +1,7 @@
 /**
  * The rules of the two new heroes (FEATURES.newHeroes, stage H3): the Mage's BLINK and WARD, the Monk's PALM and the
- * per-hero dash cooldown. Everything runs under the enabled variant; tests/new_heroes.test.ts proves production is dark.
+ * per-hero dash cooldown. Everything runs with this block alone (`withFeatures('newHeroes')`): no other rule can blur them.
+ * With the block off nothing knows of them: tests/new_heroes.test.ts.
  */
 import { describe, expect, it } from 'vitest';
 import { withFeatures } from '../src/data/features';

@@ -3,10 +3,10 @@
  * death restarts with Space): the phone in portrait (iPhone 14, 390x844, DPR 3; the stick circles) or a desktop (1280x720; the
  * mouse circles). Reports the main-thread task time per frame (CDP Performance metrics / rAF frames), the mean and the 95th
  * percentile rAF interval, and when the automatic drop to low effects fired (src/render/perfWatch.ts).
- * Run: node tests-e2e/perf.cjs [label] [phone|desktop] [old|fx|light] [low|full] [toller|thorn|eye|lich] [cpu=6]
+ * Run: node tests-e2e/perf.cjs [label] [phone|desktop] [old|fx|light] [low|full] [toller|thorn|eye|lich] [reduced] [cpu=6]
  * The look: what a player gets, or `old` = neither layer, `fx`, `light` = that layer alone.
  * `full` = the automatic drop is held back, so all 30 s are the full look; `low` = EFFECTS LOW in the settings.
- * A boss = the first boss at once, again after every restart. `cpu=` = another throttle.
+ * A boss = the first boss at once, again after every restart. `reduced` = prefers-reduced-motion. `cpu=` = another throttle.
  */
 const { chromium } = require('playwright');
 const { spawn, execSync } = require('node:child_process');
@@ -18,6 +18,7 @@ const DESKTOP = process.argv.includes('desktop');
 const { LOOKS } = require('./fx_lab.cjs');
 const LOOK = LOOKS[['old', 'fx', 'light'].find((k) => process.argv.includes(k)) ?? 'live'];
 const TIER = ['low', 'full'].find((k) => process.argv.includes(k)) ?? 'auto';
+const REDUCED = process.argv.includes('reduced');
 const CPU = Number(process.argv.find((a) => a.startsWith('cpu='))?.slice(4) ?? 4);
 const BOSS = ['toller', 'thorn', 'eye', 'lich'].find((k) => process.argv.includes(k));
 const QUERY = [LOOK, BOSS && `play=1&wave=3&boss=${BOSS}`].filter(Boolean).join('&');
@@ -29,7 +30,10 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   await sleep(2500);
   const b = await chromium.launch();
   try {
-    const ctx = await b.newContext(DESKTOP ? { viewport: { width: 1280, height: 720 } } : { viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true });
+    const ctx = await b.newContext({
+      ...(DESKTOP ? { viewport: { width: 1280, height: 720 } } : { viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true }),
+      ...(REDUCED ? { reducedMotion: 'reduce' } : {}),
+    });
     const save = { v: 1, difficulty: 'hard', hero: 'knight', settings: { touchHintSeen: true, hintsDone: true, effects: TIER === 'low' ? 'low' : 'high' }, best: {}, daily: [] };
     if (TIER === 'full') await ctx.addInitScript(() => { window.__ngNoDrop = true; });
     await ctx.addInitScript(() => { try { sessionStorage.setItem('nightgrave.intro', '1'); } catch {} });
@@ -95,7 +99,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     const task = ((m1.TaskDuration - m0.TaskDuration) * 1000) / fr.n;
     const script = ((m1.ScriptDuration - m0.ScriptDuration) * 1000) / fr.n;
     const tier = TIER !== 'auto' ? `look held ${TIER}` : fr.drop ? `dropped after ${fr.drop.at.toFixed(1)} s (${fr.drop.before.toFixed(1)} -> ${fr.drop.after.toFixed(1)} ms)` : 'never dropped';
-    console.log(`PERF ${process.argv[2] ?? ''} ${DESKTOP ? 'desktop' : 'phone'} ${QUERY || 'live'}, ${CPU}x CPU, ${tier}: game ${d && d.game}, frames ${fr.n} in ${(fr.ms / 1000).toFixed(1)} s, mean rAF interval ${(fr.ms / fr.n).toFixed(2)} ms (p95 ${fr.p95.toFixed(1)}), main-thread task ${task.toFixed(2)} ms/frame, script ${script.toFixed(2)} ms/frame, deaths ${deaths}${d && d.fx ? `, effects ${JSON.stringify(d.fx)}` : ''}${d && d.light ? `, light ${JSON.stringify(d.light)}` : ''}`);
+    console.log(`PERF ${process.argv[2] ?? ''} ${DESKTOP ? 'desktop' : 'phone'} ${QUERY || 'live'}${REDUCED ? ', reduced motion' : ''}, ${CPU}x CPU, ${tier}: game ${d && d.game}, frames ${fr.n} in ${(fr.ms / 1000).toFixed(1)} s, mean rAF interval ${(fr.ms / fr.n).toFixed(2)} ms (p95 ${fr.p95.toFixed(1)}), main-thread task ${task.toFixed(2)} ms/frame, script ${script.toFixed(2)} ms/frame, deaths ${deaths}${d && d.fx ? `, effects ${JSON.stringify(d.fx)}` : ''}${d && d.light ? `, light ${JSON.stringify(d.light)}` : ''}`);
     await ctx.close();
   } finally {
     await b.close();

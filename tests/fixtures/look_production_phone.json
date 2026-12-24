@@ -2,43 +2,43 @@
  "knight": {
   "frames": 1500,
   "tick": 1500,
-  "end": "84b219f5",
+  "end": "5d6fcc88",
   "marks": 7130
  },
  "wisp": {
   "frames": 1048,
   "tick": 989,
-  "end": "6e5f90b0",
+  "end": "ecd0f05c",
   "marks": 4644
  },
  "eye": {
   "frames": 1200,
   "tick": 1200,
-  "end": "ceadd4d3",
+  "end": "2be34adc",
   "marks": 5010
  },
  "lich": {
   "frames": 960,
   "tick": 901,
-  "end": "36317c71",
+  "end": "b580aafb",
   "marks": 2544
  },
  "thorn": {
   "frames": 1200,
   "tick": 1200,
-  "end": "38e835cf",
+  "end": "ba89d22f",
   "marks": 5372
  },
  "toller": {
   "frames": 1200,
   "tick": 1200,
-  "end": "b8e328af",
+  "end": "a853934a",
   "marks": 2596
  },
  "reduced": {
   "frames": 600,
   "tick": 600,
-  "end": "72b4ae17",
+  "end": "f5e3b1b5",
   "marks": 2686
  }
 }

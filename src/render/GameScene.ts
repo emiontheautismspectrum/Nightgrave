@@ -1398,6 +1398,7 @@ export class GameScene extends Phaser.Scene {
       game: [this.scale.width, this.scale.height], cam: this.zoomed ? Object.values(this.follow.rect()) : null, markers: this.markerCount,
       ...(this.fx2 ? { fx: this.fx2.stats() } : {}),
       ...(this.light2 ? { light: this.light2.stats() } : {}),
+      looks: () => infoLooks({ arc: this.arcGfx, shield: this.fx2?.shield['g'], palm: this.palm?.['g'], ward: this.ward?.['g'], dash: this.dashFx?.body }, this.children.list),
       step: (n: number) => {
         for (let i = 0; i < n; i++) this.driver.advance(1000 / TICK_RATE, () => this.input2.sample(), this.onTick);
       },
@@ -1818,6 +1819,16 @@ function drawHitbox(g: Phaser.GameObjects.Graphics, x: number, y: number): Phase
 function publishArc(g: ArcGeom | null, pulse = false, pixels = 0, alpha = 0, more?: { shield: string; sector: number }): void {
   if (import.meta.env.DEV || import.meta.env.VITE_SMOKE === '1')
     (window as unknown as { __nightgrave?: { arc: object | null } }).__nightgrave = { arc: g ? { ...g, pulse, pixels, alpha, ...more } : null };
+}
+
+/**
+ * Test hook (dev and smoke builds only, never in production; tests-e2e/weak_device.cjs): which of the looks that carry
+ * information hold any ink right now, and how many pictures of the light layer are seen.
+ */
+function infoLooks(looks: Record<string, Phaser.GameObjects.Graphics | undefined>, list: Phaser.GameObjects.GameObject[]): Record<string, boolean | number> {
+  const ink = (g?: Phaser.GameObjects.Graphics): number => (g?.visible ? (g as unknown as { commandBuffer: unknown[] }).commandBuffer.length : 0);
+  const light = (list as Phaser.GameObjects.Image[]).filter((o) => o.visible && o.alpha > 0 && o.texture?.key.startsWith('light_v2_')).length;
+  return { ...Object.fromEntries(Object.entries(looks).map(([k, g]) => [k, ink(g) > 7])), light }; // (7: the two styles of an empty one)
 }
 
 /** The touch model options from the saved settings (Stick is the default; Drag keeps its sensitivity / smoothing). */

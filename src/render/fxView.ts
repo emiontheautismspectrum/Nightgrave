@@ -473,18 +473,22 @@ export class FxView {
 
   /**
    * Where a popup may go (its centre): the game's own choice, else above / below / beside the hero, the first place that
-   * touches no threat, no telegraph, no other popup and nothing of the hero's parry zone. No such place: no popup (null),
-   * the HUD score pulses instead.
+   * touches no threat, no telegraph, no other popup and nothing of the hero's parry zone. A hero with the golden shield
+   * walks into what is in front of him, and amber cannot be read on gold: those places come last. No such place: no popup
+   * (null), the HUD score pulses instead.
    */
   popup(st: SimState, p: SimParams, b: LabelBounds, x: number, y: number, w: number): { x: number; y: number } | null {
     this.stamp(st, p);
     const h = st.hero;
     const R = p.parryRadius + 3;
     const half = w / 2;
-    for (let i = 0; i < 5; i++) {
+    const guard = this.shield.propBox() !== null;
+    for (let k = guard ? 0 : 5; k < 10; k++) {
+      const i = k % 5;
       const cx = Math.round(Math.max(b.minX + half, Math.min(b.maxX - half, i === 0 ? x : i === 3 ? h.x - R - half - 1 : i === 4 ? h.x + R + half + 1 : h.x)));
       const cy = Math.round(i === 0 ? y : i === 1 ? h.y - R - 5 : i === 2 ? h.y + R + 5 : h.y);
       if (cy - 4 < b.minY || cy + 4 > b.maxY) continue;
+      if (k < 5 && (cx - h.x) * h.aimX + (cy - h.y) * h.aimY > 1) continue; // in front of him: the second round
       // the distance from the hero to the label's box: outside his zone
       const dx = Math.max(0, Math.abs(cx - h.x) - half);
       const dy = Math.max(0, Math.abs(cy - h.y) - 4);

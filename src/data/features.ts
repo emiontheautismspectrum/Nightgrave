@@ -356,7 +356,7 @@ export interface LichMoves {
  * in median survival and 10.5% in median score, 5.6% and 10.1% in the means. The start values were far off: Mage (recovery
  * 0.9 / 1.4 s, ward radius 12) survival x1.5, because the ward covers exactly the gap in which the others die; Monk (reach
  * 30, 0.9 / 1.4 s) x0.6. Hence her slow recovery, and his long reach with a slow palm. Release 0.11.0 tuned her once more,
- * since with every block on she lived 14% longer than the Knight: two shots a pulse, a longer recovery, a ward of 1.5 s;
+ * since with every block on the weakest hero was 14% below her: two shots a pulse, a longer recovery, a ward of 1.5 s;
  * and 20 points for a ward kill, or her mean score is 17% behind. His PERFECT has a distance of its own (14 px) as a brake on
  * his score: with the common share of the reach (31.5 px) the Knight's median score was 23% below his. The price: he gets
  * PERFECT on 21% of his pulses, the others on 83-89%.
